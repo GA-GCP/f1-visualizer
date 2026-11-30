@@ -72,7 +72,7 @@ RUN java -Djarmode=tools -jar ${MODULE}/target/*.jar extract --layers --launcher
 # ==========================================
 # The :nonroot variant runs as uid 65532 instead of root. Nothing here writes to
 # the filesystem, so there is no reason for the runtime to be able to (S8).
-FROM gcr.io/distroless/java25-debian13:nonroot@sha256:59bbb349c9752fc57b75744b41b1614c9dabe8bb4869523aabd5a4288f6c09a0
+FROM gcr.io/distroless/java25-debian13:nonroot@sha256:4618e7a1a1f5177222985347e1ffd503076f6be5837b89c8fd02800bd8551bde
 
 WORKDIR /app
 

@@ -585,7 +585,7 @@ jobs:
       - name: Install OpenTofu
         uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
         with:
-          tofu_version: '1.13.10'
+          tofu_version: '1.13.11'
 
       # DLV-2/DLV-5: the same version cloudbuild/infrastructure.yaml pins, verified
       # against the checksums published with the release. gruntwork-io's action
@@ -593,7 +593,7 @@ jobs:
       # use to the steps below.
       - name: Install Terragrunt
         env:
-          TG_VERSION: '1.2.2'
+          TG_VERSION: '1.2.3'
         run: |
           set -euo pipefail
           cd /tmp
@@ -716,7 +716,7 @@ jobs:
       - name: Install OpenTofu
         uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
         with:
-          tofu_version: '1.13.10'
+          tofu_version: '1.13.11'
 
       - id: auth
         name: Authenticate to Google Cloud
@@ -731,7 +731,7 @@ jobs:
       # use to the steps below.
       - name: Install Terragrunt
         env:
-          TG_VERSION: '1.2.2'
+          TG_VERSION: '1.2.3'
         run: |
           set -euo pipefail
           cd /tmp

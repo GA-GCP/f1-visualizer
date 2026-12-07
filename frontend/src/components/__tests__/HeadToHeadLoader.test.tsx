@@ -3,11 +3,14 @@ import { describe, it, expect } from 'vitest';
 import HeadToHeadLoader from '../HeadToHeadLoader';
 
 describe('HeadToHeadLoader', () => {
-    it('renders the HEAD-TO-HEAD title and subtitle', () => {
-        render(<HeadToHeadLoader />);
+    it('leaves the page heading to the page and marks itself busy', () => {
+        // The page renders its header across loading and loaded, so the title
+        // does not re-render when the data lands; a second h1 here would also
+        // have duplicated it.
+        const { container } = render(<HeadToHeadLoader />);
 
-        expect(screen.getByText('HEAD-TO-HEAD')).toBeInTheDocument();
-        expect(screen.getByText('COMPARISON ENGINE')).toBeInTheDocument();
+        expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
+        expect(container.firstElementChild).toHaveAttribute('aria-busy', 'true');
     });
 
     it('renders the ghost radar chart with axis labels', () => {

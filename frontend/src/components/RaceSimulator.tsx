@@ -1,16 +1,7 @@
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import ErrorOutlineIcon from '@mui/icons-material/ErrorOutlineOutlined';
-import {
-    Box,
-    Typography,
-    Paper,
-    Grid,
-    Chip,
-    Snackbar,
-    Alert,
-    Button,
-    CircularProgress,
-} from '@mui/material';
+import SensorsRoundedIcon from '@mui/icons-material/SensorsRounded';
+import { Box, Paper, Grid, Chip, Snackbar, Alert, Button, CircularProgress } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
 import { m, AnimatePresence } from 'framer-motion';
 import React, { useMemo, useState, useRef, useCallback } from 'react';
@@ -26,11 +17,12 @@ import { createLogger } from '../lib/logger';
 import { describeConnectionStatus } from '../realtime/connectionStatus';
 import { useConnectionStatus } from '../realtime/useConnectionStatus';
 import { DUR, EASE } from '../theme/motion';
-import { CANVAS_BG, PAPER_BG } from '../theme/tokens';
+import { PAPER_BG } from '../theme/tokens';
 import CircuitTrace from './CircuitTrace';
 import MediaController from './MediaController';
 import DriverSelector from './selectors/DriverSelector';
 import SessionControlPanel from './selectors/SessionControlPanel';
+import PageHeader from './ui/PageHeader';
 import type { DriverProfile, RaceEntryRoster, RaceSession } from '../api/referenceApi';
 import type { LocationPacket } from '../types/telemetry';
 
@@ -129,60 +121,51 @@ const RaceSimulator: React.FC = () => {
             connectionStatus === 'auth-rejected');
 
     return (
-        <Box sx={{ p: { xs: 2, md: 4 }, bgcolor: CANVAS_BG, minHeight: '100vh', color: 'white' }}>
-            <Box
-                sx={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    mb: 4,
-                    alignItems: 'center',
-                    flexWrap: 'wrap',
-                    gap: 2,
-                }}
-            >
-                <Box>
-                    {/* React 19 hoists this into <head>: every route shared one
-                        static title before, so browser history and tab lists were
-                        indistinguishable. */}
-                    <title>Live Console · F1 Visualizer</title>
-                    <Typography
-                        variant="h4"
-                        component="h1"
-                        sx={{ fontWeight: 'bold', letterSpacing: 1 }}
-                    >
-                        <span aria-hidden="true">🏎️</span> RACE ENGINEER CONSOLE
-                    </Typography>
-                </Box>
-                {/* One chip, and it says what is actually happening. Two chips
-                    driven by independent pollers both showed a red "OFF" for the
-                    first seconds of every load — before any attempt had had the
-                    chance to fail — and neither could tell "connecting" from
-                    "the breaker is open". `role="status"` so a change is
-                    announced once, not once per chip. */}
-                <Box role="status" aria-live="polite" sx={{ display: 'flex', gap: 1 }}>
-                    <Chip
-                        label={`LIVE FEED: ${describeConnectionStatus(connectionStatus).toUpperCase()}`}
-                        color={
-                            connectionStatus === 'connected'
-                                ? 'success'
-                                : connectionStatus === 'connecting' ||
-                                    connectionStatus === 'reconnecting'
-                                  ? 'warning'
-                                  : connectionStatus === 'idle'
-                                    ? 'default'
-                                    : 'error'
-                        }
-                        icon={
-                            connectionStatus === 'connected' ? (
-                                <CheckCircleIcon />
-                            ) : (
-                                <ErrorOutlineIcon />
-                            )
-                        }
-                        variant="filled"
-                    />
-                </Box>
-            </Box>
+        // No page-level padding, background or min-height: the layout's <main>
+        // already provides them. A second opaque 100vh box here gave this one
+        // page different gutters and a different surface from the other two,
+        // so the edge of the content jumped on every tab switch.
+        <Box>
+            <PageHeader
+                documentTitle="Live Console"
+                title="RACE ENGINEER CONSOLE"
+                subtitle="Live and simulated session telemetry"
+                icon={<SensorsRoundedIcon />}
+                actions={
+                    <>
+                        {/* One chip, and it says what is actually happening. Two
+                            chips driven by independent pollers both showed a red
+                            "OFF" for the first seconds of every load — before any
+                            attempt had had the chance to fail — and neither could
+                            tell "connecting" from "the breaker is open".
+                            `role="status"` so a change is announced once, not
+                            once per chip. */}
+                        <Box role="status" aria-live="polite" sx={{ display: 'flex', gap: 1 }}>
+                            <Chip
+                                label={`LIVE FEED: ${describeConnectionStatus(connectionStatus).toUpperCase()}`}
+                                color={
+                                    connectionStatus === 'connected'
+                                        ? 'success'
+                                        : connectionStatus === 'connecting' ||
+                                            connectionStatus === 'reconnecting'
+                                          ? 'warning'
+                                          : connectionStatus === 'idle'
+                                            ? 'default'
+                                            : 'error'
+                                }
+                                icon={
+                                    connectionStatus === 'connected' ? (
+                                        <CheckCircleIcon />
+                                    ) : (
+                                        <ErrorOutlineIcon />
+                                    )
+                                }
+                                variant="filled"
+                            />
+                        </Box>
+                    </>
+                }
+            />
 
             <Grid container spacing={3}>
                 <Grid size={{ xs: 12, md: 4 }}>

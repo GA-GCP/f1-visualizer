@@ -106,7 +106,7 @@ so there is no separate setting for it.
 | `pnpm test:e2e`            | Builds with `--mode e2e`, then runs the browser tests on the desktop and phone |
 | `pnpm test:e2e:desktop`    | The desktop's browser tests alone, against the e2e build already in `dist/`    |
 | `pnpm test:e2e:mobile`     | The same on the Pixel 7                                                        |
-| `pnpm e2e:chrome`          | Fetches Chrome for Testing and its chromedriver, once per machine              |
+| `pnpm e2e:chrome`          | Fetches the chromedriver matching the installed Google Chrome                  |
 | `pnpm screenshots`         | Captures `docs/screenshots/` from the built bundle through the e2e stand-ins   |
 | `pnpm screenshots:compose` | Recomposes the README's lead image from the captures already there             |
 | `pnpm size`                | size-limit against the gzipped bundle budgets in `.size-limit.js`              |
@@ -258,7 +258,9 @@ preview` on `127.0.0.1:4173`, with the REST API and a STOMP broker answered on t
 `auth.e2e.test` to that tenant and to accept its certificate, made for the run, by its public key
 alone. Each test file opens one Chrome, cleared for each test, and a failed test leaves a picture
 of its page in `e2e-results/`. On the PR check the runner image's own Chrome is used; elsewhere it
-is Chrome for Testing at the milestone `e2e/chrome.ts` names, fetched once by `pnpm e2e:chrome`.
+is the Google Chrome installed on the machine (or the binary `F1V_CHROME_PATH` names), driven by
+the matching chromedriver that `pnpm e2e:chrome` fetches. No browser is ever downloaded; after
+Chrome updates to a new major version, run `pnpm e2e:chrome` once more.
 
 **Screenshots.** `pnpm screenshots` runs `e2e/screenshots.capture.ts` under its own config
 (`vitest.screenshots.config.ts`), so the default suite never runs it. It signs in through the

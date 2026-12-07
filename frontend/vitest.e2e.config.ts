@@ -18,8 +18,8 @@ import { defineConfig } from 'vitest/config';
  * opens one Chrome, cleared for each test (e2e/fixtures.ts), on the platform
  * F1V_E2E_PLATFORM names (e2e/browser.ts): `pnpm test:e2e:desktop` or
  * `test:e2e:mobile` after `pnpm build --mode e2e`, or `pnpm test:e2e` for the
- * build and both. Chrome is the PR check runner's own, and elsewhere Chrome for
- * Testing, from `pnpm e2e:chrome`.
+ * build and both. Chrome is the PR check runner's own, and elsewhere the
+ * installed Google Chrome, with the chromedriver `pnpm e2e:chrome` fetches.
  *
  * A `.only` left in a test fails the run on CI (Vitest's allowOnly is off
  * there), so it can never narrow the suite to one test while reporting green.

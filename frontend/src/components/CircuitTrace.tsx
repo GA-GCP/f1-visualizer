@@ -2,7 +2,8 @@ import { Box, Paper, Typography } from '@mui/material';
 import { AnimatePresence, m } from 'framer-motion';
 import React, { memo, useRef, useEffect, useLayoutEffect, useState } from 'react';
 import { createLogger } from '../lib/logger';
-import { CANVAS_BG, FONT_FAMILY, PAPER_BG } from '../theme/tokens';
+import { DUR, EASE } from '../theme/motion';
+import { CANVAS_BG, FONT_FAMILY, PAPER_BG, TEXT_DISABLED } from '../theme/tokens';
 import {
     areBoundsValid,
     computeBounds,
@@ -454,14 +455,17 @@ const CircuitTrace: React.FC<CircuitTraceProps> = ({
                         <m.div
                             key="race-info"
                             initial={{ opacity: 0, x: -10 }}
-                            animate={{ opacity: 0.4, x: 0 }}
+                            animate={{ opacity: 1, x: 0 }}
                             exit={{ opacity: 0 }}
-                            transition={{ duration: 0.5, delay: 0.3 }}
+                            transition={{ duration: DUR.base, ease: EASE.out }}
                         >
+                            {/* Was 0.4 opacity on 0.4-alpha text: an effective
+                                0.16 alpha, about 1.6:1 — the session name was
+                                there but could not be read. */}
                             <Typography
                                 variant="body2"
                                 sx={{
-                                    color: 'rgba(255,255,255,0.4)',
+                                    color: TEXT_DISABLED,
                                     fontFamily: FONT_FAMILY,
                                     letterSpacing: '0.1em',
                                 }}

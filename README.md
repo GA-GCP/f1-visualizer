@@ -600,7 +600,7 @@ Authentication flows through Auth0 with two parallel paths:
 - **Glassmorphism Theme** — A dark-mode-only broadcast aesthetic using MUI's theme system with `backdrop-filter: blur()` on Paper/AppBar surfaces, semi-transparent rgba backgrounds, and 1px rgba borders for frosted-glass depth.
 - **Typography** — Titillium Web (the official F1 broadcast typeface family) with bold italic headings in uppercase letter-spacing and 1.1rem body text.
 - **Team Colors** — Real Formula 1 team hex codes throughout visualizations, with automatic teammate color lightening for multi-driver charts.
-- **Motion Design** — Framer Motion `AnimatePresence` handles page transitions, `layoutId` provides spring-physics shared layout animation for the active nav indicator (stiffness: 500, damping: 35), and staggered child animations create sequential reveal effects on landing and splash screens.
+- **Motion Design** — Page transitions use the browser's View Transitions API through React's `<ViewTransition>`: a short fade-through between pages, with the app bar held still and the active nav indicator sliding between tabs as a shared element. Scroll position starts at the top on a new page and is restored on back/forward. Framer Motion handles in-page motion (the radar morph, stat-bar reveals, staggered reveals on the landing and splash screens). Everything honours `prefers-reduced-motion`.
 
 ---
 

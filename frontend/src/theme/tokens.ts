@@ -44,6 +44,12 @@ export const COMPOUND_COLOURS: Record<TyreCompound, string> = {
 /** Unknown compounds fall back to the wet blue rather than to nothing. */
 export const COMPOUND_FALLBACK = COMPOUND_COLOURS.WET;
 
+/** The colour timing screens use for a session's fastest lap. */
+export const FASTEST_LAP_PURPLE = '#b84dff';
+
+/** Chart gridlines: visible against PAPER_BG without competing with the series. */
+export const CHART_GRID = 'rgba(255,255,255,0.08)';
+
 /**
  * Used when a session roster carries no team colour. Each is at least 3:1
  * against CANVAS_BG so a chart line stays distinguishable.

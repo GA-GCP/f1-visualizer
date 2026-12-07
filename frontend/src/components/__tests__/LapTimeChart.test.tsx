@@ -1,110 +1,127 @@
-import { render, screen } from '@testing-library/react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { describe, it, expect } from 'vitest';
 import type { LapDataRecord } from '@/types/telemetry';
 import LapTimeChart from '../LapTimeChart';
 
-// Mock D3 with a functional subset that supports the chained API pattern
-vi.mock('d3', () => {
-    const createSelection = (): Record<string, unknown> => {
-        const sel: Record<string, unknown> = {};
-        sel.selectAll = vi.fn().mockReturnValue(sel);
-        sel.select = vi.fn().mockReturnValue(sel);
-        sel.remove = vi.fn().mockReturnValue(sel);
-        sel.append = vi.fn().mockReturnValue(sel);
-        sel.attr = vi.fn().mockReturnValue(sel);
-        sel.style = vi.fn().mockReturnValue(sel);
-        sel.text = vi.fn().mockReturnValue(sel);
-        sel.call = vi.fn().mockReturnValue(sel);
-        sel.datum = vi.fn().mockReturnValue(sel);
-        sel.data = vi.fn().mockReturnValue(sel);
-        sel.enter = vi.fn().mockReturnValue(sel);
-        sel.on = vi.fn().mockReturnValue(sel);
-        sel.html = vi.fn().mockReturnValue(sel);
-        return sel;
-    };
+const laps: LapDataRecord[] = [
+    { driverNumber: 1, lapNumber: 1, lapDuration: 92.5, compound: 'SOFT' },
+    { driverNumber: 1, lapNumber: 2, lapDuration: 91.3, compound: 'SOFT' },
+    { driverNumber: 1, lapNumber: 3, lapDuration: 91.8, compound: 'SOFT' },
+    { driverNumber: 1, lapNumber: 4, lapDuration: 118.2, compound: 'MEDIUM', isPitOutLap: true },
+    { driverNumber: 16, lapNumber: 1, lapDuration: 93.1, compound: 'MEDIUM' },
+    { driverNumber: 16, lapNumber: 2, lapDuration: 92.0, compound: 'MEDIUM' },
+    { driverNumber: 16, lapNumber: 3, lapDuration: 92.4, compound: 'MEDIUM' },
+    { driverNumber: 16, lapNumber: 4, lapDuration: 92.6, compound: 'MEDIUM' },
+];
+const labels = { 1: 'VER', 16: 'LEC' };
+const colours = { 1: '#3671C6', 16: '#E80020' };
 
-    const createScale = () => {
-        const scale = (v: number) => v;
-        scale.domain = vi.fn().mockReturnValue(scale);
-        scale.range = vi.fn().mockReturnValue(scale);
-        scale.ticks = vi.fn().mockReturnValue([]);
-        return scale;
-    };
-
-    return {
-        select: vi.fn().mockReturnValue(createSelection()),
-        scaleLinear: vi.fn().mockReturnValue(createScale()),
-        extent: vi.fn().mockReturnValue([1, 3]),
-        min: vi.fn().mockReturnValue(80),
-        max: vi.fn().mockReturnValue(90),
-        group: vi.fn().mockReturnValue(new Map()),
-        axisBottom: vi.fn().mockReturnValue({ ticks: vi.fn().mockReturnValue(vi.fn()) }),
-        axisLeft: vi.fn().mockReturnValue(vi.fn()),
-        line: vi.fn().mockReturnValue({
-            x: vi.fn().mockReturnThis(),
-            y: vi.fn().mockReturnThis(),
-            curve: vi.fn().mockReturnThis(),
-        }),
-        curveMonotoneX: vi.fn(),
-        pointer: vi.fn().mockReturnValue([0, 0]),
-    };
-});
+function renderChart(props: Partial<React.ComponentProps<typeof LapTimeChart>> = {}) {
+    return render(
+        <LapTimeChart data={laps} driverLabelMap={labels} driverColorMap={colours} {...props} />,
+    );
+}
 
 describe('LapTimeChart', () => {
-    const mockLapData: LapDataRecord[] = [
-        { driverNumber: 1, lapNumber: 1, lapDuration: 82.5 },
-        { driverNumber: 1, lapNumber: 2, lapDuration: 81.3 },
-        { driverNumber: 1, lapNumber: 3, lapDuration: 81.8 },
-        { driverNumber: 16, lapNumber: 1, lapDuration: 83.1 },
-        { driverNumber: 16, lapNumber: 2, lapDuration: 82.0 },
-        { driverNumber: 16, lapNumber: 3, lapDuration: 82.4 },
-    ];
-
-    beforeEach(() => {
-        vi.clearAllMocks();
+    it('names the chart by its title', () => {
+        renderChart({ title: 'LAP TIMES // 2024 Miami' });
+        expect(screen.getByRole('img', { name: 'LAP TIMES // 2024 Miami' })).toBeInTheDocument();
     });
 
-    it('renders SVG element', () => {
-        const { container } = render(<LapTimeChart data={mockLapData} />);
-        expect(container.querySelector('svg')).toBeInTheDocument();
+    it('falls back to a default title', () => {
+        renderChart();
+        expect(screen.getByRole('heading', { name: 'LAP TIME PROGRESSION' })).toBeInTheDocument();
     });
 
-    it('renders the chart title', () => {
-        render(<LapTimeChart data={mockLapData} />);
-        expect(screen.getByText('LAP TIME PROGRESSION')).toBeInTheDocument();
+    it('draws one series per driver in its colour, with m:ss axis labels', () => {
+        const { getAllByTestId, container } = renderChart();
+        const series = getAllByTestId('lap-series');
+
+        expect(series).toHaveLength(2);
+        expect(series[0].querySelector('path')).toHaveAttribute('stroke', '#3671C6');
+        const axisText = [...container.querySelectorAll('svg text')].map((t) => t.textContent);
+        expect(axisText.some((t) => /^1:3\d\.\d$/.test(t ?? ''))).toBe(true);
     });
 
-    it('renders custom title when provided', () => {
-        render(<LapTimeChart data={mockLapData} title="Race Pace Analysis" />);
-        expect(screen.getByText('Race Pace Analysis')).toBeInTheDocument();
+    it('keeps a slow lap off the scale until asked, and marks where it was', () => {
+        const { queryAllByTestId } = renderChart();
+
+        expect(queryAllByTestId('slow-lap-marker')).toHaveLength(1);
+        expect(screen.getByText(/off the scale/i)).toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('switch', { name: /include slow laps \(1\)/i }));
+
+        expect(queryAllByTestId('slow-lap-marker')).toHaveLength(0);
+        expect(screen.queryByText(/off the scale/i)).not.toBeInTheDocument();
     });
 
-    it('renders axis labels', () => {
-        // Since D3 is mocked, axis labels are created via d3.select().append("text").text()
-        // We verify the component renders without error and contains the SVG
-        const { container } = render(<LapTimeChart data={mockLapData} />);
-        expect(container.querySelector('svg')).toBeInTheDocument();
-    });
+    it('hides and shows a driver from the legend', () => {
+        const { getAllByTestId } = renderChart();
+        const legend = screen.getByRole('list', { name: 'Drivers' });
+        const lec = within(legend).getByRole('button', { name: 'LEC' });
 
-    it('handles empty data array', () => {
-        const { container } = render(<LapTimeChart data={[]} />);
-        // Should still render the container and title, just no chart content
-        expect(screen.getByText('LAP TIME PROGRESSION')).toBeInTheDocument();
-        expect(container.querySelector('svg')).toBeInTheDocument();
-    });
+        expect(lec).toHaveAttribute('aria-pressed', 'true');
+        fireEvent.click(lec);
 
-    it('renders with driverColorMap', () => {
-        const colorMap = { 1: '#3671C6', 16: '#E80020' };
-        const { container } = render(<LapTimeChart data={mockLapData} driverColorMap={colorMap} />);
-        expect(container.querySelector('svg')).toBeInTheDocument();
-    });
-
-    it('renders with driverLabelMap', () => {
-        const colorMap = { 1: '#3671C6', 16: '#E80020' };
-        const labelMap = { 1: 'VER', 16: 'LEC' };
-        const { container } = render(
-            <LapTimeChart data={mockLapData} driverColorMap={colorMap} driverLabelMap={labelMap} />,
+        expect(within(legend).getByRole('button', { name: 'LEC (hidden)' })).toHaveAttribute(
+            'aria-pressed',
+            'false',
         );
-        expect(container.querySelector('svg')).toBeInTheDocument();
+        expect(getAllByTestId('lap-series').map((g) => g.dataset.driver)).toEqual(['1']);
+
+        fireEvent.click(within(legend).getByRole('button', { name: 'LEC (hidden)' }));
+        expect(getAllByTestId('lap-series')).toHaveLength(2);
+    });
+
+    it('brings a driver forward on hover', () => {
+        const { getAllByTestId } = renderChart();
+
+        fireEvent.mouseEnter(screen.getByRole('button', { name: 'VER' }));
+
+        const [ver, lec] = getAllByTestId('lap-series');
+        expect(ver).toHaveAttribute('opacity', '1');
+        expect(lec).toHaveAttribute('opacity', '0.15');
+    });
+
+    it('marks and reports the fastest lap', () => {
+        const { getByTestId } = renderChart();
+
+        expect(getByTestId('fastest-lap')).toBeInTheDocument();
+        expect(screen.getByText(/VER, lap 2/)).toHaveTextContent(
+            'Fastest lap 1:31.300 · VER, lap 2',
+        );
+    });
+
+    it('steps through laps from the keyboard and announces each', () => {
+        renderChart();
+        const plot = screen.getByRole('group', { name: 'LAP TIME PROGRESSION' });
+
+        fireEvent.keyDown(plot, { key: 'ArrowRight' });
+        expect(screen.getByTestId('crosshair')).toBeInTheDocument();
+        expect(screen.getByText('Lap 1: VER 1:32.500, LEC 1:33.100')).toBeInTheDocument();
+
+        fireEvent.keyDown(plot, { key: 'End' });
+        const tooltip = screen.getByTestId('lap-tooltip');
+        // Sorted fastest first, with the gap and the pit-out flag.
+        expect(within(tooltip).getByText('LAP 4')).toBeInTheDocument();
+        expect(within(tooltip).getByText('+25.600')).toBeInTheDocument();
+        expect(within(tooltip).getByText('pit out')).toBeInTheDocument();
+
+        fireEvent.keyDown(plot, { key: 'Escape' });
+        expect(screen.queryByTestId('crosshair')).not.toBeInTheDocument();
+    });
+
+    it('offers the data as a table with formatted times', () => {
+        renderChart();
+        const table = screen.getByRole('table');
+
+        expect(within(table).getByText('1:58.200')).toBeInTheDocument();
+        expect(within(table).getAllByText('SOFT')).toHaveLength(3);
+    });
+
+    it('renders an empty chart without failing', () => {
+        renderChart({ data: [] });
+        expect(screen.getByRole('heading', { name: 'LAP TIME PROGRESSION' })).toBeInTheDocument();
+        expect(screen.queryByRole('table')).not.toBeInTheDocument();
     });
 });

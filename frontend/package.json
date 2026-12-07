@@ -26,7 +26,7 @@
     "size": "size-limit"
   },
   "dependencies": {
-    "@auth0/auth0-react": "^2.30.0",
+    "@auth0/auth0-react": "^2.31.0",
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.1",
     "@fontsource/titillium-web": "^5.3.0",

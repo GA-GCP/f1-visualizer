@@ -9,6 +9,7 @@ import {
     COMPOUND_FALLBACK,
     FONT_FAMILY,
     PAPER_BG,
+    TEXT_DISABLED,
     type TyreCompound,
 } from '../../theme/tokens';
 import { buildLapIndex, findCurrentLap, type CurrentLap } from './lapCorrelation';
@@ -39,6 +40,39 @@ interface LiveTelemetryPanelProps {
     /** Fires once per session when the selected driver's first packet lands. */
     onFirstPacket: () => void;
 }
+
+const THROTTLE_GREEN = '#43b02a';
+const BRAKE_RED = '#ff4444';
+
+/**
+ * A pedal trace under the throttle and brake readouts. The digits alone change
+ * too fast to read as an input; a bar reads at a glance, the way an onboard
+ * overlay does. `scaleX` on a fixed-width bar, so each commit is a compositor
+ * transition rather than a layout.
+ */
+const PedalBar: React.FC<{ value: number; colour: string }> = ({ value, colour }) => (
+    <Box
+        aria-hidden="true"
+        sx={{
+            mt: 0.5,
+            height: 4,
+            borderRadius: 2,
+            overflow: 'hidden',
+            bgcolor: BORDER_SUBTLE,
+        }}
+    >
+        <Box
+            sx={{
+                height: '100%',
+                bgcolor: colour,
+                transformOrigin: 'left',
+                transform: `scaleX(${Math.min(Math.max(value, 0), 100) / 100})`,
+                transition: 'transform 120ms linear',
+                '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
+            }}
+        />
+    </Box>
+);
 
 /**
  * Owns the per-tick telemetry state.
@@ -156,9 +190,8 @@ const LiveTelemetryPanel: React.FC<LiveTelemetryPanelProps> = ({
                                     }}
                                 >
                                     LAP {currentLap.lapNumber}
-                                    <span
-                                        style={{ color: 'rgba(255,255,255,0.3)', fontWeight: 400 }}
-                                    >
+                                    {/* 0.3 alpha was ~2.6:1, below the 4.5:1 floor for copy. */}
+                                    <span style={{ color: TEXT_DISABLED, fontWeight: 400 }}>
                                         /{currentLap.totalLaps}
                                     </span>
                                 </Typography>
@@ -234,7 +267,7 @@ const LiveTelemetryPanel: React.FC<LiveTelemetryPanelProps> = ({
                             >
                                 {lastTelemetry.speed}
                             </Box>{' '}
-                            <span style={{ fontSize: '1.5rem', color: '#666' }}>KM/H</span>
+                            <span style={{ fontSize: '1.5rem', color: TEXT_DISABLED }}>KM/H</span>
                         </Typography>
                     </m.div>
                     <Grid container component="dl" spacing={2} sx={{ mt: 2, mb: 0 }}>
@@ -266,6 +299,7 @@ const LiveTelemetryPanel: React.FC<LiveTelemetryPanelProps> = ({
                                 <Typography variant="h6" component="dd" sx={{ m: 0, ...numericSx }}>
                                     {lastTelemetry.throttle}%
                                 </Typography>
+                                <PedalBar value={lastTelemetry.throttle} colour={THROTTLE_GREEN} />
                             </m.div>
                         </Grid>
                         <Grid size={3}>
@@ -279,11 +313,12 @@ const LiveTelemetryPanel: React.FC<LiveTelemetryPanelProps> = ({
                                     sx={{
                                         m: 0,
                                         ...numericSx,
-                                        color: lastTelemetry.brake > 0 ? '#ff4444' : 'white',
+                                        color: lastTelemetry.brake > 0 ? BRAKE_RED : 'white',
                                     }}
                                 >
                                     {lastTelemetry.brake}%
                                 </Typography>
+                                <PedalBar value={lastTelemetry.brake} colour={BRAKE_RED} />
                             </m.div>
                         </Grid>
                     </Grid>

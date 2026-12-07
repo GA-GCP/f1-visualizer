@@ -7,6 +7,7 @@ import StorageIcon from '@mui/icons-material/Storage';
 import {
     Box,
     AppBar,
+    GlobalStyles,
     Toolbar,
     Typography,
     Container,
@@ -14,13 +15,14 @@ import {
     IconButton,
     Tooltip,
 } from '@mui/material';
-import { AnimatePresence, m, LayoutGroup } from 'framer-motion';
-import React, { Suspense, useEffect, useRef, useState } from 'react';
-import { Link as RouterLink, useLocation, useOutlet } from 'react-router-dom';
+import React, { Suspense, useRef, useState, ViewTransition } from 'react';
+import { Link as RouterLink, Outlet, useLocation } from 'react-router-dom';
 import { queryClient } from '../../api/queryClient';
+import { routeTransitionStyles } from '../../theme/routeTransition';
 import { BRAND_RED } from '../../theme/tokens';
 import ErrorBoundary from '../ErrorBoundary';
 import RouteFallback from '../ui/RouteFallback';
+import { useRouteScroll } from './useRouteScroll';
 import UserSettingsModal from './UserSettingsModal';
 import type { Breakpoint, SxProps, Theme } from '@mui/material';
 
@@ -44,32 +46,13 @@ const visuallyHiddenBelow = (from: Breakpoint): SxProps<Theme> => ({
 
 const LayoutMain: React.FC = () => {
     const location = useLocation();
-    // useOutlet(), not <Outlet />.
-    //
-    // <Outlet /> carries no props and reads the route context when it renders,
-    // so the *exiting* wrapper rendered the NEW matched route: the incoming page
-    // mounted inside the outgoing div, ran its effects, animated away, and then
-    // mounted again in the entering div and ran them a second time. This is the
-    // documented react-router + AnimatePresence pitfall useOutlet exists to
-    // solve — it resolves the element once, here, so the exiting wrapper keeps
-    // showing the page that is actually leaving.
-    const outlet = useOutlet();
     const { logout } = useAuth0();
     const [isSettingsOpen, setIsSettingsOpen] = useState(false);
 
-    // Navigation changed the content but left focus where it was — on a nav
-    // button — so a screen reader announced nothing and a keyboard user carried
-    // on tabbing through the header. Moving focus to the content landmark is
-    // what tells both that the page changed.
+    // A new page starts at the top, Back returns to where the user was, and
+    // focus moves to the content landmark (see useRouteScroll).
     const mainRef = useRef<HTMLElement>(null);
-    const isFirstRender = useRef(true);
-    useEffect(() => {
-        if (isFirstRender.current) {
-            isFirstRender.current = false; // do not steal focus on initial load
-            return;
-        }
-        mainRef.current?.focus({ preventScroll: true });
-    }, [location.pathname]);
+    useRouteScroll(mainRef);
 
     const handleLogout = () => {
         // Drop every cached response first: signing in as someone else on the
@@ -82,6 +65,8 @@ const LayoutMain: React.FC = () => {
 
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
+            <GlobalStyles styles={routeTransitionStyles} />
+
             {/* Keyboard users otherwise tab through the whole nav on every page.
                 Visually hidden until focused. */}
             <Box
@@ -104,7 +89,9 @@ const LayoutMain: React.FC = () => {
             </Box>
 
             {/* 1. The "Broadcast Ticker" (Header) */}
-            <AppBar position="sticky">
+            {/* Named so a page change leaves it in place, above the page
+                snapshots, rather than fading it with the page. */}
+            <AppBar position="sticky" sx={{ viewTransitionName: 'app-bar' }}>
                 <Container maxWidth="xl">
                     <Toolbar disableGutters sx={{ height: 64 }}>
                         <SpeedIcon sx={{ mr: 1, color: 'primary.main', fontSize: 32 }} />
@@ -142,26 +129,24 @@ const LayoutMain: React.FC = () => {
                             navigation landmark to jump to and no indication of
                             which one was current. */}
                         <Box component="nav" aria-label="Primary" sx={{ display: 'flex' }}>
-                            <LayoutGroup>
-                                <NavButton
-                                    to="/dashboard"
-                                    label="Live Console"
-                                    icon={<SpeedIcon />}
-                                    currentPath={location.pathname}
-                                />
-                                <NavButton
-                                    to="/historical"
-                                    label="Data Vault"
-                                    icon={<StorageIcon />}
-                                    currentPath={location.pathname}
-                                />
-                                <NavButton
-                                    to="/versus"
-                                    label="Head-to-Head"
-                                    icon={<CompareArrowsIcon />}
-                                    currentPath={location.pathname}
-                                />
-                            </LayoutGroup>
+                            <NavButton
+                                to="/dashboard"
+                                label="Live Console"
+                                icon={<SpeedIcon />}
+                                currentPath={location.pathname}
+                            />
+                            <NavButton
+                                to="/historical"
+                                label="Data Vault"
+                                icon={<StorageIcon />}
+                                currentPath={location.pathname}
+                            />
+                            <NavButton
+                                to="/versus"
+                                label="Head-to-Head"
+                                icon={<CompareArrowsIcon />}
+                                currentPath={location.pathname}
+                            />
                         </Box>
 
                         <Tooltip title="User Preferences">
@@ -207,35 +192,37 @@ const LayoutMain: React.FC = () => {
                 maxWidth="xl"
                 sx={{ flexGrow: 1, py: 4, position: 'relative', zIndex: 1, outline: 'none' }}
             >
-                {/* popLayout, not wait: with `wait` the incoming route could not
-                    mount — and so could not begin fetching — until the 250 ms
-                    exit had finished, leaving the container empty for a frame
-                    and delaying every navigation by a quarter of a second.
+                {/* The Suspense boundary sits outside the keyed page, so it is
+                    already showing content when a navigation arrives. A page
+                    chunk that is still loading then holds the outgoing page on
+                    screen — React keeps revealed content during a transition —
+                    instead of swapping it for the spinner and cutting to the
+                    page once it lands. Only the first page of a visit, which
+                    has nothing to hold, shows the fallback.
 
-                    Opacity only. Animating `y` promoted the entire page — every
-                    Paper, the canvas, the D3 chart — into one compositing layer
-                    that the AppBar's backdrop-filter then re-sampled on every
-                    frame of the transition. */}
-                <AnimatePresence mode="popLayout" initial={false}>
-                    <m.div
+                    The page itself is keyed on the path: a new path exits one
+                    <ViewTransition> and enters another, which is what the route
+                    animation in theme/routeTransition.ts runs on. A change of
+                    search params alone keeps the key, and `default="none"`
+                    keeps that from animating — choosing a session or a driver
+                    is not a page change.
+
+                    The error boundary is keyed too, so a page crash loses the
+                    page and not the whole shell, and navigating away clears it. */}
+                <Suspense fallback={<RouteFallback />}>
+                    <ViewTransition
                         key={location.pathname}
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={{ opacity: 0 }}
-                        transition={{ duration: 0.25, ease: 'easeInOut' }}
+                        enter="route-enter"
+                        exit="route-exit"
+                        default="none"
                     >
-                        {/* Page chunks load here, not above the AppBar, so the
-                            nav and footer stay put while one arrives.
-
-                            A second boundary, keyed on the route, so a page
-                            crash loses the page and not the whole shell — and
-                            navigating away clears it. The app-wide boundary
-                            above replaced everything with the error screen. */}
-                        <ErrorBoundary key={location.pathname}>
-                            <Suspense fallback={<RouteFallback />}>{outlet}</Suspense>
-                        </ErrorBoundary>
-                    </m.div>
-                </AnimatePresence>
+                        <div>
+                            <ErrorBoundary key={location.pathname}>
+                                <Outlet />
+                            </ErrorBoundary>
+                        </div>
+                    </ViewTransition>
+                </Suspense>
             </Container>
 
             {/* 3. Footer */}
@@ -292,18 +279,22 @@ const NavButton = ({
             <Box component="span" sx={visuallyHiddenBelow('md')}>
                 {label}
             </Box>
+            {/* One element carries the name at a time, so the browser slides
+                it from the old link to the new one as part of the page's view
+                transition — no layout projection needed. */}
             {isActive && (
-                <m.div
-                    layoutId="nav-underline"
-                    style={{
+                <Box
+                    component="span"
+                    aria-hidden="true"
+                    sx={{
                         position: 'absolute',
                         bottom: 0,
                         left: 0,
                         right: 0,
                         height: 2,
-                        background: BRAND_RED,
+                        bgcolor: BRAND_RED,
+                        viewTransitionName: 'nav-indicator',
                     }}
-                    transition={{ type: 'spring', stiffness: 500, damping: 35 }}
                 />
             )}
         </Button>

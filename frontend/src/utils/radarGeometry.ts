@@ -27,7 +27,7 @@ export function angleForAxis(index: number, total: number = RADAR_FEATURES.lengt
  * given a scale that maps [0, 100] → [0, radius].
  */
 export function computeRadarPoints(
-    stats: Record<string, number>,
+    stats: Readonly<Partial<Record<RadarFeature, number>>>,
     rScale: d3.ScaleLinear<number, number>,
 ): RadarPoint[] {
     const points = RADAR_FEATURES.map((feature, i) => {
@@ -49,4 +49,15 @@ export function computeRadarPoints(
  */
 export function createRadialScale(radius: number): d3.ScaleLinear<number, number> {
     return d3.scaleLinear().range([0, radius]).domain([0, 100]);
+}
+
+/** Every feature at one value: a ring of the web, or the centre at 0. */
+export function uniformStats(value: number): Record<RadarFeature, number> {
+    return {
+        speed: value,
+        consistency: value,
+        aggression: value,
+        tireMgmt: value,
+        experience: value,
+    };
 }

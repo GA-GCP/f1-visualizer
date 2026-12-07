@@ -1,8 +1,10 @@
 import { Box, Typography } from '@mui/material';
-import { m } from 'framer-motion';
+import { m, useReducedMotion } from 'framer-motion';
 import React from 'react';
 import type { DriverProfile } from '@/api/referenceApi';
+import { DUR, EASE } from '../../theme/motion';
 import { BORDER_SUBTLE } from '../../theme/tokens';
+import { shareOfA } from './statShare';
 
 type NumericStatMetric =
     'wins' | 'podiums' | 'totalPoints' | 'totalRaces' | 'bestChampionshipFinish';
@@ -14,7 +16,12 @@ interface StatComparisonBarProps {
     metric: NumericStatMetric;
     /** When true, a lower value is better (e.g. championship finish position). */
     invert?: boolean;
+    /** Series colours; default to the team colours. */
+    colorA?: string;
+    colorB?: string;
 }
+
+const NUMBER = new Intl.NumberFormat('en-GB');
 
 const StatComparisonBar: React.FC<StatComparisonBarProps> = ({
     label,
@@ -22,32 +29,26 @@ const StatComparisonBar: React.FC<StatComparisonBarProps> = ({
     driverB,
     metric,
     invert = false,
+    colorA = driverA.teamColor,
+    colorB = driverB.teamColor,
 }) => {
     const valA = driverA.stats[metric];
     const valB = driverB.stats[metric];
-    const total = valA + valB;
-
-    let percentageA: number;
-    if (total === 0) {
-        percentageA = 50;
-    } else if (invert) {
-        // Lower is better: give the lower value more bar width
-        percentageA = (valB / total) * 100;
-    } else {
-        percentageA = (valA / total) * 100;
-    }
+    const percentageA = shareOfA(valA, valB, invert);
     const percentageB = 100 - percentageA;
+    const reduceMotion = useReducedMotion();
+    const reveal = reduceMotion ? { duration: 0 } : { duration: DUR.reveal, ease: EASE.out };
 
-    // Format display value: for bestChampionshipFinish, show "P1", "P3", etc.
+    // Championship finish shows as "P1", "P3"; 0 means never classified.
     const formatVal = (v: number) => {
         if (metric === 'bestChampionshipFinish') return v === 0 ? '—' : `P${v}`;
-        return String(v);
+        return NUMBER.format(v);
     };
 
     return (
         <Box sx={{ mb: 3 }}>
             <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
-                <Typography variant="h6" sx={{ color: driverA.teamColor, fontWeight: 'bold' }}>
+                <Typography variant="h6" sx={{ color: colorA, fontWeight: 'bold' }}>
                     {formatVal(valA)}
                 </Typography>
                 <Typography
@@ -57,7 +58,7 @@ const StatComparisonBar: React.FC<StatComparisonBarProps> = ({
                 >
                     {label}
                 </Typography>
-                <Typography variant="h6" sx={{ color: driverB.teamColor, fontWeight: 'bold' }}>
+                <Typography variant="h6" sx={{ color: colorB, fontWeight: 'bold' }}>
                     {formatVal(valB)}
                 </Typography>
             </Box>
@@ -79,10 +80,10 @@ const StatComparisonBar: React.FC<StatComparisonBarProps> = ({
                 }}
             >
                 <m.div
-                    key={`${driverA.id}-a`}
+                    key={`${driverA.id}-${driverB.id}-a`}
                     initial={{ scaleX: 0 }}
                     animate={{ scaleX: 1 }}
-                    transition={{ duration: 1.2, ease: 'circOut' }}
+                    transition={reveal}
                     style={{
                         position: 'absolute',
                         top: 0,
@@ -90,14 +91,14 @@ const StatComparisonBar: React.FC<StatComparisonBarProps> = ({
                         left: 0,
                         width: `${percentageA}%`,
                         transformOrigin: 'left',
-                        backgroundColor: driverA.teamColor,
+                        backgroundColor: colorA,
                     }}
                 />
                 <m.div
-                    key={`${driverB.id}-b`}
+                    key={`${driverA.id}-${driverB.id}-b`}
                     initial={{ scaleX: 0 }}
                     animate={{ scaleX: 1 }}
-                    transition={{ duration: 1.2, ease: 'circOut' }}
+                    transition={reveal}
                     style={{
                         position: 'absolute',
                         top: 0,
@@ -105,7 +106,7 @@ const StatComparisonBar: React.FC<StatComparisonBarProps> = ({
                         left: `${percentageA}%`,
                         width: `${percentageB}%`,
                         transformOrigin: 'right',
-                        backgroundColor: driverB.teamColor,
+                        backgroundColor: colorB,
                     }}
                 />
             </Box>

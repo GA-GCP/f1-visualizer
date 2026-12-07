@@ -49,7 +49,7 @@ const StompAuthHandler = lazy(() =>
     import('./auth/StompAuthHandler').then((mod) => ({ default: mod.StompAuthHandler })),
 );
 
-// framer-motion's feature set (layout projection, drag, gestures) is ~40 kB gz
+// framer-motion's feature set (animations, exit, gestures) is ~6 kB gz
 // and nothing on the public route needs it before first paint. `m` renders from
 // the core alone; LazyMotion pulls this in afterwards and the animations start
 // on the next frame. Module scope, not inline: LazyMotion loads on mount only,

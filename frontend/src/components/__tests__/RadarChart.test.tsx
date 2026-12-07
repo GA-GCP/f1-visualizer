@@ -1,158 +1,113 @@
-import { render } from '@testing-library/react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import { describe, it, expect } from 'vitest';
 import type { DriverProfile } from '@/api/referenceApi';
 import RadarChart from '../versus/RadarChart';
 
-// Track calls to text() to verify axis labels, style() for colors, datum() for data paths
-const textCalls: string[] = [];
-const styleCalls: { prop: string; value: string }[] = [];
-let datumCallCount = 0;
-let appendCallCount = 0;
+const stats = {
+    wins: 0,
+    podiums: 0,
+    totalPoints: 0,
+    bestChampionshipFinish: 0,
+    totalRaces: 0,
+    teamsDrivenFor: [],
+};
 
-vi.mock('d3', () => {
-    const createSelection = (): Record<string, unknown> => {
-        const sel: Record<string, unknown> = {};
-        sel.selectAll = vi.fn().mockReturnValue(sel);
-        sel.select = vi.fn().mockReturnValue(sel);
-        sel.remove = vi.fn().mockReturnValue(sel);
-        sel.append = vi.fn().mockImplementation(() => {
-            appendCallCount++;
-            return sel;
-        });
-        sel.attr = vi.fn().mockReturnValue(sel);
-        sel.style = vi.fn().mockImplementation((prop: string, value: string) => {
-            if (prop && value !== undefined) {
-                styleCalls.push({ prop, value });
-            }
-            return sel;
-        });
-        sel.text = vi.fn().mockImplementation((t: string | ((d: string) => string)) => {
-            if (typeof t === 'function') {
-                // Simulate D3 calling the function for each feature label
-                const features = ['speed', 'consistency', 'aggression', 'tireMgmt', 'experience'];
-                features.forEach((f) => textCalls.push(t(f)));
-            } else if (t !== undefined) {
-                textCalls.push(t);
-            }
-            return sel;
-        });
-        sel.data = vi.fn().mockReturnValue(sel);
-        sel.enter = vi.fn().mockReturnValue(sel);
-        sel.datum = vi.fn().mockImplementation(() => {
-            datumCallCount++;
-            return sel;
-        });
-        return sel;
-    };
+const driverA: DriverProfile = {
+    id: 1,
+    code: 'VER',
+    name: 'Max Verstappen',
+    team: 'Red Bull Racing',
+    teamColor: '#3671C6',
+    stats: { ...stats, speed: 99, consistency: 95, aggression: 98, tireMgmt: 92, experience: 85 },
+};
 
-    const createScale = () => {
-        const scale = (v: number) => v;
-        scale.domain = vi.fn().mockReturnValue(scale);
-        scale.range = vi.fn().mockReturnValue(scale);
-        return scale;
-    };
+const driverB: DriverProfile = {
+    id: 16,
+    code: 'LEC',
+    name: 'Charles Leclerc',
+    team: 'Ferrari',
+    teamColor: '#E80020',
+    stats: { ...stats, speed: 96, consistency: 88, aggression: 90, tireMgmt: 85, experience: 80 },
+};
 
-    return {
-        select: vi.fn().mockReturnValue(createSelection()),
-        scaleLinear: vi.fn().mockReturnValue(createScale()),
-        line: vi.fn().mockReturnValue({
-            x: vi.fn().mockReturnThis(),
-            y: vi.fn().mockReturnThis(),
-        }),
-    };
-});
+/** Parses an "M x,y L x,y … Z" path into its vertices. */
+function vertices(d: string): [number, number][] {
+    return [...d.matchAll(/(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/g)].map((m) => [
+        Number(m[1]),
+        Number(m[2]),
+    ]);
+}
 
 describe('RadarChart', () => {
-    const mockDriverA: DriverProfile = {
-        id: 1,
-        code: 'VER',
-        name: 'Max Verstappen',
-        team: 'Red Bull Racing',
-        teamColor: '#3671C6',
-        stats: {
-            speed: 99,
-            consistency: 95,
-            aggression: 98,
-            tireMgmt: 92,
-            experience: 85,
-            wins: 54,
-            podiums: 98,
-            totalPoints: 2586,
-            bestChampionshipFinish: 1,
-            totalRaces: 185,
-            teamsDrivenFor: ['Red Bull Racing'],
-        },
-    };
+    it('is a named image with the axis labels a reader expects', () => {
+        render(<RadarChart driverA={driverA} driverB={driverB} />);
 
-    const mockDriverB: DriverProfile = {
-        id: 16,
-        code: 'LEC',
-        name: 'Charles Leclerc',
-        team: 'Ferrari',
-        teamColor: '#E80020',
-        stats: {
-            speed: 96,
-            consistency: 88,
-            aggression: 90,
-            tireMgmt: 85,
-            experience: 80,
-            wins: 5,
-            podiums: 30,
-            totalPoints: 1200,
-            bestChampionshipFinish: 2,
-            totalRaces: 130,
-            teamsDrivenFor: ['Ferrari', 'Sauber'],
-        },
-    };
-
-    beforeEach(() => {
-        vi.clearAllMocks();
-        textCalls.length = 0;
-        styleCalls.length = 0;
-        datumCallCount = 0;
-        appendCallCount = 0;
+        expect(
+            screen.getByRole('img', {
+                name: 'Attribute comparison: Max Verstappen against Charles Leclerc',
+            }),
+        ).toBeInTheDocument();
+        for (const label of ['SPEED', 'CONSISTENCY', 'AGGRESSION', 'TYRE MGMT', 'EXPERIENCE']) {
+            expect(screen.getByText(label)).toBeInTheDocument();
+        }
     });
 
-    it('renders SVG element', () => {
-        const { container } = render(<RadarChart driverA={mockDriverA} driverB={mockDriverB} />);
-        expect(container.querySelector('svg')).toBeInTheDocument();
+    it('draws every ring of the web centred on the axes', () => {
+        // The d3 version drew its rings with a template formula that assumed an
+        // offset translate the chart never applied, so the web sat in the
+        // lower-right quadrant. Each ring's vertices must be equidistant from
+        // the centre, with the first on the vertical axis.
+        const { getAllByTestId } = render(<RadarChart driverA={driverA} driverB={driverB} />);
+        const rings = getAllByTestId('radar-ring');
+        expect(rings).toHaveLength(5);
+
+        for (const ring of rings) {
+            const points = vertices(ring.getAttribute('d') ?? '');
+            expect(points).toHaveLength(5);
+            const radii = points.map(([x, y]) => Math.hypot(x, y));
+            for (const r of radii) expect(r).toBeCloseTo(radii[0], 1);
+            expect(points[0][0]).toBeCloseTo(0, 1);
+            expect(points[0][1]).toBeLessThan(0);
+        }
     });
 
-    it('renders axis labels (SPEED, CONSISTENCY, AGGRESSION, TIREMGMT, EXPERIENCE)', () => {
-        render(<RadarChart driverA={mockDriverA} driverB={mockDriverB} />);
+    it('labels the web with its scale', () => {
+        render(<RadarChart driverA={driverA} driverB={driverB} />);
 
-        expect(textCalls).toContain('SPEED');
-        expect(textCalls).toContain('CONSISTENCY');
-        expect(textCalls).toContain('AGGRESSION');
-        expect(textCalls).toContain('TIREMGMT');
-        expect(textCalls).toContain('EXPERIENCE');
+        for (const value of ['20', '40', '60', '80']) {
+            expect(screen.getByText(value)).toBeInTheDocument();
+        }
     });
 
-    it('renders two driver data paths', () => {
-        render(<RadarChart driverA={mockDriverA} driverB={mockDriverB} />);
+    it('draws one series per driver in the given colours, B dashed when asked', () => {
+        const { getAllByTestId } = render(
+            <RadarChart
+                driverA={driverA}
+                driverB={driverB}
+                colorA="#111111"
+                colorB="#222222"
+                dashedB
+            />,
+        );
+        const [a, b] = getAllByTestId('radar-series').map((g) => g.querySelector('path'));
 
-        // The component calls svg.append("path").datum(coordinates) twice (once per driver)
-        // Verify datum was called at least twice (once for each driver's data polygon)
-        expect(datumCallCount).toBeGreaterThanOrEqual(2);
-        // Verify append was called (for "g", axis lines/text, and two "path" elements)
-        expect(appendCallCount).toBeGreaterThan(2);
+        expect(a).toHaveAttribute('stroke', '#111111');
+        expect(a).not.toHaveAttribute('stroke-dasharray');
+        expect(b).toHaveAttribute('stroke', '#222222');
+        expect(b).toHaveAttribute('stroke-dasharray');
     });
 
-    it('applies driver team colors', () => {
-        render(<RadarChart driverA={mockDriverA} driverB={mockDriverB} />);
+    it('names each data point for pointer users', () => {
+        const { container } = render(<RadarChart driverA={driverA} driverB={driverB} />);
+        const titles = [...container.querySelectorAll('circle > title')].map((t) => t.textContent);
 
-        // The component sets style("stroke", driver.teamColor) and style("fill", driver.teamColor)
-        const strokeCalls = styleCalls.filter((c) => c.prop === 'stroke');
-        const fillCalls = styleCalls.filter((c) => c.prop === 'fill');
+        expect(titles).toContain('VER · Speed: 99');
+        expect(titles).toContain('LEC · Tyre management: 85');
+    });
 
-        // Both driver colors should appear in stroke calls
-        const strokeValues = strokeCalls.map((c) => c.value);
-        expect(strokeValues).toContain('#3671C6');
-        expect(strokeValues).toContain('#E80020');
+    it('offers the comparison as text', () => {
+        render(<RadarChart driverA={driverA} driverB={driverB} />);
 
-        // Both driver colors should appear in fill calls
-        const fillValues = fillCalls.map((c) => c.value);
-        expect(fillValues).toContain('#3671C6');
-        expect(fillValues).toContain('#E80020');
+        expect(screen.getByText('Max Verstappen 99, Charles Leclerc 96')).toBeInTheDocument();
     });
 });

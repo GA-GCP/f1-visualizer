@@ -9,19 +9,21 @@ import { Browser, Builder, type WebDriver } from 'selenium-webdriver';
 import { Options, ServiceBuilder } from 'selenium-webdriver/chrome.js';
 
 /**
- * The Chrome for Testing milestone the browser tests and the screenshots run
- * in, except on the PR check's runners, which drive the Chrome their image
- * installs (see `chromeHere`). Run as a script (`pnpm e2e:chrome`), this file
- * has Selenium Manager fetch it and its chromedriver into its cache,
- * ~/.cache/selenium, from Chrome for Testing's own storage; what is there
- * already is used as it is. Each computer runs it once; the tests find it there
- * offline and fetch nothing. A new milestone is a change here, and a fetch.
+ * The browser tests and the screenshots run in the Google Chrome installed on
+ * the computer, except on the PR check's runners, which drive the Chrome their
+ * image installs (see `chromeHere`). Nothing here ever downloads a browser.
+ *
+ * Run as a script (`pnpm e2e:chrome`), this file has Selenium Manager fetch the
+ * chromedriver that matches the installed Chrome into its cache,
+ * ~/.cache/selenium; the tests find it there offline and fetch nothing. Chrome
+ * updates itself, so after a new major version it is run once more.
+ *
+ * F1V_CHROME_PATH names the Chrome binary where Selenium Manager would not
+ * find it in its usual place.
  *
  * Node runs this file as it is (it imports nothing of the app's), and so does
  * e2e/screenshots.compose.ts, which imports it.
  */
-export const CHROME_MILESTONE = '155';
-
 const require = createRequire(import.meta.url);
 
 /** Selenium Manager, as selenium-webdriver ships it for this system. */
@@ -48,13 +50,14 @@ interface ManagerResult {
 }
 
 /**
- * Chrome for Testing at the milestone, and its chromedriver, as Selenium
+ * The installed Chrome, and the chromedriver for its version, as Selenium
  * Manager finds them. With `offline`, it looks only in its cache and fetches
- * nothing; without, it fetches what is missing. Neither sends its usage
- * statistics.
+ * nothing; without, it fetches a missing chromedriver. It never downloads a
+ * browser (`--avoid-browser-download`), and sends no usage statistics.
  */
 export function chromeFor(offline: boolean): { browser: string; driver: string } {
-    const args = ['--browser', 'chrome', '--browser-version', CHROME_MILESTONE];
+    const args = ['--browser', 'chrome', '--avoid-browser-download'];
+    if (env.F1V_CHROME_PATH) args.push('--browser-path', env.F1V_CHROME_PATH);
     args.push('--avoid-stats', '--output', 'json', ...(offline ? ['--offline'] : []));
     const run = spawnSync(seleniumManager(), args, { encoding: 'utf8' });
     let output: ManagerResult;
@@ -66,8 +69,9 @@ export function chromeFor(offline: boolean): { browser: string; driver: string }
     const { code, message, browser_path: browser, driver_path: driver } = output.result;
     if (run.status !== 0 || code !== 0 || !browser || !driver) {
         throw new Error(
-            `Chrome for Testing ${CHROME_MILESTONE} is not ready (${message}). ` +
-                '`pnpm e2e:chrome` fetches it.',
+            `The installed Google Chrome or its chromedriver is not ready (${message}). ` +
+                'Install Google Chrome (or name it in F1V_CHROME_PATH); ' +
+                '`pnpm e2e:chrome` fetches the chromedriver that matches it.',
         );
     }
     return { browser, driver };
@@ -77,8 +81,8 @@ export function chromeFor(offline: boolean): { browser: string; driver: string }
  * Chrome and its chromedriver. On GitHub's runners, those the runner's image
  * installs: CHROMEWEBDRIVER names its chromedriver's folder, and chromedriver
  * finds the image's Chrome itself, so nothing is fetched and the version moves
- * with the image's. Elsewhere, Chrome for Testing at CHROME_MILESTONE, from
- * Selenium Manager's cache.
+ * with the image's. Elsewhere, the installed Google Chrome, with the matching
+ * chromedriver from Selenium Manager's cache.
  */
 function chromeHere(): { browser?: string; driver: string } {
     const runner = env.CHROMEWEBDRIVER;
@@ -120,6 +124,6 @@ export function openChrome(options: Options): Promise<WebDriver> {
 
 if (import.meta.main) {
     const { browser, driver } = chromeFor(false);
-    console.log(`Chrome for Testing ${CHROME_MILESTONE}: ${browser}`);
+    console.log(`Google Chrome: ${browser}`);
     console.log(`chromedriver: ${driver}`);
 }

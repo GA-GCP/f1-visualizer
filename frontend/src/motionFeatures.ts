@@ -3,13 +3,14 @@
  *
  * `LazyMotion` in App.tsx imports this dynamically; everything else imports `m`
  * rather than `motion`, which keeps only the ~5 kB core renderer in the entry
- * chunk and defers layout projection, drag and gesture handling to this chunk.
+ * chunk and defers animation and gesture handling to this chunk.
  *
- * It has to be `domMax`, not the smaller `domAnimation`: `LayoutMain` uses
- * `layout`/`layoutId` for the route transition, and layout projection only
- * ships in the max bundle. Dropping to `domAnimation` silently turns those into
- * no-ops rather than failing the build.
+ * `domAnimation`, not `domMax`: layout projection (`layout`/`layoutId`) and
+ * drag are the only things `domMax` adds, and nothing uses them since the route
+ * transition and the nav indicator moved to the View Transitions API
+ * (theme/routeTransition.ts). Using either again needs `domMax` back — without
+ * it they silently do nothing rather than failing the build.
  */
-import { domMax } from 'framer-motion';
+import { domAnimation } from 'framer-motion';
 
-export default domMax;
+export default domAnimation;

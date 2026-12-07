@@ -1,135 +1,200 @@
 import { Box } from '@mui/material';
 import { visuallyHidden } from '@mui/utils';
-import * as d3 from 'd3';
-import React, { useEffect, useRef } from 'react';
+import { m, useReducedMotion } from 'framer-motion';
+import React, { useId, useMemo } from 'react';
 import type { DriverProfile } from '@/api/referenceApi';
+import { DUR, EASE } from '../../theme/motion';
+import { FONT_FAMILY, PAPER_BG } from '../../theme/tokens';
+import {
+    angleForAxis,
+    computeRadarPoints,
+    createRadialScale,
+    uniformStats,
+} from '../../utils/radarGeometry';
 
 /** The axes the radar plots, as the label a reader would expect. */
 const RADAR_ATTRIBUTES = [
-    { key: 'speed', label: 'Speed' },
-    { key: 'consistency', label: 'Consistency' },
-    { key: 'aggression', label: 'Aggression' },
-    { key: 'tireMgmt', label: 'Tyre management' },
-    { key: 'experience', label: 'Experience' },
+    { key: 'speed', label: 'Speed', short: 'SPEED' },
+    { key: 'consistency', label: 'Consistency', short: 'CONSISTENCY' },
+    { key: 'aggression', label: 'Aggression', short: 'AGGRESSION' },
+    { key: 'tireMgmt', label: 'Tyre management', short: 'TYRE MGMT' },
+    { key: 'experience', label: 'Experience', short: 'EXPERIENCE' },
 ] as const;
+
+// Wider than tall: the side labels need the room, the top and bottom do not.
+const WIDTH = 560;
+const HEIGHT = 430;
+const CX = WIDTH / 2;
+const CY = 220;
+const RADIUS = 165;
+const RINGS = [20, 40, 60, 80, 100];
+
+const rScale = createRadialScale(RADIUS);
+
+function polygonPath(points: { x: number; y: number }[]): string {
+    // Fixed precision and the same command structure every time, so framer
+    // can interpolate one path into another when the pairing changes.
+    return (
+        points
+            .slice(0, -1)
+            .map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(2)},${p.y.toFixed(2)}`)
+            .join(' ') + ' Z'
+    );
+}
+
+const CENTRE_PATH = polygonPath(computeRadarPoints(uniformStats(0), rScale));
 
 interface RadarChartProps {
     driverA: DriverProfile;
     driverB: DriverProfile;
+    /** Series colours; default to the team colours. */
+    colorA?: string;
+    colorB?: string;
+    /** Draw B dashed, for when its colour alone may not separate it from A. */
+    dashedB?: boolean;
 }
 
-const RadarChart: React.FC<RadarChartProps> = ({ driverA, driverB }) => {
-    const svgRef = useRef<SVGSVGElement>(null);
+/**
+ * Five-attribute comparison of two drivers.
+ *
+ * Declarative SVG rather than imperative d3. The d3 version drew its web with
+ * a formula copied from a template that offsets the whole chart by the ring
+ * radius; without that offset every ring was a rotated pentagon pushed into
+ * the lower-right quadrant, so the grid did not meet the axes it was meant to
+ * measure. It also cleared and redrew the SVG on every change, so switching a
+ * driver could only cut, never morph.
+ */
+const RadarChart: React.FC<RadarChartProps> = ({
+    driverA,
+    driverB,
+    colorA = driverA.teamColor,
+    colorB = driverB.teamColor,
+    dashedB = false,
+}) => {
+    const titleId = useId();
+    const reduceMotion = useReducedMotion();
 
-    useEffect(() => {
-        if (!svgRef.current) return;
+    const series = useMemo(
+        () =>
+            [
+                { driver: driverA, colour: colorA, dashed: false },
+                { driver: driverB, colour: colorB, dashed: dashedB },
+            ].map((s) => {
+                const points = computeRadarPoints(s.driver.stats, rScale);
+                return { ...s, points, path: polygonPath(points) };
+            }),
+        [driverA, driverB, colorA, colorB, dashedB],
+    );
 
-        // Clear previous
-        d3.select(svgRef.current).selectAll('*').remove();
-
-        const width = 500;
-        const height = 500;
-        const radius = Math.min(width, height) / 2 - 60;
-        const levels = 5;
-
-        const features = ['speed', 'consistency', 'aggression', 'tireMgmt', 'experience'] as const;
-        const angleSlice = (Math.PI * 2) / features.length;
-
-        const svg = d3
-            .select(svgRef.current)
-            .attr('viewBox', `0 0 ${width} ${height}`)
-            .append('g')
-            .attr('transform', `translate(${width / 2},${height / 2})`);
-
-        // 1. Draw Grid (Web)
-        const rScale = d3.scaleLinear().range([0, radius]).domain([0, 100]);
-
-        for (let j = 0; j < levels; j++) {
-            const levelFactor = radius * ((j + 1) / levels);
-            svg.selectAll('.levels')
-                .data(features)
-                .enter()
-                .append('line')
-                .attr('x1', (_, i) => levelFactor * (1 - 1 * Math.sin(i * angleSlice)))
-                .attr('y1', (_, i) => levelFactor * (1 - 1 * Math.cos(i * angleSlice)))
-                .attr('x2', (_, i) => levelFactor * (1 - 1 * Math.sin((i + 1) * angleSlice)))
-                .attr('y2', (_, i) => levelFactor * (1 - 1 * Math.cos((i + 1) * angleSlice)))
-                .style('stroke', '#333')
-                .style('stroke-width', '1px');
-        }
-
-        // 2. Draw Axes & Labels
-        const axis = svg
-            .selectAll('.axis')
-            .data(features)
-            .enter()
-            .append('g')
-            .attr('class', 'axis');
-
-        axis.append('line')
-            .attr('x1', 0)
-            .attr('y1', 0)
-            .attr('x2', (_, i) => rScale(100) * Math.cos(angleSlice * i - Math.PI / 2))
-            .attr('y2', (_, i) => rScale(100) * Math.sin(angleSlice * i - Math.PI / 2))
-            .attr('class', 'line')
-            .style('stroke', '#444')
-            .style('stroke-width', '2px');
-
-        axis.append('text')
-            .attr('class', 'legend')
-            .style('font-size', '12px')
-            .style('fill', '#888')
-            .attr('text-anchor', 'middle')
-            .attr('dy', '0.35em')
-            .attr('x', (_, i) => rScale(115) * Math.cos(angleSlice * i - Math.PI / 2))
-            .attr('y', (_, i) => rScale(115) * Math.sin(angleSlice * i - Math.PI / 2))
-            .text((d) => d.toUpperCase());
-
-        // 3. Draw Data Blobs
-        const drawDriver = (driver: DriverProfile) => {
-            const coordinates = features.map((feature, i) => {
-                const value = driver.stats[feature];
-                const x = rScale(value) * Math.cos(angleSlice * i - Math.PI / 2);
-                const y = rScale(value) * Math.sin(angleSlice * i - Math.PI / 2);
-                return { x, y };
-            });
-
-            // Close the loop
-            coordinates.push(coordinates[0]);
-
-            const line = d3
-                .line<{ x: number; y: number }>()
-                .x((d) => d.x)
-                .y((d) => d.y);
-
-            svg.append('path')
-                .datum(coordinates)
-                .attr('d', line)
-                .style('stroke-width', 3)
-                .style('stroke', driver.teamColor)
-                .style('fill', driver.teamColor)
-                .style('fill-opacity', 0.3);
-        };
-
-        drawDriver(driverA);
-        drawDriver(driverB);
-    }, [driverA, driverB]);
-
-    const titleId = 'radar-chart-title';
+    const transition = reduceMotion ? { duration: 0 } : { duration: DUR.reveal, ease: EASE.out };
 
     return (
         <>
-            {/* The chart carried no name and no alternative, so the whole
-                comparison was unavailable to assistive technology. */}
             <Box id={titleId} component="span" sx={visuallyHidden}>
                 Attribute comparison: {driverA.name} against {driverB.name}
             </Box>
             <svg
-                ref={svgRef}
                 role="img"
                 aria-labelledby={titleId}
-                style={{ width: '100%', height: 'auto', maxHeight: '500px' }}
-            />
+                viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+                style={{ width: '100%', height: 'auto', maxHeight: 460, overflow: 'visible' }}
+            >
+                <g transform={`translate(${CX},${CY})`} fontFamily={FONT_FAMILY}>
+                    {/* Web: one pentagon per ring, on the same angles as the axes. */}
+                    {RINGS.map((value) => (
+                        <path
+                            key={value}
+                            data-testid="radar-ring"
+                            d={polygonPath(computeRadarPoints(uniformStats(value), rScale))}
+                            fill={value === 100 ? 'rgba(255,255,255,0.02)' : 'none'}
+                            stroke={value === 100 ? '#4a4a4a' : '#333'}
+                            strokeWidth={1}
+                        />
+                    ))}
+
+                    {/* Axes and their labels. */}
+                    {RADAR_ATTRIBUTES.map(({ key, short }, i) => {
+                        const angle = angleForAxis(i);
+                        const cos = Math.cos(angle);
+                        const sin = Math.sin(angle);
+                        const labelR = RADIUS + 18;
+                        return (
+                            <g key={key}>
+                                <line
+                                    x1={0}
+                                    y1={0}
+                                    x2={rScale(100) * cos}
+                                    y2={rScale(100) * sin}
+                                    stroke="#444"
+                                    strokeWidth={1}
+                                />
+                                <text
+                                    x={labelR * cos}
+                                    y={labelR * sin}
+                                    textAnchor={
+                                        Math.abs(cos) < 0.1 ? 'middle' : cos > 0 ? 'start' : 'end'
+                                    }
+                                    dy={sin < -0.5 ? '-0.2em' : sin > 0.5 ? '0.9em' : '0.35em'}
+                                    fill="rgba(255,255,255,0.72)"
+                                    fontSize={13}
+                                    fontWeight={600}
+                                    letterSpacing={1}
+                                >
+                                    {short}
+                                </text>
+                            </g>
+                        );
+                    })}
+
+                    {/* Ring values along the top axis, so the web reads as a scale.
+                        Not 100: the outer ring is self-evidently the maximum,
+                        and top drivers' points sit right on that label. */}
+                    {RINGS.slice(0, -1).map((value) => (
+                        <text
+                            key={value}
+                            x={5}
+                            y={-rScale(value)}
+                            dy="0.9em"
+                            fill="rgba(255,255,255,0.45)"
+                            fontSize={10}
+                        >
+                            {value}
+                        </text>
+                    ))}
+
+                    {series.map(({ driver, colour, dashed, path, points }, index) => (
+                        <g key={index} data-testid="radar-series">
+                            <m.path
+                                initial={{ d: CENTRE_PATH }}
+                                animate={{ d: path }}
+                                transition={transition}
+                                fill={colour}
+                                fillOpacity={0.18}
+                                stroke={colour}
+                                strokeWidth={2.5}
+                                strokeLinejoin="round"
+                                strokeDasharray={dashed ? '7 5' : undefined}
+                            />
+                            {points.slice(0, -1).map((p, i) => (
+                                <m.circle
+                                    key={RADAR_ATTRIBUTES[i].key}
+                                    initial={{ cx: 0, cy: 0 }}
+                                    animate={{ cx: p.x, cy: p.y }}
+                                    transition={transition}
+                                    r={4}
+                                    fill={colour}
+                                    stroke={PAPER_BG}
+                                    strokeWidth={1.5}
+                                >
+                                    <title>
+                                        {`${driver.code} · ${RADAR_ATTRIBUTES[i].label}: ${driver.stats[RADAR_ATTRIBUTES[i].key]}`}
+                                    </title>
+                                </m.circle>
+                            ))}
+                        </g>
+                    ))}
+                </g>
+            </svg>
 
             {/* The same five attributes as text — the data is already to hand. */}
             <Box component="dl" sx={visuallyHidden}>

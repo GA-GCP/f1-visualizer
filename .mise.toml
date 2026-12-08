@@ -6,4 +6,4 @@
 #   mise install
 [tools]
 opentofu = "1.13.11"
-terragrunt = "1.2.3"
+terragrunt = "1.2.4"

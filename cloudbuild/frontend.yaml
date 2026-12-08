@@ -37,9 +37,9 @@ substitutions:
   # them in base64) for the `pnpm` package, which carries the node-gyp that
   # compiles canvas, and for @pnpm/exe.linux-x64-musl, the native program
   # itself. Install step below.
-  _PNPM_VERSION: '12.23.0'
-  _PNPM_PKG_SHA512: '02da94ffaf133f46074322afe552f90d40b5f71ae259aefbccdacc5085b1d617e98d65e0131f5748b9b67445978ee5055d7d59a473f1eef0d504854fefcd5975'
-  _PNPM_EXE_SHA512: 'efef5b0f82c1439afeee72e72210e0327bcc9bb6bb71f736f0da20537358d6c334fb4273ecaf88c3165be0124363f00dd6cdc5dba4e06776b3fdb8de0ac8665c'
+  _PNPM_VERSION: '12.26.0'
+  _PNPM_PKG_SHA512: '5b4e5e08e703dcbc8bfe091e747d1cf70b3449d96da39137b050cb4904f3eaa4ce3cf9e45fb09a3290a64f03d8e8b370f95b90ef9a937fd00fb39f83348345a9'
+  _PNPM_EXE_SHA512: '7ab629723ec6537354efef9792ccdd7029984977c40fb1aac8d241e51b1fcb5bdd90edebf361a701b01389b54d2131de2c87895aa730d80c9fdc6d901224c92a'
 
 options:
   logging: CLOUD_LOGGING_ONLY

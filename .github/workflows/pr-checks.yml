@@ -537,31 +537,13 @@ jobs:
           # stays readable by every later step, including third-party ones.
           persist-credentials: false
 
-      # DLV-5: the same versions .mise.toml and cloudbuild/infrastructure.yaml
-      # pin, so the PR check, the plan and the apply run one toolchain.
-      - name: Install OpenTofu
-        uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
-        with:
-          tofu_version: '1.13.11'
+      # DLV-5: the versions .mise.toml pins, which check_pins.py holds
+      # cloudbuild/infrastructure.yaml to, so the PR check, the plan and the
+      # apply run one toolchain. A version bump is one line in .mise.toml.
+      - name: Install OpenTofu and Terragrunt
+        uses: ./.github/actions/setup-iac
 
-      # DLV-2/DLV-5: the same version cloudbuild/infrastructure.yaml pins, verified
-      # against the checksums published with the release. gruntwork-io's action
-      # runs Terragrunt inside a container and leaves nothing on PATH, which is no
-      # use to the steps below.
-      - name: Install Terragrunt
-        env:
-          TG_VERSION: '1.2.4'
-        run: |
-          set -euo pipefail
-          cd /tmp
-          BASE="https://github.com/gruntwork-io/terragrunt/releases/download/v$TG_VERSION"
-          curl -fsSL -o terragrunt_linux_amd64 "$BASE/terragrunt_linux_amd64"
-          curl -fsSL -o SHA256SUMS            "$BASE/SHA256SUMS"
-          grep ' terragrunt_linux_amd64$' SHA256SUMS | sha256sum -c -
-          sudo install -m 0755 terragrunt_linux_amd64 /usr/local/bin/terragrunt
-          terragrunt --version
-
-      # Fails today on three files. `tofu fmt -recursive infrastructure/` fixes it.
+      # `tofu fmt -recursive infrastructure/` fixes whatever this reports.
       - name: Format — OpenTofu
         run: tofu fmt -check -recursive infrastructure/
 
@@ -677,10 +659,8 @@ jobs:
           # stays readable by every later step, including third-party ones.
           persist-credentials: false
 
-      - name: Install OpenTofu
-        uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
-        with:
-          tofu_version: '1.13.11'
+      - name: Install OpenTofu and Terragrunt
+        uses: ./.github/actions/setup-iac
 
       - id: auth
         name: Authenticate to Google Cloud
@@ -688,23 +668,6 @@ jobs:
         with:
           workload_identity_provider: ${{ vars.WIF_PROVIDER }}
           service_account: ${{ vars.PLANNER_SERVICE_ACCOUNT }}
-
-      # DLV-2/DLV-5: the same version cloudbuild/infrastructure.yaml pins, verified
-      # against the checksums published with the release. gruntwork-io's action
-      # runs Terragrunt inside a container and leaves nothing on PATH, which is no
-      # use to the steps below.
-      - name: Install Terragrunt
-        env:
-          TG_VERSION: '1.2.4'
-        run: |
-          set -euo pipefail
-          cd /tmp
-          BASE="https://github.com/gruntwork-io/terragrunt/releases/download/v$TG_VERSION"
-          curl -fsSL -o terragrunt_linux_amd64 "$BASE/terragrunt_linux_amd64"
-          curl -fsSL -o SHA256SUMS            "$BASE/SHA256SUMS"
-          grep ' terragrunt_linux_amd64$' SHA256SUMS | sha256sum -c -
-          sudo install -m 0755 terragrunt_linux_amd64 /usr/local/bin/terragrunt
-          terragrunt --version
 
       - name: Plan
         id: plan

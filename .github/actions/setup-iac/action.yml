@@ -1,0 +1,45 @@
+name: Set up OpenTofu and Terragrunt
+description: >-
+  Installs the OpenTofu and Terragrunt releases .mise.toml pins, so a developer,
+  every CI job and (through check_pins.py) Cloud Build run one toolchain, and a
+  version bump is a one-line change in one file.
+
+runs:
+  using: composite
+  steps:
+    - id: versions
+      name: Read the pins from .mise.toml
+      shell: bash
+      run: |
+        set -euo pipefail
+        pin() { sed -nE "s/^$1[[:space:]]*=[[:space:]]*\"([^\"]+)\".*/\1/p" .mise.toml; }
+        tofu="$(pin opentofu)"
+        terragrunt="$(pin terragrunt)"
+        if [ -z "$tofu" ] || [ -z "$terragrunt" ]; then
+          echo "::error file=.mise.toml::.mise.toml must pin both opentofu and terragrunt"
+          exit 1
+        fi
+        echo "tofu=$tofu" >> "$GITHUB_OUTPUT"
+        echo "terragrunt=$terragrunt" >> "$GITHUB_OUTPUT"
+
+    - name: Install OpenTofu
+      uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+      with:
+        tofu_version: ${{ steps.versions.outputs.tofu }}
+
+    # Verified against the checksums published with the release. gruntwork-io's
+    # action runs Terragrunt inside a container and leaves nothing on PATH,
+    # which is no use to the steps that follow this one.
+    - name: Install Terragrunt
+      shell: bash
+      env:
+        TG_VERSION: ${{ steps.versions.outputs.terragrunt }}
+      run: |
+        set -euo pipefail
+        cd "$RUNNER_TEMP"
+        BASE="https://github.com/gruntwork-io/terragrunt/releases/download/v$TG_VERSION"
+        curl -fsSL -o terragrunt_linux_amd64 "$BASE/terragrunt_linux_amd64"
+        curl -fsSL -o SHA256SUMS            "$BASE/SHA256SUMS"
+        grep ' terragrunt_linux_amd64$' SHA256SUMS | sha256sum -c -
+        sudo install -m 0755 terragrunt_linux_amd64 /usr/local/bin/terragrunt
+        terragrunt --version

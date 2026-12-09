@@ -1,0 +1,328 @@
+{
+  "components": {
+    "schemas": {
+      "IngestionAck": {
+        "properties": {
+          "message": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "IngestionCommandRequest": {
+        "properties": {
+          "mode": {
+            "enum": [
+              "LIVE",
+              "SIMULATION"
+            ],
+            "type": "string"
+          },
+          "sessionKey": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "mode",
+          "sessionKey"
+        ],
+        "type": "object"
+      },
+      "IngestionJob": {
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ACCEPTED",
+              "RUNNING",
+              "SUCCEEDED",
+              "FAILED"
+            ],
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "HISTORICAL",
+              "REFERENCE"
+            ],
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ReplayState": {
+        "properties": {
+          "mode": {
+            "enum": [
+              "IDLE",
+              "SIMULATION",
+              "LIVE"
+            ],
+            "type": "string"
+          },
+          "progress": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "running": {
+            "type": "boolean"
+          },
+          "sessionKey": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "virtualClock": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "description": "Loads OpenF1 sessions and reference data into BigQuery as tracked jobs, and starts, pauses and seeks the live and replayed telemetry streams.",
+    "title": "F1 Visualizer data-ingestion API",
+    "version": "v1"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/v1/ingestion/command": {
+      "post": {
+        "operationId": "issueIngestionCommand",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IngestionCommandRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngestionAck"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "ingestion-controller"
+        ]
+      }
+    },
+    "/api/v1/ingestion/jobs/{jobId}": {
+      "get": {
+        "operationId": "getJob",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "jobId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngestionJob"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "ingestion-controller"
+        ]
+      }
+    },
+    "/api/v1/ingestion/load-historical": {
+      "post": {
+        "operationId": "loadHistoricalData",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "sessionKey",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngestionJob"
+                }
+              }
+            },
+            "description": "Accepted"
+          }
+        },
+        "tags": [
+          "ingestion-controller"
+        ]
+      }
+    },
+    "/api/v1/ingestion/load-reference": {
+      "post": {
+        "operationId": "loadReferenceData",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "maximum": 2100,
+              "minimum": 1950,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngestionJob"
+                }
+              }
+            },
+            "description": "Accepted"
+          }
+        },
+        "tags": [
+          "ingestion-controller"
+        ]
+      }
+    },
+    "/api/v1/ingestion/playback/pause": {
+      "post": {
+        "operationId": "pauseSimulation",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngestionAck"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "ingestion-controller"
+        ]
+      }
+    },
+    "/api/v1/ingestion/playback/play": {
+      "post": {
+        "operationId": "playSimulation",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngestionAck"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "ingestion-controller"
+        ]
+      }
+    },
+    "/api/v1/ingestion/playback/seek": {
+      "post": {
+        "operationId": "seekSimulation",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "percentage",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngestionAck"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "ingestion-controller"
+        ]
+      }
+    },
+    "/api/v1/ingestion/playback/status": {
+      "get": {
+        "operationId": "playbackStatus",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReplayState"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "ingestion-controller"
+        ]
+      }
+    }
+  }
+}

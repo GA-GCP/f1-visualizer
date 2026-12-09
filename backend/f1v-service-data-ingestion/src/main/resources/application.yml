@@ -77,6 +77,17 @@ management:
     propagation:
       type: w3c
 
+# The contract this service serves at /v3/api-docs, committed as
+# docs/api/data-ingestion.json and kept in step by OpenApiDocumentTest. Without these the
+# document is titled "OpenAPI definition", version v0, with every response typed */*.
+springdoc:
+  default-produces-media-type: application/json
+  open-api:
+    info:
+      title: F1 Visualizer data-ingestion API
+      version: v1
+      description: Loads OpenF1 sessions and reference data into BigQuery as tracked jobs, and starts, pauses and seeks the live and replayed telemetry streams.
+
 # O2: Cloud Logging received unstructured text, so severity and trace correlation
 # were lost, and Actuator's metrics never left the container.
 logging:

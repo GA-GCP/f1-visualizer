@@ -451,6 +451,7 @@ f1-visualizer/
 |   +-- infrastructure.yaml                     # Scan, plan to file, policy, apply
 |
 +-- docs/
+|   +-- api/                                    # The REST contracts (OpenAPI, checked by a test) and the STOMP topics
 |   +-- audits/                                 # The three reviews whose finding IDs the code cites
 |   +-- screenshots/                            # Captured from the built bundle through the e2e stand-ins
 |
@@ -492,6 +493,12 @@ The backend is composed of five independently deployable Spring Boot services, e
 | **telemetry** | WebSocket/STOMP | Subscribe to Redis channels and broadcast to all connected WebSocket clients | Redis |
 | **data-analysis** | Spring MVC (REST) | Serve lap times, driver statistics, session catalog, and reference data from BigQuery, with reference data cached in Firestore and Caffeine | BigQuery, Firestore |
 | **user** | Spring MVC (REST) | Manage user profiles and preferences with get-or-create semantics on first login | Firestore |
+
+The external interfaces are documented in [`docs/api/`](docs/api/README.md): an OpenAPI 3.1
+contract for each of the three REST services, generated from the controllers by springdoc, and
+the authentication, error format, ingestion jobs and STOMP topics around them. Each REST
+service's `OpenApiDocumentTest` fails the build when its committed contract no longer matches
+what the service serves at `/v3/api-docs`.
 
 ### Commons Modules
 
@@ -969,6 +976,7 @@ All backend dependencies are managed by the single `f1v-parent` POM, which inher
 |----------|-----------------|-------------|
 | **Unit Tests** | JUnit 6 + Mockito | Isolated service-layer testing with `@ExtendWith(MockitoExtension.class)`, `@Mock`, and `@InjectMocks`. Covers scoring algorithms, data loaders, replay engine logic, and repository interactions. |
 | **Controller Tests** | Spring `@WebMvcTest` | Lightweight Spring context tests for REST controllers with `MockMvc`. Validates request mapping, JSON serialization, HTTP status codes, and error handling without starting a full server. |
+| **Contract Tests** | springdoc + `MockMvc` | `OpenApiDocumentTest` in each REST service boots the service, fetches `/v3/api-docs` and compares it with the committed contract in [`docs/api/`](docs/api/README.md), so a controller cannot change its routes, parameters or response types without the published contract changing in the same PR. |
 | **Security Tests** | Spring Security Test | OAuth2 JWT authentication testing using `SecurityMockMvcRequestPostProcessors.jwt()` to inject mock tokens with configurable subjects and claims. Validates endpoint authorization across all secured controllers. |
 | **Integration Tests** | Testcontainers (Redis) | `ReplayRedisIntegrationTest` runs the replay command stream and state store against a real Redis container — the consumer-group semantics a mock cannot fake. |
 | **Architecture Tests** | ArchUnit | `CommonsLayeringTest` asserts the layering among the four commons modules — no commons class depends on a service, `gcp` never reaches into `messaging`, and each layer is accessed only from the layers allowed to — rather than leaving it as a convention. |
@@ -1051,7 +1059,7 @@ cd frontend && pnpm vitest
 
 | Layer | Test Files | Test Framework | Test Types |
 |-------|-----------|---------------|------------|
-| **Backend** | 42 files, 251 tests | JUnit 6, Mockito, Spring Boot Test, ArchUnit, Testcontainers | Unit, controller, security, HTTP mock, serialization, parameterized, integration, architecture |
+| **Backend** | 45 files, 256 tests | JUnit 6, Mockito, Spring Boot Test, ArchUnit, Testcontainers | Unit, controller, contract, security, HTTP mock, serialization, parameterized, integration, architecture |
 | **Frontend** | 59 files, 385 tests + 16 e2e | Vitest, React Testing Library, fast-check, Selenium WebDriver | Component, visual regression, hook, utility, property-based, API client, auth, end-to-end |
 | **Infrastructure** | 11 modules, 46 units | Trivy, Conftest, tflint, OpenTofu, Terragrunt | Plan-based security scanning, policy checks, linting, module and input validation |
 

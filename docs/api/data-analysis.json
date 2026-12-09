@@ -1,0 +1,437 @@
+{
+  "components": {
+    "schemas": {
+      "DriverProfile": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "id": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "stats": {
+            "$ref": "#/components/schemas/DriverStats"
+          },
+          "team": {
+            "type": "string"
+          },
+          "teamColor": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "DriverStats": {
+        "properties": {
+          "aggression": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "bestChampionshipFinish": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "consistency": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "experience": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "podiums": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "speed": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "teamsDrivenFor": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "tireMgmt": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "totalPoints": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "totalRaces": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "wins": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "LapDataRecord": {
+        "properties": {
+          "compound": {
+            "type": "string"
+          },
+          "dateStart": {
+            "type": "string"
+          },
+          "driverNumber": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "isPitOutLap": {
+            "type": "boolean"
+          },
+          "lapDuration": {
+            "format": "double",
+            "type": "number"
+          },
+          "lapNumber": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "sector1": {
+            "format": "double",
+            "type": "number"
+          },
+          "sector2": {
+            "format": "double",
+            "type": "number"
+          },
+          "sector3": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "RaceEntryRoster": {
+        "properties": {
+          "drivers": {
+            "items": {
+              "$ref": "#/components/schemas/SessionDriverEntry"
+            },
+            "type": "array"
+          },
+          "sessionKey": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "year": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "RaceSession": {
+        "properties": {
+          "countryName": {
+            "type": "string"
+          },
+          "meetingName": {
+            "type": "string"
+          },
+          "sessionKey": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "sessionName": {
+            "type": "string"
+          },
+          "year": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "SessionDriverEntry": {
+        "properties": {
+          "broadcastName": {
+            "type": "string"
+          },
+          "countryCode": {
+            "type": "string"
+          },
+          "driverNumber": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "nameAcronym": {
+            "type": "string"
+          },
+          "teamColour": {
+            "type": "string"
+          },
+          "teamName": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "description": "Lap times, driver statistics, the session catalog and reference data, read from BigQuery.",
+    "title": "F1 Visualizer data-analysis API",
+    "version": "v1"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/v1/analysis/drivers": {
+      "get": {
+        "operationId": "getDrivers",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DriverProfile"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "reference-data-controller"
+        ]
+      }
+    },
+    "/api/v1/analysis/drivers/{driverId}/stats": {
+      "get": {
+        "operationId": "getDriverStats",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "driverId",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DriverStats"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "analysis-controller"
+        ]
+      }
+    },
+    "/api/v1/analysis/session/{sessionKey}/laps": {
+      "get": {
+        "operationId": "getSessionLaps",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sessionKey",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LapDataRecord"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "analysis-controller"
+        ]
+      }
+    },
+    "/api/v1/analysis/sessions": {
+      "get": {
+        "operationId": "getSessions",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "year",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RaceSession"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "reference-data-controller"
+        ]
+      }
+    },
+    "/api/v1/analysis/sessions/search": {
+      "get": {
+        "operationId": "searchSessions",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "query",
+            "required": false,
+            "schema": {
+              "default": "",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RaceSession"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "reference-data-controller"
+        ]
+      }
+    },
+    "/api/v1/analysis/sessions/year/{year}": {
+      "get": {
+        "operationId": "getSessionsByYear",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RaceSession"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "reference-data-controller"
+        ]
+      }
+    },
+    "/api/v1/analysis/sessions/{sessionKey}/drivers": {
+      "get": {
+        "operationId": "getSessionDrivers",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sessionKey",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RaceEntryRoster"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "reference-data-controller"
+        ]
+      }
+    },
+    "/api/v1/analysis/years": {
+      "get": {
+        "operationId": "getAvailableYears",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "format": "int32",
+                    "type": "integer"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "reference-data-controller"
+        ]
+      }
+    }
+  }
+}

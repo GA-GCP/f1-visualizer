@@ -29,7 +29,7 @@ substitutions:
   # check_pins.py fails a PR in which they differ. The other three are shared
   # with the frontend and infrastructure pipelines, must match them, and are
   # watched by pinned-versions.yml.
-  _JDK_IMAGE: 'eclipse-temurin:25.0.5.1_2-jdk@sha256:eb239215d8ac266fa3bee3a79b24274dcfb53ce7e762d24d2147685435b1aaec'
+  _JDK_IMAGE: 'eclipse-temurin:25.0.5.1_2-jdk@sha256:52caa0722fa695e3a66e032aaae9d3aac46662fdb8b63dfa81456050226eed75'
   _CLOUD_SDK_IMAGE: 'gcr.io/google.com/cloudsdktool/cloud-sdk:595.0.0@sha256:f2276a9305b41f79068662663acb222d9ab0bd8af081059dfccf3e6700b9b868'
   _TRIVY_IMAGE: 'aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36'
   _DOCKER_IMAGE: 'gcr.io/cloud-builders/docker@sha256:3aec31447a9396fe31802f3fcc2f12ce5898070fc501bb6a2b91932d6686b8b0'

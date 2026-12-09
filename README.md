@@ -402,7 +402,7 @@ f1-visualizer/
 |
 +-- backend/                                    # Maven Multi-Module Spring Boot Microservices
 |   +-- pom.xml                                 # The single parent and aggregator: Boot 4.2.0, plugins, enforcer
-|   +-- mvnw                                    # Maven wrapper (3.9.16)
+|   +-- mvnw                                    # Maven wrapper (3.10.2)
 |   +-- Dockerfile / Dockerfile.ci              # Multi-stage local build; lean CI image (layers -> distroless)
 |   +-- spotbugs-exclude.xml                    # SpotBugs exclusions, each with its reason
 |   +-- .trivyignore                            # Image-scan exceptions, each with a reason and an expiry

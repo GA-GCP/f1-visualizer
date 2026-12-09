@@ -3,6 +3,11 @@
 > *An enterprise-grade, cloud-native Formula 1 telemetry and historical data visualization platform.*
 
 <p align="center">
+  <!-- The level is served live by bestpractices.dev, so this one keeps that site's own style. -->
+  <a href="https://www.bestpractices.dev/projects/17884"><img src="https://www.bestpractices.dev/projects/17884/badge" alt="OpenSSF Best Practices" /></a>
+</p>
+
+<p align="center">
   <!-- Frontend -->
   <img src="https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=white" alt="React 19" />
   <img src="https://img.shields.io/badge/TypeScript-7.0-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript 7.0" />

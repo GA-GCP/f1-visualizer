@@ -6,6 +6,16 @@
 # spend minutes building and driving the frontend in a browser, and a docs-only
 # PR does not build a Docker image.
 #
+# It also runs in full on every push to main and once a week. The push run is
+# what saves the dependency caches every PR restores (a PR's own cache entries
+# are visible to that PR alone), and it checks the result of the merge rather
+# than the PR's last commit. The weekly run catches what changes with no commit
+# at all: a newly published advisory against a dependency or base image that
+# has not moved, a registry rule that now fires, a tool that stopped installing.
+#
+# Branch protection requires one check, "PR Checks result", which passes only
+# if every job above it passed or was skipped as not applicable.
+#
 # Every action is pinned to a commit SHA, which is what stops a moved tag running
 # different code. Dependabot's github-actions ecosystem keeps them fresh.
 #
@@ -20,6 +30,12 @@ name: PR Checks
 on:
   pull_request:
     branches: [main]
+  push:
+    branches: [main]
+  schedule:
+    # Off the hour: scheduled runs on the hour queue behind everyone else's.
+    - cron: '23 8 * * 1'
+  workflow_dispatch:
 
 # Deny by default; each job grants itself the minimum it needs. A workflow-wide
 # `contents: read` is inherited by every job including the ones that never check
@@ -28,10 +44,11 @@ permissions: {}
 
 # A force-push to a PR branch used to leave the superseded run going: two full
 # matrices competing for runners and reporting on a commit nobody is looking at
-# any more.
+# any more. Runs on main are never cancelled: each one checks a merge, and the
+# newest is not a stand-in for the one before it.
 concurrency:
-  group: pr-checks-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  group: pr-checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # Tools run from images pinned by digest rather than installed by an action.
 # Trivy's is the image the Cloud Build pipelines run, digest for digest, so a
@@ -48,7 +65,8 @@ jobs:
   # -----------------------------------------
   # Read from the API rather than a `git diff`, so this needs no checkout and no
   # full-history fetch. Anything that matches no known area turns everything on,
-  # so a new top-level file cannot silently skip a gate.
+  # so a new top-level file cannot silently skip a gate. So does any run that is
+  # not for a PR: those check the whole of main.
   changes:
     name: Detect changed areas
     runs-on: ubuntu-26.04
@@ -66,6 +84,13 @@ jobs:
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
+            const AREA_NAMES = ['backend', 'frontend', 'infrastructure', 'workflows'];
+            if (context.eventName !== 'pull_request') {
+              for (const area of AREA_NAMES) core.setOutput(area, 'true');
+              core.notice(`A ${context.eventName} run — running every job.`);
+              return;
+            }
+
             const files = await github.paginate(github.rest.pulls.listFiles, {
               owner: context.repo.owner,
               repo: context.repo.repo,
@@ -94,11 +119,12 @@ jobs:
             const matched = (p) =>
               Object.values(AREAS).some((res) => res.some((re) => re.test(p)));
 
-            // A path in no known area, or any change to this workflow itself, runs
-            // everything. Failing open is the only safe default for a gate.
+            // A path in no known area, or any change to the workflows or to the
+            // actions and scripts they share, runs everything. Failing open is
+            // the only safe default for a gate.
             const unknown = paths.some((p) => !matched(p));
             const workflowChanged = paths.some((p) =>
-              /^\.github\/workflows\//.test(p),
+              /^\.github\/(workflows|actions|scripts)\//.test(p),
             );
             const runAll = unknown || workflowChanged;
 
@@ -111,7 +137,7 @@ jobs:
               core.notice(
                 unknown
                   ? 'A changed path matches no known area — running every job.'
-                  : 'This workflow changed — running every job.',
+                  : 'A workflow, shared action or CI script changed — running every job.',
               );
             }
 
@@ -636,8 +662,8 @@ jobs:
     name: Infrastructure Plan
     runs-on: ubuntu-26.04
     needs: [changes, infrastructure]
-    # Three conditions, and all three are about not failing for reasons that are
-    # not the PR's fault:
+    # A PR's plan, so it runs for PRs only. Beyond that, three conditions, and
+    # all three are about not failing for reasons that are not the PR's fault:
     #
     #   - fork PRs cannot be issued an OIDC token, so `auth` would fail
     #   - WIF_PROVIDER is empty until infrastructure/platform has been applied and
@@ -647,6 +673,7 @@ jobs:
     #
     # A skipped job satisfies a required status check; a failed one does not.
     if: >-
+      github.event_name == 'pull_request' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       needs.changes.outputs.infrastructure == 'true' &&
       vars.WIF_PROVIDER != ''
@@ -836,11 +863,14 @@ jobs:
     name: Semgrep
     runs-on: ubuntu-26.04
     needs: changes
+    # Not on the weekly run: semgrep-scheduled.yml scans the whole repository
+    # that same week, and a diff-aware scan with no diff finds nothing.
     if: >-
-      ${{ needs.changes.outputs.backend == 'true' ||
-          needs.changes.outputs.frontend == 'true' ||
-          needs.changes.outputs.infrastructure == 'true' ||
-          needs.changes.outputs.workflows == 'true' }}
+      ${{ github.event_name != 'schedule' &&
+          (needs.changes.outputs.backend == 'true' ||
+           needs.changes.outputs.frontend == 'true' ||
+           needs.changes.outputs.infrastructure == 'true' ||
+           needs.changes.outputs.workflows == 'true') }}
     timeout-minutes: 15
     # Read-only. The scan runs the PR's code through a third-party tool, so the
     # job that can write to the PR is a separate one (semgrep-comment, below)
@@ -883,11 +913,20 @@ jobs:
       # The excluded rule flags a Dependabot entry without `cooldown`. Every
       # entry in .github/dependabot.yml sets one, and the rule still fires on
       # them, so it is noise rather than a finding.
+      #
+      # The baseline is the PR's base, or for a push the commit main was at
+      # before it. A push that has no usable "before" (a new branch, a
+      # force-push) and a manual run fall back to where the branch left main.
       - name: Scan
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           set -uo pipefail
+          base="$BASE_SHA"
+          if [ -z "$base" ] || [ -z "${base//0/}" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            base="$(git merge-base origin/main HEAD)"
+          fi
+          echo "Baseline: $base"
           docker run --rm --user "$(id -u):$(id -g)" \
             -e HOME=/tmp -e SEMGREP_SEND_METRICS=off -e SEMGREP_ENABLE_VERSION_CHECK=0 \
             -v "$PWD:/src" -w /src --entrypoint semgrep "$SEMGREP_IMAGE" \
@@ -900,7 +939,7 @@ jobs:
             --config=p/terraform \
             --config=p/dockerfile \
             --exclude-rule=package_managers.dependabot.dependabot-missing-cooldown.dependabot-missing-cooldown \
-            --baseline-commit="$BASE_SHA" \
+            --baseline-commit="$base" \
             --metrics=off \
             --error \
             --text \
@@ -1085,3 +1124,47 @@ jobs:
 
       - name: Check the pins
         run: python3 -I .github/scripts/check_pins.py
+
+  # -----------------------------------------
+  # The one required check
+  # -----------------------------------------
+  # Branch protection requires this job and no other. Requiring each job by
+  # name breaks whenever one is added, renamed or split into a matrix, and a job
+  # skipped because the PR did not touch its area reports nothing at all, which
+  # a list of required checks has to be written around.
+  #
+  # `always()` rather than `!cancelled()`: a cancelled run must leave this check
+  # failed. If it were skipped instead, a skipped required check counts as
+  # passed.
+  #
+  # The comment jobs are not listed: a failure to post a comment says nothing
+  # about the change.
+  result:
+    name: PR Checks result
+    runs-on: ubuntu-26.04
+    needs:
+      - changes
+      - backend
+      - frontend
+      - frontend-e2e
+      - frontend-images
+      - infrastructure
+      - infrastructure-plan
+      - semgrep
+      - workflows
+      - pins
+    if: ${{ always() }}
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Every job passed or was skipped
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          set -euo pipefail
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
+          failed="$(jq -r '[to_entries[] | select(.value.result != "success" and .value.result != "skipped") | .key] | join(", ")' <<< "$NEEDS")"
+          if [ -n "$failed" ]; then
+            echo "::error::Did not pass: $failed"
+            exit 1
+          fi

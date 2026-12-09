@@ -103,10 +103,8 @@ public class IngestionController {
         return jobService
                 .find(jobId)
                 .map(ResponseEntity::ok)
-                .orElseThrow(
-                        () ->
-                                new ResponseStatusException(
-                                        HttpStatus.NOT_FOUND, "No such ingestion job"));
+                .orElseThrow(() ->
+                        new ResponseStatusException(HttpStatus.NOT_FOUND, "No such ingestion job"));
     }
 
     // ── Playback ──

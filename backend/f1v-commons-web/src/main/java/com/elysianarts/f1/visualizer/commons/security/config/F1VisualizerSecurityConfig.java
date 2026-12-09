@@ -43,22 +43,17 @@ public class F1VisualizerSecurityConfig {
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .sessionManagement(
                         session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .authorizeHttpRequests(
-                        auth -> {
-                            auth.requestMatchers("/actuator/health", "/actuator/health/**")
-                                    .permitAll();
-                            auth.requestMatchers("/ws/**").permitAll();
-                            // Service-specific rules run first; anyRequest() still closes
-                            // anything they do not name (S1).
-                            serviceRules.forEach(rule -> rule.customize(auth));
-                            auth.anyRequest().authenticated();
-                        })
-                .oauth2ResourceServer(
-                        oauth2 ->
-                                oauth2.jwt(
-                                        jwt ->
-                                                jwt.jwtAuthenticationConverter(
-                                                        jwtAuthenticationConverter())));
+                .authorizeHttpRequests(auth -> {
+                    auth.requestMatchers("/actuator/health", "/actuator/health/**").permitAll();
+                    auth.requestMatchers("/ws/**").permitAll();
+                    // Service-specific rules run first; anyRequest() still closes
+                    // anything they do not name (S1).
+                    serviceRules.forEach(rule -> rule.customize(auth));
+                    auth.anyRequest().authenticated();
+                })
+                .oauth2ResourceServer(oauth2 ->
+                        oauth2.jwt(jwt ->
+                                jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())));
         return http.build();
     }
 

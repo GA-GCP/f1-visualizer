@@ -138,11 +138,11 @@ public class LocationDataLoader {
         String sql =
                 String.format(
                         """
-                DELETE FROM `%s.%s`
-                WHERE session_key = %d
-                  AND date >= TIMESTAMP('%s')
-                  AND date <= TIMESTAMP('%s')
-                """,
+                        DELETE FROM `%s.%s`
+                        WHERE session_key = %d
+                          AND date >= TIMESTAMP('%s')
+                          AND date <= TIMESTAMP('%s')
+                        """,
                         dataset(), TABLE, sessionKey, from.minusDays(1), to.plusDays(1));
         try {
             queryRunner.query(sql);

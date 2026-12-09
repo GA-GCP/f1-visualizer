@@ -63,21 +63,21 @@ class OpenF1ClientTest {
     void getCarData_ParsesJsonCorrectly() {
         enqueueJson(
                 """
-            [
-              {
-                "session_key": 9165,
-                "meeting_key": 1219,
-                "date": "2023-09-17T12:00:00.123Z",
-                "driver_number": 1,
-                "speed": 310,
-                "rpm": 11500,
-                "n_gear": 8,
-                "throttle": 100,
-                "brake": 0,
-                "drs": 1
-              }
-            ]
-            """);
+                [
+                  {
+                    "session_key": 9165,
+                    "meeting_key": 1219,
+                    "date": "2023-09-17T12:00:00.123Z",
+                    "driver_number": 1,
+                    "speed": 310,
+                    "rpm": 11500,
+                    "n_gear": 8,
+                    "throttle": 100,
+                    "brake": 0,
+                    "drs": 1
+                  }
+                ]
+                """);
 
         List<OpenF1CarData> data = openF1Client.getCarData(9165, START, END);
 
@@ -105,8 +105,8 @@ class OpenF1ClientTest {
     void getLocationData_ParsesJsonCorrectly() {
         enqueueJson(
                 """
-            [{"session_key":9165,"date":"2023-09-17T12:00:00.456Z","driver_number":44,"x":1200,"y":3400,"z":100}]
-            """);
+                [{"session_key":9165,"date":"2023-09-17T12:00:00.456Z","driver_number":44,"x":1200,"y":3400,"z":100}]
+                """);
 
         List<OpenF1LocationData> data = openF1Client.getLocationData(9165, START, END);
 
@@ -119,8 +119,8 @@ class OpenF1ClientTest {
     void getLapData_ParsesJsonCorrectly() {
         enqueueJson(
                 """
-            [{"session_key":9165,"driver_number":1,"lap_number":5,"lap_duration":92.456}]
-            """);
+                [{"session_key":9165,"driver_number":1,"lap_number":5,"lap_duration":92.456}]
+                """);
 
         List<OpenF1LapData> laps = openF1Client.getLapData(9165);
 
@@ -133,9 +133,9 @@ class OpenF1ClientTest {
     void getSession_ParsesSessionCorrectly() {
         enqueueJson(
                 """
-            [{"session_key":9165,"session_name":"Race","year":2023,"country_name":"Singapore",
-              "date_start":"2023-09-17T12:00:00.000Z","date_end":"2023-09-17T14:00:00.000Z"}]
-            """);
+                [{"session_key":9165,"session_name":"Race","year":2023,"country_name":"Singapore",
+                  "date_start":"2023-09-17T12:00:00.000Z","date_end":"2023-09-17T14:00:00.000Z"}]
+                """);
 
         Optional<OpenF1Session> session = openF1Client.getSession(9165);
 
@@ -157,9 +157,9 @@ class OpenF1ClientTest {
     void getDrivers_ParsesTheRoster() {
         enqueueJson(
                 """
-            [{"driver_number":1,"broadcast_name":"M VERSTAPPEN","name_acronym":"VER",
-              "team_name":"Red Bull Racing","team_colour":"3671C6","country_code":"NED"}]
-            """);
+                [{"driver_number":1,"broadcast_name":"M VERSTAPPEN","name_acronym":"VER",
+                  "team_name":"Red Bull Racing","team_colour":"3671C6","country_code":"NED"}]
+                """);
 
         List<OpenF1Driver> drivers = openF1Client.getDrivers("latest");
 
@@ -172,8 +172,8 @@ class OpenF1ClientTest {
     void getMeetings_ParsesMeetingNames() {
         enqueueJson(
                 """
-            [{"meeting_key":1219,"meeting_name":"Singapore Grand Prix","year":2023}]
-            """);
+                [{"meeting_key":1219,"meeting_name":"Singapore Grand Prix","year":2023}]
+                """);
 
         List<OpenF1Meeting> meetings = openF1Client.getMeetings(2023);
 
@@ -213,8 +213,8 @@ class OpenF1ClientTest {
         mockWebServer.enqueue(new MockResponse().setResponseCode(503));
         enqueueJson(
                 """
-            [{"session_key":9165,"driver_number":1,"speed":300,"n_gear":7}]
-            """);
+                [{"session_key":9165,"driver_number":1,"speed":300,"n_gear":7}]
+                """);
 
         List<OpenF1CarData> data = openF1Client.getCarData(9165, START, END);
 

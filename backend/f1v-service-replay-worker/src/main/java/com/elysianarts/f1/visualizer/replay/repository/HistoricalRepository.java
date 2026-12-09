@@ -49,12 +49,12 @@ public class HistoricalRepository {
         String query =
                 String.format(
                         """
-            SELECT MIN(date) AS min_date, MAX(date) AS max_date
-            FROM `%s.%s`
-            WHERE session_key = %d
-              AND date >= TIMESTAMP_MICROS(%d)
-              AND date <= TIMESTAMP_MICROS(%d)
-            """,
+                        SELECT MIN(date) AS min_date, MAX(date) AS max_date
+                        FROM `%s.%s`
+                        WHERE session_key = %d
+                          AND date >= TIMESTAMP_MICROS(%d)
+                          AND date <= TIMESTAMP_MICROS(%d)
+                        """,
                         dataset(), TABLE, sessionKey, fromMicros, toMicros);
 
         try {
@@ -83,11 +83,11 @@ public class HistoricalRepository {
         String query =
                 String.format(
                         """
-            SELECT date_start, date_end
-            FROM `%s.sessions`
-            WHERE session_key = %d AND date_start IS NOT NULL
-            LIMIT 1
-            """,
+                        SELECT date_start, date_end
+                        FROM `%s.sessions`
+                        WHERE session_key = %d AND date_start IS NOT NULL
+                        LIMIT 1
+                        """,
                         dataset(), sessionKey);
 
         try {
@@ -120,13 +120,13 @@ public class HistoricalRepository {
         String query =
                 String.format(
                         """
-            SELECT session_key, meeting_key, date, driver_number, speed, rpm, gear, throttle, brake, drs
-            FROM `%s.%s`
-            WHERE session_key = %d
-              AND date >= TIMESTAMP_MICROS(%d)
-              AND date <= TIMESTAMP_MICROS(%d)
-            ORDER BY date ASC
-            """,
+                        SELECT session_key, meeting_key, date, driver_number, speed, rpm, gear, throttle, brake, drs
+                        FROM `%s.%s`
+                        WHERE session_key = %d
+                          AND date >= TIMESTAMP_MICROS(%d)
+                          AND date <= TIMESTAMP_MICROS(%d)
+                        ORDER BY date ASC
+                        """,
                         dataset(), TABLE, sessionKey, fromMicros, toMicros);
 
         try {

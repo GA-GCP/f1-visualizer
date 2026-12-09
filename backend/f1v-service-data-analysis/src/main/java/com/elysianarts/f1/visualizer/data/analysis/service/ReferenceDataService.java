@@ -42,36 +42,34 @@ public class ReferenceDataService {
      */
     @EventListener(ApplicationReadyEvent.class)
     public void warmCache() {
-        taskExecutor.execute(
-                () -> {
-                    try {
-                        if (cacheRepository.isCacheFresh()) {
-                            log.info("reference cache warm-up skipped reason=already_fresh");
-                            return;
-                        }
-                        log.info("reference cache warm-up starting");
+        taskExecutor.execute(() -> {
+            try {
+                if (cacheRepository.isCacheFresh()) {
+                    log.info("reference cache warm-up skipped reason=already_fresh");
+                    return;
+                }
+                log.info("reference cache warm-up starting");
 
-                        List<DriverProfile> drivers = queryDriversFromBigQuery();
-                        if (!drivers.isEmpty()) {
-                            cacheRepository.cacheDrivers(drivers);
-                        }
+                List<DriverProfile> drivers = queryDriversFromBigQuery();
+                if (!drivers.isEmpty()) {
+                    cacheRepository.cacheDrivers(drivers);
+                }
 
-                        List<RaceSession> sessions = querySessionsFromBigQuery("");
-                        if (!sessions.isEmpty()) {
-                            cacheRepository.cacheSessions(sessions);
-                        }
+                List<RaceSession> sessions = querySessionsFromBigQuery("");
+                if (!sessions.isEmpty()) {
+                    cacheRepository.cacheSessions(sessions);
+                }
 
-                        cacheRepository.markRefreshed();
-                        log.info(
-                                "reference cache warm-up complete drivers={} sessions={}",
-                                drivers.size(),
-                                sessions.size());
-                    } catch (Exception e) {
-                        log.error(
-                                "reference cache warm-up failed — requests will fall back to BigQuery",
-                                e);
-                    }
-                });
+                cacheRepository.markRefreshed();
+                log.info(
+                        "reference cache warm-up complete drivers={} sessions={}",
+                        drivers.size(),
+                        sessions.size());
+            } catch (Exception e) {
+                log.error(
+                        "reference cache warm-up failed — requests will fall back to BigQuery", e);
+            }
+        });
     }
 
     // ── Public API (Firestore-first, BigQuery fallback) ──
@@ -119,12 +117,11 @@ public class ReferenceDataService {
         }
         String lower = query.toLowerCase();
         return all.stream()
-                .filter(
-                        s ->
-                                s.getMeetingName().toLowerCase().contains(lower)
-                                        || s.getCountryName().toLowerCase().contains(lower)
-                                        || String.valueOf(s.getYear()).contains(lower)
-                                        || s.getSessionName().toLowerCase().contains(lower))
+                .filter(s ->
+                        s.getMeetingName().toLowerCase().contains(lower)
+                                || s.getCountryName().toLowerCase().contains(lower)
+                                || String.valueOf(s.getYear()).contains(lower)
+                                || s.getSessionName().toLowerCase().contains(lower))
                 .toList();
     }
 
@@ -190,11 +187,11 @@ public class ReferenceDataService {
         String sql =
                 String.format(
                         """
-            SELECT session_key, session_name, meeting_name, year, country_name
-            FROM `%s.sessions`
-            WHERE LOWER(meeting_name) LIKE LOWER(@search) OR LOWER(country_name) LIKE LOWER(@search)
-            ORDER BY year DESC, meeting_key DESC, session_key DESC
-            """,
+                        SELECT session_key, session_name, meeting_name, year, country_name
+                        FROM `%s.sessions`
+                        WHERE LOWER(meeting_name) LIKE LOWER(@search) OR LOWER(country_name) LIKE LOWER(@search)
+                        ORDER BY year DESC, meeting_key DESC, session_key DESC
+                        """,
                         dataset());
 
         try {
@@ -239,11 +236,11 @@ public class ReferenceDataService {
         String sql =
                 String.format(
                         """
-            SELECT session_key, year, driver_number, broadcast_name, name_acronym, team_name, team_colour, country_code
-            FROM `%s.session_drivers`
-            WHERE session_key = @sessionKey
-            ORDER BY driver_number ASC
-            """,
+                        SELECT session_key, year, driver_number, broadcast_name, name_acronym, team_name, team_colour, country_code
+                        FROM `%s.session_drivers`
+                        WHERE session_key = @sessionKey
+                        ORDER BY driver_number ASC
+                        """,
                         dataset());
 
         try {
@@ -311,17 +308,17 @@ public class ReferenceDataService {
         String sql =
                 String.format(
                         """
-            SELECT d.driver_number, d.broadcast_name, d.name_acronym, d.team_name, d.team_colour, d.country_code,
-                   s.avg_position, s.position_stddev, s.full_throttle_pct, s.avg_stint_length,
-                   s.total_races, s.wins, s.podiums, s.total_points, s.best_finish, s.teams_list
-            FROM (
-              SELECT driver_number, broadcast_name, name_acronym, team_name, team_colour, country_code
-              FROM `%1$s.drivers`
-              GROUP BY driver_number, broadcast_name, name_acronym, team_name, team_colour, country_code
-            ) d
-            LEFT JOIN `%1$s.driver_stats` s ON s.driver_number = d.driver_number
-            ORDER BY d.driver_number ASC
-            """,
+                        SELECT d.driver_number, d.broadcast_name, d.name_acronym, d.team_name, d.team_colour, d.country_code,
+                               s.avg_position, s.position_stddev, s.full_throttle_pct, s.avg_stint_length,
+                               s.total_races, s.wins, s.podiums, s.total_points, s.best_finish, s.teams_list
+                        FROM (
+                          SELECT driver_number, broadcast_name, name_acronym, team_name, team_colour, country_code
+                          FROM `%1$s.drivers`
+                          GROUP BY driver_number, broadcast_name, name_acronym, team_name, team_colour, country_code
+                        ) d
+                        LEFT JOIN `%1$s.driver_stats` s ON s.driver_number = d.driver_number
+                        ORDER BY d.driver_number ASC
+                        """,
                         dataset());
 
         try {

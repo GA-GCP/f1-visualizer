@@ -65,12 +65,8 @@ class F1VUserControllerTest {
         mockMvc.perform(
                         get("/api/v1/users/me")
                                 .with(
-                                        jwt().jwt(
-                                                        jwt ->
-                                                                jwt.subject(TEST_SUB)
-                                                                        .claim(
-                                                                                "email",
-                                                                                TEST_EMAIL))))
+                                        jwt().jwt(jwt ->
+                                                jwt.subject(TEST_SUB).claim("email", TEST_EMAIL))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.authSubId").value(TEST_SUB))
                 .andExpect(jsonPath("$.email").value(TEST_EMAIL))
@@ -117,12 +113,8 @@ class F1VUserControllerTest {
         mockMvc.perform(
                         get("/api/v1/users/me")
                                 .with(
-                                        jwt().jwt(
-                                                        jwt ->
-                                                                jwt.subject(TEST_SUB)
-                                                                        .claim(
-                                                                                "email",
-                                                                                TEST_EMAIL))))
+                                        jwt().jwt(jwt ->
+                                                jwt.subject(TEST_SUB).claim("email", TEST_EMAIL))))
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.status").value(500));
     }

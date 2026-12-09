@@ -422,83 +422,6 @@ jobs:
           # stays readable by every later step, including third-party ones.
           persist-credentials: false
 
-      # Dependabot bumps the base images in frontend/Dockerfile and Dockerfile.ci
-      # but cannot see cloudbuild/frontend.yaml, where _NODE_IMAGE pins the node
-      # image the production build runs on. Without this, a Dependabot node bump
-      # merges green and the local image and Cloud Build drift onto different
-      # releases. Any image pinned in more than one of these files must be pinned
-      # identically in all of them.
-      - name: Check the base-image pins agree
-        run: |
-          set -euo pipefail
-          refs="$(grep -ohE '[a-z0-9./-]+:[A-Za-z0-9._-]+@sha256:[0-9a-f]{64}' \
-            frontend/Dockerfile frontend/Dockerfile.ci cloudbuild/frontend.yaml | sort -u)"
-          dupes="$(cut -d: -f1 <<< "$refs" | uniq -d)"
-          if [ -n "$dupes" ]; then
-            while IFS= read -r repo; do
-              echo "::error::${repo} is pinned differently across frontend/Dockerfile, frontend/Dockerfile.ci and cloudbuild/frontend.yaml:"
-              awk -F: -v r="$repo" '$1 == r { print "  " $0 }' <<< "$refs"
-            done <<< "$dupes"
-            exit 1
-          fi
-
-      # pnpm is pinned in four places. package.json's packageManager is the one
-      # pnpm/action-setup and a developer's pnpm follow, and pnpm-lock.yaml
-      # records the integrity of every build of that release. frontend/Dockerfile
-      # and cloudbuild/frontend.yaml each pin a version and the sha512 of what
-      # they download. Dependabot moves none of the last two, so a
-      # pnpm bump that misses one fails here rather than in a deploy.
-      - name: Check the pnpm pins agree
-        run: |
-          python3 - <<'PY'
-          import base64, json, re, sys
-
-          def read(path):
-              with open(path, encoding="utf-8") as f:
-                  return f.read()
-
-          errors = []
-          manager = json.loads(read("frontend/package.json"))["packageManager"]
-          version = re.fullmatch(r"pnpm@(\d+\.\d+\.\d+)", manager)
-          if not version:
-              sys.exit(f"::error::frontend/package.json packageManager is {manager!r}, not pnpm@<version>")
-          version = version.group(1)
-
-          lock = read("frontend/pnpm-lock.yaml")
-          def locked(pkg):
-              # pkg None is the `pnpm` package; otherwise an @pnpm/exe build.
-              name = "pnpm" if pkg is None else f"'@pnpm/exe.{pkg}"
-              quote = "" if pkg is None else "'"
-              m = re.search(rf"^  {re.escape(name)}@{re.escape(version)}{quote}:\n\s+resolution: \{{integrity: sha512-([A-Za-z0-9+/=]+)\}}", lock, re.M)
-              if not m:
-                  errors.append(f"pnpm-lock.yaml records no {name.strip(quote)}@{version}")
-                  return None
-              return base64.b64decode(m.group(1)).hex()
-
-          docker = read("frontend/Dockerfile")
-          m = re.search(r"^ARG PNPM_VERSION=(\S+)$", docker, re.M)
-          if not m or m.group(1) != version:
-              errors.append(f"frontend/Dockerfile PNPM_VERSION is {m and m.group(1)}, package.json says {version}")
-          for pkg in ("linux-x64-musl", "linux-arm64-musl"):
-              m = re.search(rf"pkg={pkg}; \\\n\s+sum=([0-9a-f]+)", docker)
-              want = locked(pkg)
-              if not m or m.group(1) != want:
-                  errors.append(f"frontend/Dockerfile's {pkg} sha512 does not match pnpm-lock.yaml")
-
-          cloudbuild = read("cloudbuild/frontend.yaml")
-          pin = lambda key: (re.search(rf"^  {key}: '([^']+)'$", cloudbuild, re.M) or [None, None])[1]
-          if pin("_PNPM_VERSION") != version:
-              errors.append(f"cloudbuild/frontend.yaml _PNPM_VERSION is {pin('_PNPM_VERSION')}, package.json says {version}")
-          if pin("_PNPM_PKG_SHA512") != locked(None):
-              errors.append("cloudbuild/frontend.yaml _PNPM_PKG_SHA512 does not match pnpm-lock.yaml's pnpm")
-          if pin("_PNPM_EXE_SHA512") != locked("linux-x64-musl"):
-              errors.append("cloudbuild/frontend.yaml _PNPM_EXE_SHA512 does not match pnpm-lock.yaml's linux-x64-musl")
-
-          for e in errors:
-              print(f"::error::{e}")
-          sys.exit(1 if errors else 0)
-          PY
-
       # Read from cloudbuild/frontend.yaml rather than restated here, so a change
       # to that file is tested as written: every step on _NODE_IMAGE, in order,
       # each in a fresh container with the checkout at /workspace and only
@@ -1091,7 +1014,8 @@ jobs:
 
       # From zizmor's own image, pinned by digest: zizmor publishes no checksum
       # file with its releases, and a digest is a stronger anchor than PyPI's
-      # version number. pinned-versions.yml reports newer releases of both.
+      # version number. pinned-versions.yml reports newer releases of zizmor and
+      # of actionlint.
       #
       # The whole repository rather than .github/workflows, so the composite
       # actions under .github/actions and .github/dependabot.yml are audited too.
@@ -1103,3 +1027,30 @@ jobs:
           docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e GH_TOKEN \
             -v "$PWD:/src:ro" -w /src "$ZIZMOR_IMAGE" \
             --persona=regular --min-severity=medium --no-progress .
+
+  # -----------------------------------------
+  # Versions pinned in more than one place agree
+  # -----------------------------------------
+  # The same image or tool is pinned in several files: a Dockerfile and the
+  # Cloud Build pipeline that builds without it, the three pipelines that share
+  # step images, .mise.toml and the pipeline that installs the same OpenTofu,
+  # the four places pnpm is pinned. Dependabot moves the copies it can read and
+  # never the others, so without this a green Dependabot PR leaves the local
+  # image, CI and the deploy on different releases.
+  #
+  # Every PR, whatever it touches: a few seconds, no dependencies installed, and
+  # a drift that started in an earlier PR still surfaces on the next one.
+  # .github/scripts/check_pins.py lists each check; run it locally the same way.
+  pins:
+    name: Pinned Versions Agree
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the pins
+        run: python3 -I .github/scripts/check_pins.py

@@ -33,6 +33,13 @@ concurrency:
   group: pr-checks-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
+# Tools run from images pinned by digest rather than installed by an action.
+# Trivy's is the image the Cloud Build pipelines run, digest for digest, so a
+# PR is held to exactly the scanner its deploy will be; check_pins.py fails a
+# PR in which the two differ, and pinned-versions.yml reports newer releases.
+env:
+  TRIVY_IMAGE: aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+
 jobs:
   # -----------------------------------------
   # Which areas does this PR actually touch?
@@ -143,18 +150,28 @@ jobs:
       - name: Build & Test
         run: ./mvnw -B clean verify
 
+      # The vulnerability databases trivy-cache.yml keeps fresh on main, so the
+      # two scans below start at once rather than downloading them first.
+      - name: Restore the Trivy databases
+        uses: ./.github/actions/trivy-db
+        with:
+          java: 'true'
+
       # Trivy only ran in the post-merge deploy pipeline, so a dependency with a
       # known critical advisory merged green and was caught after it was already
       # on main. Scanning the source tree here catches it while the PR is open;
       # the deploy pipeline still scans the built image (S8).
       - name: Trivy dependency scan
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          scan-type: fs
-          scan-ref: backend
-          severity: CRITICAL,HIGH
-          exit-code: '1'
-          scanners: vuln
+        working-directory: .
+        run: |
+          set -euo pipefail
+          docker run --rm --user "$(id -u):$(id -g)" \
+            -e HOME=/tmp -e TRIVY_CACHE_DIR=/cache \
+            -e TRIVY_SKIP_DB_UPDATE -e TRIVY_SKIP_JAVA_DB_UPDATE \
+            -v "$HOME/.cache/trivy:/cache" -v "$PWD:/src:ro" -w /src \
+            "$TRIVY_IMAGE" fs \
+              --scanners vuln --severity CRITICAL,HIGH --exit-code 1 --no-progress \
+              backend
 
       # Until this existed, the Dockerfile was only ever exercised after merge, by
       # Cloud Build — so a broken Dockerfile.ci or a fresh CVE in the distroless
@@ -197,15 +214,20 @@ jobs:
       # Our own Maven dependencies are held to the stricter standard: the scan
       # above reports unfixed advisories too, because there we can drop or replace
       # the dependency.
+      #
+      # Scanned from a `docker save` tarball, so the scanner needs no access to
+      # the Docker daemon.
       - name: Trivy image scan
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          scan-type: image
-          image-ref: f1v-backend:pr
-          severity: CRITICAL,HIGH
-          ignore-unfixed: true
-          exit-code: '1'
-          scanners: vuln
+        run: |
+          set -euo pipefail
+          docker save -o "$RUNNER_TEMP/f1v-backend.tar" f1v-backend:pr
+          docker run --rm --user "$(id -u):$(id -g)" \
+            -e HOME=/tmp -e TRIVY_CACHE_DIR=/cache \
+            -e TRIVY_SKIP_DB_UPDATE -e TRIVY_SKIP_JAVA_DB_UPDATE \
+            -v "$HOME/.cache/trivy:/cache" -v "$RUNNER_TEMP:/images:ro" \
+            "$TRIVY_IMAGE" image --input /images/f1v-backend.tar \
+              --scanners vuln --severity CRITICAL,HIGH --ignore-unfixed \
+              --exit-code 1 --no-progress
 
       # The SBOM the build produced, kept with the run so a later advisory can be
       # answered from what shipped rather than from what main looks like today.
@@ -545,17 +567,21 @@ jobs:
           STATUS="$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:8080/assets/${MAP#./}")"
           [ "$STATUS" = 404 ] || { echo "::error::A source map was served with $STATUS"; exit 1; }
 
+      - name: Restore the Trivy database
+        uses: ./.github/actions/trivy-db
+
       # The flags of step 5b in cloudbuild/frontend.yaml, where a finding blocks
       # the deploy — so here it surfaces while the PR is open instead.
       - name: Trivy image scan
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          scan-type: image
-          image-ref: f1v-frontend:pr
-          severity: CRITICAL,HIGH
-          ignore-unfixed: true
-          exit-code: '1'
-          scanners: vuln
+        run: |
+          set -euo pipefail
+          docker save -o "$RUNNER_TEMP/f1v-frontend.tar" f1v-frontend:pr
+          docker run --rm --user "$(id -u):$(id -g)" \
+            -e HOME=/tmp -e TRIVY_CACHE_DIR=/cache -e TRIVY_SKIP_DB_UPDATE \
+            -v "$HOME/.cache/trivy:/cache" -v "$RUNNER_TEMP:/images:ro" \
+            "$TRIVY_IMAGE" image --input /images/f1v-frontend.tar \
+              --scanners vuln --severity CRITICAL,HIGH --ignore-unfixed \
+              --exit-code 1 --no-progress
 
       # frontend/Dockerfile, the documented local build. It does not ship, but it
       # pins the same node image and installs pnpm the same way, and it is what
@@ -663,14 +689,21 @@ jobs:
       # Terragrunt inputs, so every security-relevant decision was invisible to
       # it. This is the fast first pass; the real one runs against a plan in
       # cloudbuild/infrastructure.yaml, where credentials exist.
+      #
+      # Misconfiguration checks need no vulnerability database, so there is
+      # nothing to restore. (`trivy config` has no progress bar, and rejects
+      # --no-progress.)
       - name: Trivy IaC scan
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          scan-type: config
-          scan-ref: infrastructure
-          severity: CRITICAL,HIGH
-          exit-code: '1'
-          trivyignores: infrastructure/.trivyignore
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.cache/trivy"
+          docker run --rm --user "$(id -u):$(id -g)" \
+            -e HOME=/tmp -e TRIVY_CACHE_DIR=/cache \
+            -v "$HOME/.cache/trivy:/cache" -v "$PWD:/src:ro" -w /src \
+            "$TRIVY_IMAGE" config \
+              --severity CRITICAL,HIGH --exit-code 1 \
+              --ignorefile infrastructure/.trivyignore \
+              infrastructure
 
   # -----------------------------------------
   # Infrastructure: plan against the real project

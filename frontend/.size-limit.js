@@ -26,9 +26,16 @@ export default [
     //                eager motion chunks are all first-load chunks, so +4.3 kB
     //                of the +4.6 kB gz recorded under the total budget below
     //                lands here too (260.75 kB in CI).
+    // 265 -> 270 kB  framer-motion 14.14.0 -> 15.0.2. +3.2 kB gz, measured
+    //                per chunk, all in the eager motion chunks: 15.0 adds
+    //                adaptive acceleration to the core path the motion
+    //                component imports. The lazy feature chunk is 0.5 kB
+    //                smaller, so the total below moves +2.7 kB. The minor
+    //                and patch bumps before it add 0.3 kB to the entry
+    //                chunk. 265.1 kB locally.
     name: 'first load — public landing route',
     path: firstLoadChunks(),
-    limit: '265 kB',
+    limit: '270 kB',
     gzip: true,
   },
   {

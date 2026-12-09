@@ -164,7 +164,8 @@ export default defineConfig({
     exclude: ['e2e/**', 'node_modules/**', 'dist/**'],
     coverage: {
       provider: 'v8',
-      reporter: ['text-summary', 'html', 'lcov'],
+      // json-summary feeds the coverage table on PR Checks' summary page.
+      reporter: ['text-summary', 'html', 'lcov', 'json-summary'],
       // `include` is the point of the exercise, and Vitest 5 removed the old
       // `all` flag in favour of it: with an explicit include, every matching
       // file is reported whether or not a test imported it. Without one, v8

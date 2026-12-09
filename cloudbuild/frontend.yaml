@@ -27,11 +27,12 @@ substitutions:
   #
   # The tag is kept next to the digest for readability; the digest resolves.
   _NODE_IMAGE: 'node:26.14.0-alpine3.24@sha256:0b8e30cad39525bc7475b098af04fae90f37a981945a51bc129288087ec9129f'
-  _CLOUD_SDK_IMAGE: 'gcr.io/google.com/cloudsdktool/cloud-sdk:584.0.0@sha256:bc341c1215dfd18be9cab1dcf1321d583865225fae3e37f4b1ac1a5fdb392262'
+  _CLOUD_SDK_IMAGE: 'gcr.io/google.com/cloudsdktool/cloud-sdk:595.0.0@sha256:f2276a9305b41f79068662663acb222d9ab0bd8af081059dfccf3e6700b9b868'
   # Scans the built image before any traffic reaches it. Pinned like the rest.
-  _TRIVY_IMAGE: 'aquasec/trivy:0.74.0@sha256:62b1e65e8869bc4b4c6aa4fa2b21595256c7c2f6018a9d9ad61caf87187c1969'
-  # Digest only: this image is published without a meaningful version tag.
-  _DOCKER_IMAGE: 'gcr.io/cloud-builders/docker@sha256:3d00b6c1a9b862621c30fc74d4f2abfc62bcbdee631ed3febd31e7edbdf6252c'
+  _TRIVY_IMAGE: 'aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36'
+  # Digest only: this image is published without a meaningful version tag, so
+  # pinned-versions.yml compares it with what `latest` resolves to today.
+  _DOCKER_IMAGE: 'gcr.io/cloud-builders/docker@sha256:3aec31447a9396fe31802f3fcc2f12ce5898070fc501bb6a2b91932d6686b8b0'
   # pnpm for the node steps: the release package.json names in packageManager.
   # The sha512s are those pnpm-lock.yaml records (in hex here; the lockfile has
   # them in base64) for the `pnpm` package, which carries the node-gyp that
@@ -182,10 +183,11 @@ steps:
         docker push "$$IMAGE:latest-${_ENV}"
 
   # 5b. Scan the image that was just built.
-  #     pr-checks.yml runs Trivy in `config` mode over infrastructure/modules —
-  #     it has never looked at the artifact that actually runs. Pinning the base
-  #     image by digest made it reproducible; it says nothing about whether it
-  #     is safe.
+  #     pr-checks.yml scans an identical build of this image before merge, with
+  #     this same Trivy release. This scan is the one that counts: it runs on
+  #     the image actually pushed, against the advisories known at deploy time,
+  #     which may be days or weeks after the PR was green. Pinning the base image
+  #     by digest made it reproducible; it says nothing about whether it is safe.
   #
   #     Runs through the docker builder so trivy can reach the daemon and scan
   #     layers already present locally, rather than pulling from Artifact

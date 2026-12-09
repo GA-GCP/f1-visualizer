@@ -991,7 +991,7 @@ cd backend && ./mvnw -B clean verify -pl f1v-service-data-analysis -am
 
 ### Frontend Test Suite
 
-**Framework:** Vitest 5.0 with React Testing Library, jsdom 30, jest-image-snapshot; Selenium WebDriver 4.52 for end-to-end
+**Framework:** Vitest 5.1 with React Testing Library, jsdom 31, jest-image-snapshot, fast-check 4.11 for property-based tests; Selenium WebDriver 4.54 for end-to-end
 
 **Configuration:** the `test` block in `vite.config.ts` — jsdom environment, global test APIs enabled, `@` path alias resolved from `tsconfig.app.json`, coverage thresholds (89% statements, 76% branches, 77% functions, 89% lines) that gate the PR, and a setup file (`src/test/setup.ts`) that polyfills `ResizeObserver`, `matchMedia`, `requestAnimationFrame`/`cancelAnimationFrame`, and configures automatic React Testing Library cleanup between tests.
 
@@ -1001,6 +1001,7 @@ cd backend && ./mvnw -B clean verify -pl f1v-service-data-analysis -am
 | **Visual Regression Tests** | jest-image-snapshot + node-canvas | Renders the `CircuitTrace` component to a Node.js Canvas and compares pixel-level output against stored PNG baseline snapshots with a failure threshold of 0.01%. Baselines stored in `src/components/__tests__/__image_snapshots__/`. |
 | **Hook Tests** | `renderHook()` from React Testing Library | Tests custom React hooks (`useTelemetry`, `useLocation`) in isolation, validating STOMP subscription lifecycle, message buffering, and callback invocation patterns. |
 | **Utility Tests** | Vitest | Pure function tests for D3 scale factories (`chartScales`), world-to-canvas coordinate projection (`circuitProjection`), and radar chart geometry calculations (`radarGeometry`). |
+| **Property-Based Tests** | fast-check | Generates STOMP message bodies (any string, any JSON, valid packets mixed with broken ones, packets with undeclared fields) and checks that `parsePacketBatch` returns only schema-valid packets, keeps the valid ones in order, reports every entry it drops, and throws nothing but a `SyntaxError`. |
 | **API Client Tests** | Vitest + `vi.stubEnv()` | Validates Axios instance configuration across deployment environments (dev, uat, prod) and STOMP client initialization with JWT authentication headers. |
 | **Auth Tests** | Vitest | Tests the Auth0 Axios interceptor (`AuthHandler`) for Bearer token injection and 401 response handling. |
 | **Error Boundary Tests** | React Testing Library | Validates the auto-retry error boundary's fallback rendering, retry attempts, and error recovery behavior. |
@@ -1051,7 +1052,7 @@ cd frontend && pnpm vitest
 | Layer | Test Files | Test Framework | Test Types |
 |-------|-----------|---------------|------------|
 | **Backend** | 42 files, 251 tests | JUnit 6, Mockito, Spring Boot Test, ArchUnit, Testcontainers | Unit, controller, security, HTTP mock, serialization, parameterized, integration, architecture |
-| **Frontend** | 54 files, 352 tests + 16 e2e | Vitest, React Testing Library, Selenium WebDriver | Component, visual regression, hook, utility, API client, auth, end-to-end |
+| **Frontend** | 59 files, 385 tests + 16 e2e | Vitest, React Testing Library, fast-check, Selenium WebDriver | Component, visual regression, hook, utility, property-based, API client, auth, end-to-end |
 | **Infrastructure** | 11 modules, 46 units | Trivy, Conftest, tflint, OpenTofu, Terragrunt | Plan-based security scanning, policy checks, linting, module and input validation |
 
 ### CI Test Integration

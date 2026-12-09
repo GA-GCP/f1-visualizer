@@ -14,6 +14,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.HandlerInterceptor;
+import org.springframework.web.servlet.HandlerMapping;
 
 /**
  * A per-caller ceiling on playback commands (S1).
@@ -71,15 +72,25 @@ public class PlaybackRateLimitInterceptor implements HandlerInterceptor {
             }
             if (++w.count > permitsPerWindow) {
                 log.warn(
-                        "playback rate limit exceeded subject={} path={}",
+                        "playback rate limit exceeded subject={} route={}",
                         subject,
-                        request.getRequestURI());
+                        route(request));
                 throw new ResponseStatusException(
                         HttpStatus.TOO_MANY_REQUESTS,
                         "Too many playback commands. Try again shortly.");
             }
         }
         return true;
+    }
+
+    /**
+     * The mapping that matched, such as {@code /api/v1/ingestion/playback/seek}. The raw request
+     * path would name the same endpoint, but it is whatever the client sent, line breaks included,
+     * and a line break in a log message can forge an entry of its own.
+     */
+    private static Object route(HttpServletRequest request) {
+        Object pattern = request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
+        return pattern != null ? pattern : "unmatched";
     }
 
     private static String currentSubject() {

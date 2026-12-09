@@ -624,6 +624,13 @@ jobs:
   # identity holds roles/viewer and read access to the state bucket, and nothing
   # else. It cannot apply.
   #
+  # What reaches the PR is a summary — each resource that changes, how, and for
+  # an update which attributes — and never a value. The repository is public,
+  # so its comments, job logs and artifacts are too, and a rendered plan carries
+  # resolved inputs: project numbers, service-account emails, network ranges,
+  # and anything a provider forgot to mark sensitive. The full plan is one
+  # `terragrunt plan` away for anyone who can read the state.
+  #
   # Skipped on a fork PR, where the OIDC token cannot be issued.
   infrastructure-plan:
     name: Infrastructure Plan
@@ -644,10 +651,12 @@ jobs:
       needs.changes.outputs.infrastructure == 'true' &&
       vars.WIF_PROVIDER != ''
     timeout-minutes: 30
+    # No pull-requests: write. This job runs the PR's Terragrunt configuration
+    # with a cloud identity, so the job that writes to the PR is a separate one
+    # (infrastructure-plan-comment, below) that only reads the summaries.
     permissions:
       contents: read
       id-token: write
-      pull-requests: write
     strategy:
       fail-fast: false
       matrix:
@@ -669,6 +678,12 @@ jobs:
           workload_identity_provider: ${{ vars.WIF_PROVIDER }}
           service_account: ${{ vars.PLANNER_SERVICE_ACCOUNT }}
 
+      # Each unit's plan is rendered to $RUNNER_TEMP/plan-json/<unit>/ for the
+      # summary. The plan's own output goes to a file, not the log: it prints
+      # every resolved value. On failure only its errors are printed.
+      #
+      # -lock=false: taking the state lock means writing to the state bucket,
+      # which the planner cannot do and a plan does not need.
       - name: Plan
         id: plan
         env:
@@ -681,55 +696,108 @@ jobs:
         run: |
           set -euo pipefail
           cd "infrastructure/environments/$ENVIRONMENT"
-          terragrunt run --all --parallelism 4 -- init -lockfile=readonly
-          terragrunt run --all --parallelism 4 -- plan -no-color 2>&1 | tee /tmp/plan.txt
+          log="$RUNNER_TEMP/plan.log"
+          set +e
+          {
+            terragrunt run --all --parallelism 4 -- init -lockfile=readonly -input=false &&
+            terragrunt run --all --parallelism 4 --json-out-dir "$RUNNER_TEMP/plan-json" \
+              -- plan -lock=false -input=false -no-color
+          } > "$log" 2>&1
+          code=$?
+          set -e
+          if [ "$code" -ne 0 ]; then
+            echo "::error::The $ENVIRONMENT plan failed (exit $code). Its errors follow."
+            grep -E -A 12 'Error:|ERROR' "$log" | head -n 300 || true
+            exit "$code"
+          fi
+          echo "Planned $ENVIRONMENT."
 
-      # A plan nobody reads is the problem this solves, so it goes on the PR
-      # rather than into a log a reviewer has to go looking for.
-      #
-      # Updated in place rather than appended: a PR with six pushes used to end
-      # up with eighteen plan comments, and the newest one is the only one that
-      # is true.
-      - name: Comment the plan
+      - name: Summarise the plan
         if: ${{ always() }}
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           ENVIRONMENT: ${{ matrix.environment }}
+          PLAN_OUTCOME: ${{ steps.plan.outcome }}
+        run: |
+          set -uo pipefail
+          mkdir -p "$RUNNER_TEMP/plan-summary"
+          out="$RUNNER_TEMP/plan-summary/$ENVIRONMENT.md"
+          code=0
+          if [ "$PLAN_OUTCOME" = success ]; then
+            python3 -I .github/scripts/plan_summary.py "$ENVIRONMENT" "$RUNNER_TEMP/plan-json" > "$out"
+            code=$?
+          else
+            {
+              echo "### \`$ENVIRONMENT\`: the plan did not finish"
+              echo
+              echo "See the job log for its errors."
+            } > "$out"
+          fi
+          cat "$out" >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"
+
+      - name: Upload the summary
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: plan-summary-${{ matrix.environment }}
+          path: ${{ runner.temp }}/plan-summary/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # One comment for all three environments, updated in place: a reviewer reads
+  # the plan on the PR rather than going looking for it in a log, and a PR with
+  # six pushes still has one plan comment, the current one.
+  infrastructure-plan-comment:
+    name: Infrastructure Plan comment
+    runs-on: ubuntu-26.04
+    needs: infrastructure-plan
+    if: ${{ always() && needs.infrastructure-plan.result != 'skipped' }}
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Download the summaries
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: plan-summary-*
+          merge-multiple: true
+          path: plan-summary
+
+      - name: Comment the plan
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
             const fs = require('fs');
-            const env = process.env.ENVIRONMENT;
-            const marker = `<!-- terragrunt-plan:${env} -->`;
+            const marker = '<!-- terragrunt-plan -->';
 
-            let body;
-            try {
-              const plan = fs.readFileSync('/tmp/plan.txt', 'utf8');
-              // A full run --all plan can exceed the 65536-byte comment limit.
-              const trimmed =
-                plan.length > 60000
-                  ? plan.slice(0, 30000) +
-                    '\n\n...trimmed, see the job log...\n\n' +
-                    plan.slice(-30000)
-                  : plan;
+            const sections = ['dev', 'uat', 'prod'].map((env) => {
+              try {
+                return fs.readFileSync(`plan-summary/${env}.md`, 'utf8').trim();
+              } catch {
+                return `### \`${env}\`: no summary\n\nThe plan job for ${env} did not get far enough to write one. See its log.`;
+              }
+            });
+
+            const intro =
+              `${marker}\n## Terragrunt plan\n\n` +
+              'Resources and changed attribute names only; values are never shown here. ' +
+              'Run `terragrunt plan` locally to see them.\n\n';
+            let body = intro + sections.join('\n\n');
+            // A comment holds at most 65536 characters.
+            if (body.length > 65000) {
               body =
-                `${marker}\n### Terragrunt plan — \`${env}\`\n\n` +
-                `<details><summary>Show plan</summary>\n\n` +
-                '```terraform\n' + trimmed + '\n```\n\n</details>';
-            } catch {
-              body =
-                `${marker}\n### Terragrunt plan — \`${env}\`\n\n` +
-                'The plan step produced no output. See the job log.';
+                intro +
+                sections.map((s) => s.split('\n')[0]).join('\n\n') +
+                '\n\nThe full summaries are too long for a comment; see each plan job\'s summary.';
             }
 
-            const comments = await github.paginate(
-              github.rest.issues.listComments,
-              {
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                issue_number: context.issue.number,
-                per_page: 100,
-              },
-            );
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              per_page: 100,
+            });
             const existing = comments.find((c) => c.body.startsWith(marker));
 
             if (existing) {

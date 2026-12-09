@@ -257,6 +257,12 @@ jobs:
       # known critical advisory merged green and was caught after it was already
       # on main. Scanning the source tree here catches it while the PR is open;
       # the deploy pipeline still scans the built image (S8).
+      #
+      # Trivy resolves the Maven tree from the POMs themselves, parents and BOMs
+      # included. The build above has already downloaded every one of them into
+      # ~/.m2, so that repository is mounted where Trivy looks for it, and
+      # --offline-scan keeps Trivy from asking Maven Central instead: Central
+      # rate-limits the shared runner addresses, and a refused POM fails the scan.
       - name: Trivy dependency scan
         working-directory: .
         run: |
@@ -264,9 +270,12 @@ jobs:
           docker run --rm --user "$(id -u):$(id -g)" \
             -e HOME=/tmp -e TRIVY_CACHE_DIR=/cache \
             -e TRIVY_SKIP_DB_UPDATE -e TRIVY_SKIP_JAVA_DB_UPDATE \
-            -v "$HOME/.cache/trivy:/cache" -v "$PWD:/src:ro" -w /src \
+            -v "$HOME/.cache/trivy:/cache" \
+            -v "$HOME/.m2/repository:/tmp/.m2/repository:ro" \
+            -v "$PWD:/src:ro" -w /src \
             "$TRIVY_IMAGE" fs \
               --scanners vuln --severity CRITICAL,HIGH --exit-code 1 --no-progress \
+              --offline-scan \
               backend
 
       # Until this existed, the Dockerfile was only ever exercised after merge, by

@@ -26,6 +26,7 @@ the infrastructure, see the [root README](../README.md).
 | HTTP                | Axios                                    | 1.22        |
 | Auth                | Auth0 React SDK (OAuth2 + PKCE)          | 2.31        |
 | Unit tests          | Vitest + React Testing Library + jsdom   | 5.1 / 31    |
+| Property tests      | fast-check, under Vitest                 | 4.11        |
 | End-to-end tests    | Selenium WebDriver + axe, under Vitest   | 4.54        |
 
 `tsc` is TypeScript 7, installed as `@typescript/native`. TypeScript 7.0 has no JavaScript API and
@@ -233,8 +234,16 @@ per frame — React owns the surrounding UI, and the render loop owns the pixels
 pnpm test:ci
 ```
 
-54 test files, 352 tests. The suite covers components with React Testing Library, custom hooks
+59 test files, 385 tests. The suite covers components with React Testing Library, custom hooks
 via `renderHook`, pure utilities, the Axios and STOMP clients, and the Auth0 interceptors.
+
+**Property-based tests.** `parsePacketBatch`, which every STOMP message body passes through, is
+also tested with fast-check. Instead of fixed examples, each property is checked against a hundred
+generated inputs per run: any string, any JSON, valid packets mixed with broken ones, and packets
+carrying fields the schema does not declare. The parser must return only schema-valid packets,
+keep the valid ones in order, report every entry it drops, and throw nothing but the
+`SyntaxError` the hooks catch. A failure prints the smallest input that breaks the property and
+the seed that reproduces it.
 `pnpm test:coverage` runs the same suite instrumented and fails below 89% statements, 76% branches,
 77% functions and 89% lines — the thresholds in `vite.config.ts`, which the PR check enforces.
 

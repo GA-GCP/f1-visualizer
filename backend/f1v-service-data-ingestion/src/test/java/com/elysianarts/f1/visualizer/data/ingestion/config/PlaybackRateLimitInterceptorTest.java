@@ -6,12 +6,17 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.time.Duration;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.HandlerMapping;
 
+@ExtendWith(OutputCaptureExtension.class)
 class PlaybackRateLimitInterceptorTest {
 
     private final MockHttpServletResponse response = new MockHttpServletResponse();
@@ -83,5 +88,29 @@ class PlaybackRateLimitInterceptorTest {
 
         Thread.sleep(60);
         assertTrue(interceptor.preHandle(request(), response, null));
+    }
+
+    /**
+     * The rejection is logged with the mapping that matched, not the path the client sent: a line
+     * break in the path would otherwise start a forged log entry.
+     */
+    @Test
+    void logsTheMatchedRouteRatherThanTheRawPath(CapturedOutput output) {
+        PlaybackRateLimitInterceptor interceptor =
+                new PlaybackRateLimitInterceptor(0, Duration.ofMinutes(1));
+        authenticateAs("auth0|viewer");
+        MockHttpServletRequest request =
+                new MockHttpServletRequest("POST", "/api/v1/ingestion/playback/seek\nforged entry");
+        request.setAttribute(
+                HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE, "/api/v1/ingestion/playback/seek");
+
+        assertThrows(
+                ResponseStatusException.class,
+                () -> interceptor.preHandle(request, response, null));
+
+        assertTrue(
+                output.getOut().contains("route=/api/v1/ingestion/playback/seek"),
+                "the matched route should be logged");
+        assertFalse(output.getOut().contains("forged entry"), "the raw path must not be logged");
     }
 }

@@ -19,6 +19,7 @@ import com.elysianarts.f1.visualizer.data.ingestion.config.IngestionSecurityConf
 import com.elysianarts.f1.visualizer.data.ingestion.model.IngestionJob;
 import com.elysianarts.f1.visualizer.data.ingestion.service.*;
 import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -281,9 +282,19 @@ class IngestionControllerTest {
 
     @Test
     void getJob_Returns404_WhenUnknown() throws Exception {
-        when(jobService.find("nope")).thenReturn(Optional.empty());
+        String unknown = UUID.randomUUID().toString();
+        when(jobService.find(unknown)).thenReturn(Optional.empty());
 
-        mockMvc.perform(get("/api/v1/ingestion/jobs/nope").with(admin()))
+        mockMvc.perform(get("/api/v1/ingestion/jobs/" + unknown).with(admin()))
                 .andExpect(status().isNotFound());
+    }
+
+    /** Job ids are UUIDs; anything else never reaches the lookup or the log line it can write. */
+    @Test
+    void getJob_Returns400_WithoutALookup_WhenTheIdIsNotAUuid() throws Exception {
+        mockMvc.perform(get("/api/v1/ingestion/jobs/nope").with(admin()))
+                .andExpect(status().isBadRequest());
+
+        verify(jobService, never()).find(any());
     }
 }

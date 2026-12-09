@@ -316,6 +316,10 @@ jobs:
       # and would be turned off within a week. The moment a fix exists, this stops
       # ignoring it and Dependabot's docker ecosystem bumps the pinned digest.
       #
+      # Between Debian shipping a fix and distroless rebuilding on it, the advisory
+      # can be accepted in backend/.trivyignore, with its reason and an expiry
+      # date after which the scan fails on it again.
+      #
       # Our own Maven dependencies are held to the stricter standard: the scan
       # above reports unfixed advisories too, because there we can drop or replace
       # the dependency.
@@ -330,8 +334,10 @@ jobs:
             -e HOME=/tmp -e TRIVY_CACHE_DIR=/cache \
             -e TRIVY_SKIP_DB_UPDATE -e TRIVY_SKIP_JAVA_DB_UPDATE \
             -v "$HOME/.cache/trivy:/cache" -v "$RUNNER_TEMP:/images:ro" \
+            -v "$PWD/.trivyignore:/policy/.trivyignore:ro" \
             "$TRIVY_IMAGE" image --input /images/f1v-backend.tar \
               --scanners vuln --severity CRITICAL,HIGH --ignore-unfixed \
+              --ignorefile /policy/.trivyignore \
               --exit-code 1 --no-progress
 
       # The SBOM the build produced, kept with the run so a later advisory can be

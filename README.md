@@ -404,6 +404,7 @@ f1-visualizer/
 |   +-- mvnw                                    # Maven wrapper (3.9.16)
 |   +-- Dockerfile / Dockerfile.ci              # Multi-stage local build; lean CI image (layers -> distroless)
 |   +-- spotbugs-exclude.xml                    # SpotBugs exclusions, each with its reason
+|   +-- .trivyignore                            # Image-scan exceptions, each with a reason and an expiry
 |   |
 |   +-- f1v-commons-web/                        #   Security filter chain, CORS, RFC 9457 errors, Actuator
 |   +-- f1v-commons-gcp/                        #   BigQuery and Firestore clients, query guardrails

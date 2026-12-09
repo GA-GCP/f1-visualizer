@@ -98,6 +98,7 @@ followed back to the finding that put it there. See [`docs/audits/`](docs/audits
 - [Testing](#testing)
 - [Security Architecture](#security-architecture)
 - [Environment Configuration](#environment-configuration)
+- [Contributing](#contributing)
 - [Disclaimer](#disclaimer)
 
 ---
@@ -475,6 +476,7 @@ f1-visualizer/
 +-- .semgrep/                                   # Project-specific Semgrep rules, each with a fixture it must flag
 +-- .pre-commit-config.yaml                     # fmt, validate, tflint, terraform-docs, trivy, semgrep for infrastructure/
 +-- .mise.toml                                  # OpenTofu and Terragrunt versions, the ones the pipeline pins
++-- CONTRIBUTING.md                             # Issues, pull requests, commit messages, standards, tests
 +-- LICENSE / SECURITY.md                       # MIT; how to report privately
 ```
 
@@ -1140,6 +1142,17 @@ conditions and per-resource grants keep dev out of prod's data, but a project is
 the real isolation boundary and this estate does not have one per environment.
 The path to fixing it is one project per environment under a folder, with the
 platform layer where it already is.
+
+---
+
+## Contributing
+
+Bug reports and feature requests are welcome as
+[GitHub issues](https://github.com/GA-GCP/f1-visualizer/issues). To propose a change,
+open a pull request against `main`. [`CONTRIBUTING.md`](CONTRIBUTING.md) covers what a
+pull request must pass: the commit message format, the coding standards, the tests
+expected with every change and the coverage floors. Report a security vulnerability
+privately, as [`SECURITY.md`](SECURITY.md) describes, not in an issue.
 
 ---
 

@@ -167,7 +167,25 @@ jobs:
         with:
           java-version: '25'
           distribution: 'temurin'
-          cache: 'maven'
+
+      # Restored on every run, saved only from main (the step after the build).
+      # A PR can restore what main saved but nothing another PR saved, so an
+      # entry saved from a PR is reused by that PR alone; enough of them push
+      # main's out of the repository's 10 GB. Until this workflow ran on main,
+      # nothing ever saved an entry every PR could use. setup-java's own `cache`
+      # saves from every run, so it is not used.
+      #
+      # The wrapper's Maven distribution is cached with the repository, keyed
+      # on the version .mvn/wrapper pins.
+      - name: Restore the Maven repository
+        id: maven-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper
+          key: maven-${{ runner.os }}-${{ hashFiles('backend/**/pom.xml', 'backend/.mvn/wrapper/maven-wrapper.properties') }}
+          restore-keys: maven-${{ runner.os }}-
 
       # `-am` is a no-op without `-pl`, and `package` stops short of `verify`,
       # which is the phase coverage, formatting and the enforcer all bind to.
@@ -177,6 +195,15 @@ jobs:
       # developer machine build with the same one (O1).
       - name: Build & Test
         run: ./mvnw -B clean verify
+
+      - name: Save the Maven repository
+        if: ${{ github.event_name != 'pull_request' && steps.maven-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper
+          key: ${{ steps.maven-cache.outputs.cache-primary-key }}
 
       # The vulnerability databases trivy-cache.yml keeps fresh on main, so the
       # two scans below start at once rather than downloading them first.
@@ -289,23 +316,51 @@ jobs:
           # stays readable by every later step, including third-party ones.
           persist-credentials: false
 
-      # pnpm first: setup-node's pnpm cache asks pnpm where its store is. The
-      # version is the one package.json names in packageManager, so the PR
-      # check, a developer and the images run one pnpm.
+      # The version package.json names in packageManager, so the PR check, a
+      # developer and the images run one pnpm.
       - name: Set up pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           package_json_file: frontend/package.json
 
-      - name: Set up Node 26
+      # The major .nvmrc names, which check_pins.py holds the node images to.
+      # setup-node's own cache saves from every run, PRs included, so it is
+      # off and the store is cached below instead.
+      - name: Set up Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '26'
-          cache: 'pnpm'
-          cache-dependency-path: frontend/pnpm-lock.yaml
+          node-version-file: frontend/.nvmrc
+          package-manager-cache: false
+
+      # Restored on every run, saved only from main, for the reason given on the
+      # Maven cache in the backend job.
+      - name: Locate the pnpm store
+        id: pnpm-store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the pnpm store
+        id: pnpm-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: pnpm-${{ runner.os }}-${{ hashFiles('frontend/pnpm-lock.yaml') }}
+          restore-keys: pnpm-${{ runner.os }}-
 
       - name: Install Dependencies
         run: pnpm install --frozen-lockfile
+
+      # Pruned first, so a store restored from an older lockfile does not carry
+      # every package it ever held into the next entry.
+      - name: Prune the pnpm store
+        if: ${{ github.event_name != 'pull_request' && steps.pnpm-cache.outputs.cache-hit != 'true' }}
+        run: pnpm store prune
+
+      - name: Save the pnpm store
+        if: ${{ github.event_name != 'pull_request' && steps.pnpm-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: ${{ steps.pnpm-cache.outputs.cache-primary-key }}
 
       # --frozen-lockfile guarantees reproducibility, not safety: nothing here
       # failed on a newly published advisory. There are none today, so this
@@ -388,12 +443,23 @@ jobs:
         with:
           package_json_file: frontend/package.json
 
-      - name: Set up Node 26
+      - name: Set up Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '26'
-          cache: 'pnpm'
-          cache-dependency-path: frontend/pnpm-lock.yaml
+          node-version-file: frontend/.nvmrc
+          package-manager-cache: false
+
+      # Restore only: the frontend job saves the same store.
+      - name: Locate the pnpm store
+        id: pnpm-store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the pnpm store
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: pnpm-${{ runner.os }}-${{ hashFiles('frontend/pnpm-lock.yaml') }}
+          restore-keys: pnpm-${{ runner.os }}-
 
       - name: Install Dependencies
         run: pnpm install --frozen-lockfile

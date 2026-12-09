@@ -1,50 +1,39 @@
 # minimatch-compat
 
-minimatch 11, served in the shapes that minimatch 3.x and 10.x consumers import. It exists so
-that no copy of minimatch below 11.0.1 is installed, which is the affected range of
+minimatch 11, served in the shape that minimatch 3.x consumers import. It exists so that no copy
+of minimatch below 11.0.1 is installed, which is the affected range of
 [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249) (denial of service
 through globparts amplification).
 
 ## Why a shim rather than an override
 
 Dependabot could not fix the alert, because every package that depended on minimatch capped its
-range below 11. Forcing 11 with a plain override worked for some of them and broke these three:
+range below 11. Forcing 11 with a plain override worked for some of them. It still breaks these
+two:
 
-| Consumer                 | Range                 | On minimatch 11                    |
-| ------------------------ | --------------------- | ---------------------------------- |
-| `eslint-plugin-import-x` | `^9.0.3 \|\| ^10.1.2` | **breaks**: imports `makeRe`       |
-| `eslint-plugin-react`    | `^3.1.2`              | **breaks**: calls the module as fn |
-| `eslint-plugin-jsx-a11y` | `^3.1.2`              | **breaks**: calls the module as fn |
+| Consumer                 | Range    | On minimatch 11                    |
+| ------------------------ | -------- | ---------------------------------- |
+| `eslint-plugin-react`    | `^3.1.2` | **breaks**: calls the module as fn |
+| `eslint-plugin-jsx-a11y` | `^3.1.2` | **breaks**: calls the module as fn |
 
 minimatch 3.x exported the matcher function itself, and 11 exports a plain object, so
-`require('minimatch')(path, pattern)` throws. 11 also removed `makeRe()`, and import-x's ESM
-rules import it by name, so ESLint fails to load the plugin at all.
+`require('minimatch')(path, pattern)` throws. Both plugins get this package instead, through
+`overrides` in `../../pnpm-workspace.yaml`: `index.cjs` is a function that delegates to 11, with
+11's API as properties.
 
-The three that break get this package instead, through `overrides` in `../../pnpm-workspace.yaml`:
+The other consumers have since moved their own ranges to 11, and need neither an override nor
+this package:
 
-- `index.cjs` (`require`): a function that delegates to 11, with 11's API as properties.
-- `index.mjs` (`import`): 11's named exports, plus `makeRe` and a default export.
-
-`eslint`, `@eslint/config-array` and `@typescript-eslint/typescript-estree` had the same cap and
-took 11 through plain overrides. They have since moved their own ranges to 11, and need neither.
-
-## makeRe
-
-minimatch 11 has no `makeRe()` and no compiled regexp to build one from, so the shim's `makeRe`
-throws an error that names itself. Its only caller is `import-x/no-internal-modules`, which this
-config does not turn on. A missing export would stop every import-x rule from loading, and a
-regex that matches nothing would let lint pass silently, so throwing is the safer failure. If
-that rule is ever turned on, ESLint will report this error the first time it runs.
+- `eslint`, `@eslint/config-array` and `@typescript-eslint/typescript-estree` took 11 through
+  plain overrides until they asked for it themselves.
+- `eslint-plugin-import-x` used this package until 4.19.0. Its rules imported `makeRe()`, which 11
+  removed, so the shim also had an ESM entry with a `makeRe` that threw by name. 4.19.0 accepts
+  11 and no longer calls `makeRe`, so both went.
 
 ## What it changes in practice
 
-Traced over `pnpm lint` on the whole tree:
-
-- **react and jsx-a11y:** none of the rules this config turns on call minimatch, so the shim is
-  loaded and never called.
-- **import-x:** `import-x/order` calls `minimatch(path, '@/**')` once per import, for the `@/`
-  path group: 328 calls over 189 distinct paths. minimatch 11 and the 10.2.6 it replaced agree on
-  all 328.
+Traced over `pnpm lint` on the whole tree: none of the react or jsx-a11y rules this config turns
+on call minimatch, so the shim is loaded and never called.
 
 ## Maintenance
 
@@ -57,6 +46,5 @@ Traced over `pnpm lint` on the whole tree:
 
 ## Removing it
 
-Delete this directory and its three `file:` overrides once eslint-plugin-react and
-eslint-plugin-jsx-a11y accept minimatch 11 or drop it, and eslint-plugin-import-x accepts 11
-([un-ts/eslint-plugin-import-x#570](https://github.com/un-ts/eslint-plugin-import-x/pull/570)).
+Delete this directory and its two `file:` overrides once eslint-plugin-react and
+eslint-plugin-jsx-a11y accept minimatch 11 or drop it.

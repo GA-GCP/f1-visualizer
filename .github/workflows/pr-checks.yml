@@ -1153,8 +1153,16 @@ jobs:
                 .map((r) => {
                   const rule = r.check_id.split('.').pop();
                   const sev = r.extra.severity;
-                  const msg = r.extra.message.trim().split('\n')[0].slice(0, 160);
-                  return `| \`${r.path}:${r.start.line}\` | ${sev} | \`${rule}\` | ${msg} |`;
+                  // Registry rules carry a link to their full description;
+                  // the project's own rules explain themselves in .semgrep/.
+                  const link = r.extra.metadata?.shortlink ?? r.extra.metadata?.source;
+                  const ruleCell = link ? `[\`${rule}\`](${link})` : `\`${rule}\``;
+                  // Cut a long message at a word, and escape the pipes that
+                  // would otherwise end the table cell early.
+                  let msg = r.extra.message.trim().split('\n')[0];
+                  if (msg.length > 240) msg = `${msg.slice(0, 240).replace(/\s+\S*$/, '')} …`;
+                  msg = msg.replaceAll('|', '\\|');
+                  return `| \`${r.path}:${r.start.line}\` | ${sev} | ${ruleCell} | ${msg} |`;
                 })
                 .join('\n');
               const more =

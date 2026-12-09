@@ -8,6 +8,12 @@
 #
 # Every action is pinned to a commit SHA, which is what stops a moved tag running
 # different code. Dependabot's github-actions ecosystem keeps them fresh.
+#
+# The runner image is pinned for the same reason. `ubuntu-latest` moves to a new
+# Ubuntu release when GitHub decides, and that move changes the compilers,
+# browsers and system libraries under every job at once, in a PR that changed
+# none of them. pinned-versions.yml reports when `ubuntu-latest` has moved on,
+# and the move is then a PR of its own.
 # ==========================================
 name: PR Checks
 
@@ -36,7 +42,7 @@ jobs:
   # so a new top-level file cannot silently skip a gate.
   changes:
     name: Detect changed areas
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:
       contents: read
@@ -105,7 +111,7 @@ jobs:
   # -----------------------------------------
   backend:
     name: Backend Build & Test
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     needs: changes
     if: ${{ needs.changes.outputs.backend == 'true' }}
     timeout-minutes: 30
@@ -217,7 +223,7 @@ jobs:
   # -----------------------------------------
   frontend:
     name: Frontend Lint & Test
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     needs: changes
     if: ${{ needs.changes.outputs.frontend == 'true' }}
     timeout-minutes: 20
@@ -311,7 +317,7 @@ jobs:
   # several simultaneous failures.
   frontend-e2e:
     name: Frontend E2E
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     needs: [changes, frontend]
     if: ${{ needs.changes.outputs.frontend == 'true' }}
     timeout-minutes: 25
@@ -379,7 +385,7 @@ jobs:
   # unit suite, and a failure there should read as one failure, not three.
   frontend-images:
     name: Frontend Images
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     needs: [changes, frontend]
     if: ${{ needs.changes.outputs.frontend == 'true' }}
     timeout-minutes: 25
@@ -567,7 +573,7 @@ jobs:
   # green. These four commands are what would have caught them.
   infrastructure:
     name: Infrastructure Static Checks
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     needs: changes
     if: ${{ needs.changes.outputs.infrastructure == 'true' }}
     timeout-minutes: 20
@@ -681,7 +687,7 @@ jobs:
   # Skipped on a fork PR, where the OIDC token cannot be issued.
   infrastructure-plan:
     name: Infrastructure Plan
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     needs: [changes, infrastructure]
     # Three conditions, and all three are about not failing for reasons that are
     # not the PR's fault:
@@ -839,7 +845,7 @@ jobs:
   # (semgrep-scheduled.yml) and do not block anyone's unrelated change.
   semgrep:
     name: Semgrep
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     needs: changes
     if: >-
       ${{ needs.changes.outputs.backend == 'true' ||
@@ -985,7 +991,7 @@ jobs:
   # deliberately already true here, which is exactly why it is worth a gate.
   workflows:
     name: Workflow Lint
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     needs: changes
     if: ${{ needs.changes.outputs.workflows == 'true' }}
     timeout-minutes: 10

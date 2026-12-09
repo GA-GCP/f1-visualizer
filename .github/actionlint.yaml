@@ -1,0 +1,7 @@
+# actionlint's built-in list of GitHub-hosted runner labels predates the
+# ubuntu-26.04 image, which is what ubuntu-latest resolves to and what every
+# workflow here pins. Listing it here tells actionlint the label exists; delete
+# this file once an actionlint release knows it.
+self-hosted-runner:
+  labels:
+    - ubuntu-26.04

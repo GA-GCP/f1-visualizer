@@ -20,6 +20,10 @@ on:
 
 permissions: {}
 
+# The image the PR job runs, digest for digest; check_pins.py keeps them equal.
+env:
+  SEMGREP_IMAGE: semgrep/semgrep:1.188.0@sha256:6b9720fe4840fd9469f9189ce61a8cfa5ff6200c786e7ef5a822c3ec58f880c8
+
 concurrency:
   group: semgrep-full
   cancel-in-progress: false
@@ -37,16 +41,13 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install Semgrep
-        env:
-          SEMGREP_VERSION: 1.176.1
+      - name: Test the rules
         run: |
           set -euo pipefail
-          pipx install "semgrep==$SEMGREP_VERSION"
-          semgrep --version
-
-      - name: Test the rules
-        run: semgrep --test --metrics=off .semgrep
+          docker run --rm --user "$(id -u):$(id -g)" \
+            -e HOME=/tmp -e SEMGREP_SEND_METRICS=off -e SEMGREP_ENABLE_VERSION_CHECK=0 \
+            -v "$PWD:/src" -w /src --entrypoint semgrep "$SEMGREP_IMAGE" \
+            --test --metrics=off .semgrep
 
       # No --error: a full scan reports, it does not gate. Nobody is mid-change
       # when this runs, so failing the job would only produce a red mark on a
@@ -59,7 +60,10 @@ jobs:
       - name: Scan
         run: |
           set -uo pipefail
-          semgrep scan \
+          docker run --rm --user "$(id -u):$(id -g)" \
+            -e HOME=/tmp -e SEMGREP_SEND_METRICS=off -e SEMGREP_ENABLE_VERSION_CHECK=0 \
+            -v "$PWD:/src" -w /src --entrypoint semgrep "$SEMGREP_IMAGE" \
+            scan \
             --config=.semgrep \
             --config=p/default \
             --config=p/java \

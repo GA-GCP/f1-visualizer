@@ -39,6 +39,8 @@ concurrency:
 # PR in which the two differ, and pinned-versions.yml reports newer releases.
 env:
   TRIVY_IMAGE: aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+  SEMGREP_IMAGE: semgrep/semgrep:1.188.0@sha256:6b9720fe4840fd9469f9189ce61a8cfa5ff6200c786e7ef5a822c3ec58f880c8
+  ZIZMOR_IMAGE: ghcr.io/zizmorcore/zizmor:1.33.1@sha256:ecd3ffe6158de1322e05a044ed43749bee12b1dccb7e1a7859bc6ac4b2a1c516
 
 jobs:
   # -----------------------------------------
@@ -886,9 +888,11 @@ jobs:
           needs.changes.outputs.infrastructure == 'true' ||
           needs.changes.outputs.workflows == 'true' }}
     timeout-minutes: 15
+    # Read-only. The scan runs the PR's code through a third-party tool, so the
+    # job that can write to the PR is a separate one (semgrep-comment, below)
+    # that only reads the scan's JSON.
     permissions:
       contents: read
-      pull-requests: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -896,37 +900,44 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Install Semgrep
-        env:
-          SEMGREP_VERSION: 1.176.1
-        run: |
-          set -euo pipefail
-          pipx install "semgrep==$SEMGREP_VERSION"
-          semgrep --version
-
       # The rules before the code. A rule that no longer matches what it claims
       # to match finds nothing and passes silently, which is worse than failing.
+      #
+      # Semgrep runs from its image, pinned by digest, as the checkout's owner so
+      # that what it writes into the workspace stays readable to later steps.
+      # The image is the same one semgrep-scheduled.yml runs.
       - name: Test the rules
-        run: semgrep --test --metrics=off .semgrep
+        run: |
+          set -euo pipefail
+          docker run --rm --user "$(id -u):$(id -g)" \
+            -e HOME=/tmp -e SEMGREP_SEND_METRICS=off -e SEMGREP_ENABLE_VERSION_CHECK=0 \
+            -v "$PWD:/src" -w /src --entrypoint semgrep "$SEMGREP_IMAGE" \
+            --test --metrics=off .semgrep
 
       # --error is the gate: semgrep exits 1 on a new finding and that is the
-      # step's exit code. The comment and upload steps below run on always(), so
-      # a failed step still gets its findings onto the PR.
+      # step's exit code. The upload below and the comment job run regardless,
+      # so a failed step still gets its findings onto the PR.
       #
       # --text is the job log; --json-output writes a copy of the JSON for the
-      # comment step. The format flags (--text, --json, --sarif, …) are a single
+      # comment. The format flags (--text, --json, --sarif, …) are a single
       # setting and the last one given wins, so `--json --output=FILE --text` is
       # a text run whose text rendering is saved to FILE — never JSON.
+      #
+      # --metrics=off: the default sends usage telemetry to semgrep.dev when
+      # registry rules are used. Findings never leave the runner either way.
+      #
+      # The excluded rule flags a Dependabot entry without `cooldown`. Every
+      # entry in .github/dependabot.yml sets one, and the rule still fires on
+      # them, so it is noise rather than a finding.
       - name: Scan
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          # --metrics=off: the default sends usage telemetry to semgrep.dev when
-          # registry rules are used. Findings never leave the runner either way,
-          # but a private repo should not be reporting what it scans.
-          SEMGREP_SEND_METRICS: 'off'
         run: |
           set -uo pipefail
-          semgrep scan \
+          docker run --rm --user "$(id -u):$(id -g)" \
+            -e HOME=/tmp -e SEMGREP_SEND_METRICS=off -e SEMGREP_ENABLE_VERSION_CHECK=0 \
+            -v "$PWD:/src" -w /src --entrypoint semgrep "$SEMGREP_IMAGE" \
+            scan \
             --config=.semgrep \
             --config=p/default \
             --config=p/java \
@@ -941,15 +952,46 @@ jobs:
             --text \
             --json-output=semgrep.json
 
-      - name: Comment the findings
+      - name: Upload the full report
         if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: semgrep-findings
+          path: semgrep.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # Puts the scan's new findings on the PR, updating one comment in place.
+  #
+  # Skipped for a PR from a fork, whose token cannot write to the PR: the
+  # findings are in the Semgrep job's log and artifact instead, and the gate
+  # itself is unaffected.
+  semgrep-comment:
+    name: Semgrep comment
+    runs-on: ubuntu-26.04
+    needs: semgrep
+    if: >-
+      ${{ always() && needs.semgrep.result != 'skipped' &&
+          github.event.pull_request.head.repo.full_name == github.repository }}
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      # Absent when the scan itself failed to run; the script says so.
+      - name: Download the findings
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: semgrep-findings
+
+      - name: Comment the findings
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
             const fs = require('fs');
             const marker = '<!-- semgrep -->';
 
-            let results = [];
+            let results = null;
             try {
               results = JSON.parse(fs.readFileSync('semgrep.json', 'utf8')).results ?? [];
             } catch {
@@ -957,7 +999,9 @@ jobs:
             }
 
             let body;
-            if (results.length === 0) {
+            if (results === null) {
+              body = `${marker}\n### Semgrep\n\nThe scan did not finish, so there are no results to show. See the Semgrep job's log.`;
+            } else if (results.length === 0) {
               body = `${marker}\n### Semgrep\n\nNo new findings introduced by this PR.`;
             } else {
               const rows = results
@@ -992,7 +1036,7 @@ jobs:
                 comment_id: existing.id,
                 body,
               });
-            } else if (results.length > 0) {
+            } else if (results === null || results.length > 0) {
               // Do not open a comment thread just to say "nothing found".
               await github.rest.issues.createComment({
                 owner: context.repo.owner,
@@ -1001,15 +1045,6 @@ jobs:
                 body,
               });
             }
-
-      - name: Upload the full report
-        if: ${{ always() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: semgrep-findings
-          path: semgrep.json
-          if-no-files-found: ignore
-          retention-days: 14
 
   # -----------------------------------------
   # The workflows themselves
@@ -1054,15 +1089,17 @@ jobs:
           cd "$GITHUB_WORKSPACE"
           /tmp/actionlint -color
 
-      # Version-pinned rather than checksum-verified, unlike actionlint above:
-      # zizmor publishes no checksum file with its releases, so PyPI's pinned
-      # version is the available trust anchor. pinned-versions.yml watches both,
-      # so neither pin goes stale unnoticed.
+      # From zizmor's own image, pinned by digest: zizmor publishes no checksum
+      # file with its releases, and a digest is a stronger anchor than PyPI's
+      # version number. pinned-versions.yml reports newer releases of both.
+      #
+      # The whole repository rather than .github/workflows, so the composite
+      # actions under .github/actions and .github/dependabot.yml are audited too.
       - name: zizmor
         env:
-          ZIZMOR_VERSION: 1.33.1
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          pipx install "zizmor==$ZIZMOR_VERSION"
-          zizmor --persona=regular --min-severity=medium --no-progress .github/workflows
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e GH_TOKEN \
+            -v "$PWD:/src:ro" -w /src "$ZIZMOR_IMAGE" \
+            --persona=regular --min-severity=medium --no-progress .

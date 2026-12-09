@@ -16,9 +16,10 @@
 #
 # `cooldown` is the other change. Dependabot would otherwise open a PR for a
 # release published minutes ago, which is precisely the window in which a
-# compromised or broken release is still unnoticed. Waiting a few days costs
+# compromised or broken release is still unnoticed. Waiting a week costs
 # nothing on a project this size and takes us out of the blast radius of the
-# npm-style attacks that depend on being merged fast.
+# npm-style attacks that depend on being merged fast. Seven days is also the
+# floor zizmor's dependabot-cooldown audit (Workflow Lint) holds this file to.
 #
 # It is a per-ecosystem property, not a top-level one — the schema rejects it at
 # the root — so it is repeated on each entry below.
@@ -47,7 +48,7 @@ updates:
       time: '06:00'
       timezone: America/New_York
     cooldown:
-      default-days: 5
+      default-days: 7
       semver-major-days: 14
     open-pull-requests-limit: 5
     groups:
@@ -90,7 +91,7 @@ updates:
       time: '06:00'
       timezone: America/New_York
     cooldown:
-      default-days: 5
+      default-days: 7
     open-pull-requests-limit: 3
     ignore:
       - dependency-name: node
@@ -114,7 +115,7 @@ updates:
       time: '06:00'
       timezone: America/New_York
     cooldown:
-      default-days: 5
+      default-days: 7
     open-pull-requests-limit: 3
     commit-message:
       prefix: ci
@@ -138,7 +139,7 @@ updates:
       time: '06:00'
       timezone: America/New_York
     cooldown:
-      default-days: 5
+      default-days: 7
       semver-major-days: 14
     open-pull-requests-limit: 5
     groups:
@@ -168,7 +169,7 @@ updates:
       time: '06:00'
       timezone: America/New_York
     cooldown:
-      default-days: 5
+      default-days: 7
     open-pull-requests-limit: 3
     ignore:
       - dependency-name: eclipse-temurin
@@ -199,7 +200,7 @@ updates:
       time: '06:00'
       timezone: America/New_York
     cooldown:
-      default-days: 5
+      default-days: 7
     open-pull-requests-limit: 3
     groups:
       terraform-providers:

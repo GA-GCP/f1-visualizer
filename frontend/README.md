@@ -14,23 +14,28 @@ the infrastructure, see the [root README](../README.md).
 | Concern             | Choice                                   | Version     |
 | ------------------- | ---------------------------------------- | ----------- |
 | UI framework        | React, compiled by the React Compiler    | 19.3        |
-| Language            | TypeScript                               | 6.0         |
-| Build tooling       | Vite (Rolldown)                          | 8.3         |
+| Language            | TypeScript                               | 7.0         |
+| Build tooling       | Vite (Rolldown)                          | 8.4         |
 | Routing             | React Router                             | 7.18        |
-| Server state        | TanStack Query                           | 5.102       |
+| Server state        | TanStack Query                           | 5.108       |
 | Validation          | Zod, on every data-bearing response      | 4.6         |
-| Component library   | Material UI + Emotion                    | 9.4 / 11.14 |
-| Animation           | Framer Motion                            | 13.2        |
+| Component library   | Material UI + Emotion                    | 9.6 / 11.14 |
+| Animation           | Framer Motion                            | 15.0        |
 | Charting            | D3.js                                    | 7.9         |
-| Real-time transport | `@stomp/stompjs` over a native WebSocket | 7.3         |
-| HTTP                | Axios                                    | 1.20        |
-| Auth                | Auth0 React SDK (OAuth2 + PKCE)          | 2.24        |
-| Unit tests          | Vitest + React Testing Library + jsdom   | 5.0 / 30    |
-| End-to-end tests    | Selenium WebDriver + axe, under Vitest   | 4.52        |
+| Real-time transport | `@stomp/stompjs` over a native WebSocket | 7.5         |
+| HTTP                | Axios                                    | 1.22        |
+| Auth                | Auth0 React SDK (OAuth2 + PKCE)          | 2.31        |
+| Unit tests          | Vitest + React Testing Library + jsdom   | 5.1 / 31    |
+| End-to-end tests    | Selenium WebDriver + axe, under Vitest   | 4.54        |
 
-TypeScript 7 is released; 6.0 is the newest release `typescript-eslint` accepts (`<6.1`), so the
-pin is `~6.0`. Node 26 and pnpm 12 (`packageManager` in `package.json` pins the release). The CI image and the production `Dockerfile` both
-build on `node:26-alpine`, pinned by digest.
+`tsc` is TypeScript 7, installed as `@typescript/native`. TypeScript 7.0 has no JavaScript API and
+`typescript-eslint` accepts `<6.1`, so `typescript`, the name `typescript-eslint` loads, is TypeScript
+6.0's API through `@typescript/typescript6`: the side-by-side setup the TypeScript team describes for
+7.0. Dependabot skips `npm:` aliases, so the weekly pinned-versions report watches both and says when
+`typescript-eslint` accepts 7; `typescript` then moves to 7 and `@typescript/native` goes.
+
+Node 26 and pnpm 12 (`packageManager` in `package.json` pins the release). The CI image and the
+production `Dockerfile` both build on `node:26-alpine`, pinned by digest.
 
 ---
 

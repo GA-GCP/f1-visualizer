@@ -34,13 +34,13 @@ public class HistoricalLocationRepository {
         String query =
                 String.format(
                         """
-            SELECT session_key, meeting_key, date, driver_number, x, y, z
-            FROM `%s.%s`
-            WHERE session_key = %d
-              AND date >= TIMESTAMP_MICROS(%d)
-              AND date <= TIMESTAMP_MICROS(%d)
-            ORDER BY date ASC
-            """,
+                        SELECT session_key, meeting_key, date, driver_number, x, y, z
+                        FROM `%s.%s`
+                        WHERE session_key = %d
+                          AND date >= TIMESTAMP_MICROS(%d)
+                          AND date <= TIMESTAMP_MICROS(%d)
+                        ORDER BY date ASC
+                        """,
                         dataset(), TABLE, sessionKey, fromMicros, toMicros);
 
         try {

@@ -32,20 +32,20 @@ public class RaceAnalysisService {
         String query =
                 String.format(
                         """
-                SELECT
-                    driver_number,
-                    lap_number,
-                    lap_duration,
-                    sector_1_duration,
-                    sector_2_duration,
-                    sector_3_duration,
-                    compound,
-                    date_start,
-                    is_pit_out_lap
-                FROM `%s.%s`
-                WHERE session_key = %d
-                ORDER BY lap_number ASC
-                """,
+                        SELECT
+                            driver_number,
+                            lap_number,
+                            lap_duration,
+                            sector_1_duration,
+                            sector_2_duration,
+                            sector_3_duration,
+                            compound,
+                            date_start,
+                            is_pit_out_lap
+                        FROM `%s.%s`
+                        WHERE session_key = %d
+                        ORDER BY lap_number ASC
+                        """,
                         dataset(), TABLE_NAME, sessionKey);
 
         log.info("Executing BigQuery Analysis: Fetching laps for session {}", sessionKey);
@@ -118,11 +118,11 @@ public class RaceAnalysisService {
         String query =
                 String.format(
                         """
-                SELECT avg_position, position_stddev, full_throttle_pct, avg_stint_length,
-                       total_races, wins, podiums, total_points, best_finish, teams_list
-                FROM `%s.driver_stats`
-                WHERE driver_number = @driverNumber
-                """,
+                        SELECT avg_position, position_stddev, full_throttle_pct, avg_stint_length,
+                               total_races, wins, podiums, total_points, best_finish, teams_list
+                        FROM `%s.driver_stats`
+                        WHERE driver_number = @driverNumber
+                        """,
                         dataset());
 
         try {

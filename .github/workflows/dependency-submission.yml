@@ -7,7 +7,7 @@
 # transitive dependencies included, only when a build submits it.
 #
 # This resolves the tree with the project's own Maven wrapper and submits it,
-# whenever a change to main can change what resolves.
+# whenever a change to main can change what resolves or how it is submitted.
 name: Maven dependency graph
 
 on:
@@ -16,6 +16,7 @@ on:
     paths:
       - 'backend/**/pom.xml'
       - 'backend/.mvn/**'
+      - '.github/workflows/dependency-submission.yml'
   workflow_dispatch:
 
 permissions: {}
@@ -58,4 +59,6 @@ jobs:
       - name: Submit
         uses: advanced-security/maven-dependency-submission-action@a64327a7329c9939cf675e458452febe1894a70c # v6.0.1
         with:
-          directory: backend
+          # An absolute path: the action runs the wrapper from inside this
+          # directory, so a relative one would be resolved against itself.
+          directory: ${{ github.workspace }}/backend

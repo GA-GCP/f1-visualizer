@@ -190,6 +190,57 @@ def check_tools() -> None:
             line(f"{label}: {have} → **{want}** ([releases](https://github.com/{repo}/releases))")
 
 
+def npm_latest(package: str) -> dict:
+    # A scoped name is a single path segment to the registry: @scope%2Fname.
+    with fetch(f"https://registry.npmjs.org/{package.replace('/', '%2F')}/latest") as resp:
+        return json.load(resp)
+
+
+def check_npm_aliases() -> None:
+    """Dependabot's npm ecosystem skips a dependency declared as `npm:<package>@<range>`.
+
+    TypeScript is installed that way twice. TypeScript 7.0 has no JavaScript
+    API, so `tsc` comes from `@typescript/native` (TypeScript 7) while
+    `typescript`, the name typescript-eslint loads, is TypeScript 6.0's API
+    through `@typescript/typescript6`.
+    """
+    manifest = json.loads(read("frontend/package.json"))
+    aliases: dict[str, tuple[str, str]] = {}
+    for section in ("dependencies", "devDependencies"):
+        for name, spec in manifest.get(section, {}).items():
+            m = re.fullmatch(r"npm:(@?[^@\s]+)@[~^]?(\d[0-9A-Za-z.+-]*)", spec)
+            if m:
+                aliases[name] = (m.group(1), m.group(2))
+    for name, (package, have) in sorted(aliases.items()):
+        try:
+            want = npm_latest(package)["version"]
+        except Exception as e:  # noqa: BLE001
+            problems.append(f"npm {package}: {e}")
+            continue
+        if numbers(want) > numbers(have):
+            line(
+                f"`{name}` (`npm:{package}` in `frontend/package.json`): {have} → **{want}** "
+                f"([versions](https://www.npmjs.com/package/{package}?activeTab=versions))"
+            )
+    if "@typescript/native" not in aliases:
+        return
+    # The two TypeScript entries are there only until typescript-eslint loads
+    # TypeScript 7. Its peer range says when.
+    try:
+        latest = npm_latest("typescript-eslint")
+    except Exception as e:  # noqa: BLE001
+        problems.append(f"npm typescript-eslint: {e}")
+        return
+    accepts = latest.get("peerDependencies", {}).get("typescript", "")
+    ceiling = re.search(r"<\s*(\d[\d.]*)", accepts)
+    if not ceiling or numbers(ceiling.group(1)) > (7, 0, 0):
+        line(
+            f"typescript-eslint {latest['version']} accepts TypeScript `{accepts}`. Once that covers the release "
+            "in `@typescript/native`, point `typescript` at that release and drop `@typescript/native`; "
+            "Dependabot then watches TypeScript again."
+        )
+
+
 def check_images() -> None:
     """Images in Cloud Build and the workflows. The Dockerfiles' are Dependabot's."""
     dockerfile_repos = set()
@@ -294,7 +345,7 @@ def check_dependabot_runs() -> None:
 
 
 def main() -> int:
-    for check in (check_tools, check_images, check_runner, check_google_provider, check_dependabot_runs):
+    for check in (check_tools, check_npm_aliases, check_images, check_runner, check_google_provider, check_dependabot_runs):
         check()
     if problems:
         report.append("")

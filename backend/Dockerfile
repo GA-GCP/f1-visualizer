@@ -18,7 +18,7 @@
 # ==========================================
 # STAGE 1: Build & Layer Extraction
 # ==========================================
-FROM eclipse-temurin:25.0.5.1_2-jdk@sha256:eb239215d8ac266fa3bee3a79b24274dcfb53ce7e762d24d2147685435b1aaec AS builder
+FROM eclipse-temurin:25.0.5.1_2-jdk@sha256:52caa0722fa695e3a66e032aaae9d3aac46662fdb8b63dfa81456050226eed75 AS builder
 
 WORKDIR /app
 

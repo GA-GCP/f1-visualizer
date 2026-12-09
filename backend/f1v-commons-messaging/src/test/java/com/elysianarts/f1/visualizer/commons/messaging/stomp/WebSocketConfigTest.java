@@ -42,10 +42,9 @@ class WebSocketConfigTest {
     void constructor_RequiresAJwtDecoder() {
         assertTrue(
                 java.util.Arrays.stream(WebSocketConfig.class.getDeclaredConstructors())
-                        .allMatch(
-                                c ->
-                                        java.util.Arrays.asList(c.getParameterTypes())
-                                                .contains(JwtDecoder.class)),
+                        .allMatch(c ->
+                                java.util.Arrays.asList(c.getParameterTypes())
+                                        .contains(JwtDecoder.class)),
                 "every WebSocketConfig constructor must take a JwtDecoder");
     }
 }

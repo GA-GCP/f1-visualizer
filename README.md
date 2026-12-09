@@ -5,15 +5,15 @@
 <p align="center">
   <!-- Frontend -->
   <img src="https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=white" alt="React 19" />
-  <img src="https://img.shields.io/badge/TypeScript-6.0-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript 6.0" />
-  <img src="https://img.shields.io/badge/Vite-8.3-646CFF?style=for-the-badge&logo=vite&logoColor=white" alt="Vite 8.3" />
+  <img src="https://img.shields.io/badge/TypeScript-7.0-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript 7.0" />
+  <img src="https://img.shields.io/badge/Vite-8.4-646CFF?style=for-the-badge&logo=vite&logoColor=white" alt="Vite 8.4" />
   <img src="https://img.shields.io/badge/D3.js-7-F9A03C?style=for-the-badge&logo=d3dotjs&logoColor=white" alt="D3.js" />
-  <img src="https://img.shields.io/badge/MUI-9.4-007FFF?style=for-the-badge&logo=mui&logoColor=white" alt="MUI" />
-  <img src="https://img.shields.io/badge/Framer_Motion-13-0055FF?style=for-the-badge&logo=framer&logoColor=white" alt="Framer Motion" />
+  <img src="https://img.shields.io/badge/MUI-9.6-007FFF?style=for-the-badge&logo=mui&logoColor=white" alt="MUI" />
+  <img src="https://img.shields.io/badge/Framer_Motion-15-0055FF?style=for-the-badge&logo=framer&logoColor=white" alt="Framer Motion" />
   <br />
   <!-- Backend -->
   <img src="https://img.shields.io/badge/Java-25-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white" alt="Java 25" />
-  <img src="https://img.shields.io/badge/Spring_Boot-4.1-6DB33F?style=for-the-badge&logo=springboot&logoColor=white" alt="Spring Boot 4.1" />
+  <img src="https://img.shields.io/badge/Spring_Boot-4.2-6DB33F?style=for-the-badge&logo=springboot&logoColor=white" alt="Spring Boot 4.2" />
   <img src="https://img.shields.io/badge/Maven-C71A36?style=for-the-badge&logo=apachemaven&logoColor=white" alt="Maven" />
   <img src="https://img.shields.io/badge/Auth0-EB5424?style=for-the-badge&logo=auth0&logoColor=white" alt="Auth0" />
   <br />
@@ -143,7 +143,7 @@ from the desktop and Pixel 7 Live Console captures by the same run
 
 ### Prerequisites
 
-- **JDK 25** (Temurin recommended); Maven comes from the wrapper (`./mvnw`, 3.9.16)
+- **JDK 25** (Temurin recommended); Maven comes from the wrapper (`./mvnw`, 3.10.2)
 - **Node.js 26** with **pnpm 12**, the release `frontend/package.json` pins in `packageManager`
 - **Redis** on `localhost:6379` for the live path (telemetry and replay worker); the `local` profile connects without TLS
 - **GCP credentials** configured via `gcloud auth application-default login` (for BigQuery/Firestore access)
@@ -297,28 +297,28 @@ The real-time pipeline is the core of the platform — a four-hop event-driven c
 | Layer | Technology | Version | Purpose |
 |-------|-----------|---------|---------|
 | **Frontend** | React | 19.3 | Component-based UI framework, compiled by the React Compiler |
-| | TypeScript | 6.0 | Static type safety across the codebase (7.0 is out; `typescript-eslint` accepts `<6.1` today) |
-| | Vite | 8.3 | Rolldown-based build tooling with HMR, environment modes and manual vendor chunking |
+| | TypeScript | 7.0 | Static type safety across the codebase; `tsc` is TypeScript 7, and `typescript-eslint` loads the 6.0 API installed beside it until it accepts 7 |
+| | Vite | 8.4 | Rolldown-based build tooling with HMR, environment modes and manual vendor chunking |
 | | React Router | 7.18 | Client routing with lazy route chunks behind the auth guard |
-| | TanStack Query | 5.102 | Server-state cache: request de-duplication, staleness, splash-time prefetch |
+| | TanStack Query | 5.108 | Server-state cache: request de-duplication, staleness, splash-time prefetch |
 | | Zod | 4.6 | Runtime validation of every data-bearing API response at the boundary |
 | | D3.js | 7.9 | Canvas and SVG data visualizations (circuit trace, line charts, radar charts) |
 | | HTML5 Canvas | — | High-performance 60fps circuit trace rendering |
-| | Material UI | 9.4 | Component library with dark-mode glassmorphism theme |
-| | Framer Motion | 13.2 | Page transitions, letter-stagger reveals, spring-physics nav indicators, stat bars |
-| | @stomp/stompjs | 7.3 | STOMP client over a native WebSocket, exponential reconnect with a circuit breaker |
-| | Axios | 1.20 | HTTP client with JWT interceptor and jittered, idempotent-only retry on 429/5xx |
+| | Material UI | 9.6 | Component library with dark-mode glassmorphism theme |
+| | Framer Motion | 15.0 | Page transitions, letter-stagger reveals, spring-physics nav indicators, stat bars |
+| | @stomp/stompjs | 7.5 | STOMP client over a native WebSocket, exponential reconnect with a circuit breaker |
+| | Axios | 1.22 | HTTP client with JWT interceptor and jittered, idempotent-only retry on 429/5xx |
 | | Emotion | 11.14 | CSS-in-JS styling engine powering MUI's theme layer |
-| | Auth0 React SDK | 2.24 | OAuth2/OIDC authentication flow with PKCE |
+| | Auth0 React SDK | 2.31 | OAuth2/OIDC authentication flow with PKCE |
 | **Backend** | Java | 25 | Language runtime (Temurin distribution, newest LTS); virtual threads on every blocking path |
-| | Spring Boot | 4.1.1 | Microservice framework |
-| | Spring Security | 7.1 | OAuth2 Resource Server with JWT validation |
+| | Spring Boot | 4.2.0 | Microservice framework |
+| | Spring Security | 7.2 | OAuth2 Resource Server with JWT validation |
 | | Spring Web MVC + RestClient | — | REST controllers; blocking `RestClient` for OpenF1, served by virtual threads |
 | | Spring WebSocket | — | STOMP simple broker over a native WebSocket (a SockJS endpoint stays registered, unused) |
-| | Google Cloud client libraries | BOM 8.1.1 | BigQuery and Firestore clients, versions aligned by the Spring Cloud GCP BOM |
+| | Google Cloud client libraries | BOM 8.4.0 | BigQuery and Firestore clients, versions aligned by the Spring Cloud GCP BOM |
 | | Eclipse Paho | 1.2.5 | MQTT 3.1.1 client for the OpenF1 live data stream (QoS 1) |
-| | Jackson 3 | 3.1 | JSON serialization with SNAKE_CASE convention (Boot-managed) |
-| | Caffeine | 3.2 | In-memory reference-data cache in front of Firestore |
+| | Jackson 3 | 3.3 | JSON serialization with SNAKE_CASE convention (held at Jackson's newest release, ahead of the 3.1 Boot manages) |
+| | Caffeine | 3.3 | In-memory reference-data cache in front of Firestore |
 | | Micrometer + OpenTelemetry | — | Prometheus metrics, W3C trace propagation, ECS-structured JSON logs |
 | | Lombok | 1.18.48 | Boilerplate reduction (@Builder, @Data) |
 | **Data** | BigQuery | — | Columnar data warehouse with DAY-partitioned, clustered tables |
@@ -333,7 +333,7 @@ The real-time pipeline is the core of the platform — a four-hop event-driven c
 | | Artifact Registry | — | Docker image repository with layer caching |
 | **IaC** | OpenTofu | 1.13.11 | Infrastructure as Code (Terraform-compatible, open-source) |
 | | Terragrunt | 1.2.4 | DRY configuration wrapper with dependency orchestration |
-| | Google provider | 8.2 | Lock-file pinned in every module |
+| | Google provider | 8.12 | Lock-file pinned in every module |
 | **CI/CD** | Cloud Build | — | 7 path-filtered triggers over 3 pipeline definitions (build, scan, deploy) |
 | | GitHub Actions | — | PR Checks on every PR, every push to `main` and weekly: 12 jobs behind one required check (lint, test, e2e, image build, validate, plan, Semgrep, workflow lint, pin agreement, commit messages, dependency review) |
 | | Dependabot | — | Weekly updates after a 7-day cooldown across npm, Maven, Docker (×2), GitHub Actions, OpenTofu providers and pre-commit hooks; security updates grouped |
@@ -400,7 +400,7 @@ f1-visualizer/
 |   +-- eslint.config.js / .prettierrc.json     # Flat ESLint config; Prettier
 |
 +-- backend/                                    # Maven Multi-Module Spring Boot Microservices
-|   +-- pom.xml                                 # The single parent and aggregator: Boot 4.1.1, plugins, enforcer
+|   +-- pom.xml                                 # The single parent and aggregator: Boot 4.2.0, plugins, enforcer
 |   +-- mvnw                                    # Maven wrapper (3.9.16)
 |   +-- Dockerfile / Dockerfile.ci              # Multi-stage local build; lean CI image (layers -> distroless)
 |   +-- spotbugs-exclude.xml                    # SpotBugs exclusions, each with its reason
@@ -951,7 +951,7 @@ what has no variable in it. In prod, step 7 waits for manual approval.
 
 - **Apply the Plan That Was Reviewed** — The infrastructure pipeline writes each unit's plan to a file and applies that file, rather than running `apply -auto-approve`, which re-plans. The apply cannot differ from the plan in the log, and in prod it waits for manual approval first.
 
-- **Pinned, and Watched** — Step images are pinned by digest, tool downloads are verified against the checksums published with their release, and every action is pinned to a commit. Dependabot covers npm, Maven, both Docker directories, GitHub Actions, OpenTofu providers and pre-commit hooks weekly, each after a seven-day cooldown, and `dependabot-automation.yml` moves the Cloud Build copy of a Dockerfile's base image along with it. `pinned-versions.yml` opens an issue on Monday for what Dependabot cannot see — the OpenTofu, Terragrunt, tflint, Google-ruleset, actionlint, pnpm and Maven pins, any pinned image with a newer release or a re-pushed digest, and the runner image — and `check_pins.py` fails any PR in which two copies of one pin disagree.
+- **Pinned, and Watched** — Step images are pinned by digest, tool downloads are verified against the checksums published with their release, and every action is pinned to a commit. Dependabot covers npm, Maven, both Docker directories, GitHub Actions, OpenTofu providers and pre-commit hooks weekly, each after a seven-day cooldown, and `dependabot-automation.yml` moves the Cloud Build copy of a Dockerfile's base image along with it. `pinned-versions.yml` opens an issue on Monday for what Dependabot cannot see — the OpenTofu, Terragrunt, tflint, Google-ruleset, actionlint, pnpm and Maven pins, the npm packages installed under an alias (TypeScript 7 and the 6.0 API beside it), any pinned image with a newer release or a re-pushed digest, and the runner image — and `check_pins.py` fails any PR in which two copies of one pin disagree.
 
 ---
 
@@ -961,7 +961,7 @@ The project maintains a comprehensive multi-layered testing strategy spanning un
 
 ### Backend Test Suite
 
-**Framework:** JUnit 6 (Jupiter 6.0.3, as managed by Boot 4.1.1) with Mockito 5.23, Spring Boot Test 4.1.1, ArchUnit 1.5 and Testcontainers 2.0
+**Framework:** JUnit 6 (Jupiter 6.1.3, as managed by Boot 4.2.0) with Mockito 5.24, Spring Boot Test 4.2.0, ArchUnit 1.5 and Testcontainers 2.0
 
 All backend dependencies are managed by the single `f1v-parent` POM, which inherits Spring Boot's and imports the Spring Cloud GCP BOM; `maven-enforcer-plugin` fails the build if a transitive version resolves below what something asked for. Each service has its own `src/test/java/` and `src/test/resources/` trees with a `test` profile.
 

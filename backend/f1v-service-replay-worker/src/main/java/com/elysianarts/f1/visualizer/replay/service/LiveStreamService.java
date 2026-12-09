@@ -50,12 +50,11 @@ public class LiveStreamService {
 
     /** Rebuilds happen off the Paho callback thread — connect() blocks. */
     private final ExecutorService reconnectExecutor =
-            Executors.newSingleThreadExecutor(
-                    r -> {
-                        Thread t = new Thread(r, "mqtt-reconnect");
-                        t.setDaemon(true);
-                        return t;
-                    });
+            Executors.newSingleThreadExecutor(r -> {
+                Thread t = new Thread(r, "mqtt-reconnect");
+                t.setDaemon(true);
+                return t;
+            });
 
     @Value("${f1v.mqtt.url:wss://mqtt.openf1.org:443}")
     private String openF1MqttUrl;
@@ -217,11 +216,10 @@ public class LiveStreamService {
                     currentSessionKey,
                     cause);
             // connect() blocks, and Paho forbids blocking work on this thread.
-            reconnectExecutor.execute(
-                    () -> {
-                        authService.refreshToken();
-                        reconnectWithFreshToken();
-                    });
+            reconnectExecutor.execute(() -> {
+                authService.refreshToken();
+                reconnectWithFreshToken();
+            });
         }
 
         @Override

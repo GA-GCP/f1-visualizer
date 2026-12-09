@@ -19,19 +19,19 @@ class OpenF1DtoSerializationTest {
     void carData_DeserializesSnakeCaseJson_Correctly() throws Exception {
         String json =
                 """
-            {
-                "session_key": 9165,
-                "meeting_key": 1219,
-                "date": "2023-09-17T12:00:00.123Z",
-                "driver_number": 1,
-                "speed": 310,
-                "rpm": 11500,
-                "n_gear": 8,
-                "throttle": 100,
-                "brake": 0,
-                "drs": 1
-            }
-            """;
+                {
+                    "session_key": 9165,
+                    "meeting_key": 1219,
+                    "date": "2023-09-17T12:00:00.123Z",
+                    "driver_number": 1,
+                    "speed": 310,
+                    "rpm": 11500,
+                    "n_gear": 8,
+                    "throttle": 100,
+                    "brake": 0,
+                    "drs": 1
+                }
+                """;
 
         OpenF1CarData data = mapper.readValue(json, OpenF1CarData.class);
 
@@ -47,16 +47,16 @@ class OpenF1DtoSerializationTest {
     void locationData_DeserializesSnakeCaseJson_Correctly() throws Exception {
         String json =
                 """
-            {
-                "session_key": 9165,
-                "meeting_key": 1219,
-                "date": "2023-09-17T12:00:00.456Z",
-                "driver_number": 1,
-                "x": 1200,
-                "y": 3400,
-                "z": 100
-            }
-            """;
+                {
+                    "session_key": 9165,
+                    "meeting_key": 1219,
+                    "date": "2023-09-17T12:00:00.456Z",
+                    "driver_number": 1,
+                    "x": 1200,
+                    "y": 3400,
+                    "z": 100
+                }
+                """;
 
         OpenF1LocationData data = mapper.readValue(json, OpenF1LocationData.class);
 
@@ -71,17 +71,17 @@ class OpenF1DtoSerializationTest {
     void lapData_DeserializesSnakeCaseJson_Correctly() throws Exception {
         String json =
                 """
-            {
-                "session_key": 9165,
-                "meeting_key": 1219,
-                "driver_number": 1,
-                "lap_number": 5,
-                "lap_duration": 92.456,
-                "duration_sector_1": 28.123,
-                "duration_sector_2": 33.789,
-                "duration_sector_3": 30.544
-            }
-            """;
+                {
+                    "session_key": 9165,
+                    "meeting_key": 1219,
+                    "driver_number": 1,
+                    "lap_number": 5,
+                    "lap_duration": 92.456,
+                    "duration_sector_1": 28.123,
+                    "duration_sector_2": 33.789,
+                    "duration_sector_3": 30.544
+                }
+                """;
 
         OpenF1LapData data = mapper.readValue(json, OpenF1LapData.class);
 
@@ -96,17 +96,17 @@ class OpenF1DtoSerializationTest {
     void stintData_DeserializesSnakeCaseJson_Correctly() throws Exception {
         String json =
                 """
-            {
-                "session_key": 9165,
-                "meeting_key": 1219,
-                "stint_number": 2,
-                "driver_number": 1,
-                "lap_start": 15,
-                "lap_end": 30,
-                "compound": "MEDIUM",
-                "tyre_age_at_start": 0
-            }
-            """;
+                {
+                    "session_key": 9165,
+                    "meeting_key": 1219,
+                    "stint_number": 2,
+                    "driver_number": 1,
+                    "lap_start": 15,
+                    "lap_end": 30,
+                    "compound": "MEDIUM",
+                    "tyre_age_at_start": 0
+                }
+                """;
 
         OpenF1StintData data = mapper.readValue(json, OpenF1StintData.class);
 
@@ -123,12 +123,12 @@ class OpenF1DtoSerializationTest {
     void positionData_DeserializesSnakeCaseJson_Correctly() throws Exception {
         String json =
                 """
-            {
-                "session_key": 9165,
-                "driver_number": 1,
-                "position": 3
-            }
-            """;
+                {
+                    "session_key": 9165,
+                    "driver_number": 1,
+                    "position": 3
+                }
+                """;
 
         OpenF1PositionData data = mapper.readValue(json, OpenF1PositionData.class);
 
@@ -141,12 +141,12 @@ class OpenF1DtoSerializationTest {
     void session_DeserializesSnakeCaseJson_Correctly() throws Exception {
         String json =
                 """
-            {
-                "session_key": 9165,
-                "date_start": "2023-09-17T12:00:00.000Z",
-                "date_end": "2023-09-17T14:00:00.000Z"
-            }
-            """;
+                {
+                    "session_key": 9165,
+                    "date_start": "2023-09-17T12:00:00.000Z",
+                    "date_end": "2023-09-17T14:00:00.000Z"
+                }
+                """;
 
         OpenF1Session data = mapper.readValue(json, OpenF1Session.class);
 
@@ -178,11 +178,11 @@ class OpenF1DtoSerializationTest {
     void carData_HandlesNullFields_WithoutError() throws Exception {
         String json =
                 """
-            {
-                "session_key": 9165,
-                "driver_number": 1
-            }
-            """;
+                {
+                    "session_key": 9165,
+                    "driver_number": 1
+                }
+                """;
 
         OpenF1CarData data = mapper.readValue(json, OpenF1CarData.class);
 

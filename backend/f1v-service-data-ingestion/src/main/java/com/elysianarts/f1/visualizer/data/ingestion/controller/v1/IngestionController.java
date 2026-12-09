@@ -67,8 +67,12 @@ public class IngestionController {
     /**
      * R3: 202 with a job id, not a 504 with the work still running. Four loaders plus the stats
      * recompute is minutes of work, well past the gateway's deadline.
+     *
+     * <p>{@code @ResponseStatus} changes nothing on the wire, since {@link #accepted} already sets
+     * 202. It is what tells springdoc, so the published contract says 202 and not 200.
      */
     @PostMapping("/load-historical")
+    @ResponseStatus(HttpStatus.ACCEPTED)
     public ResponseEntity<IngestionJob> loadHistoricalData(@RequestParam Long sessionKey) {
         IngestionJob job =
                 jobService.submit(
@@ -87,6 +91,7 @@ public class IngestionController {
     }
 
     @PostMapping("/load-reference")
+    @ResponseStatus(HttpStatus.ACCEPTED)
     public ResponseEntity<IngestionJob> loadReferenceData(
             // C8: the previous default of 2023 silently loaded the wrong season
             // for anyone who forgot the parameter.

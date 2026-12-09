@@ -1,0 +1,122 @@
+{
+  "components": {
+    "schemas": {
+      "F1VUserDocument": {
+        "properties": {
+          "authSubId": {
+            "type": "string"
+          },
+          "createdAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "email": {
+            "type": "string"
+          },
+          "preferences": {
+            "$ref": "#/components/schemas/UserPreferences"
+          }
+        },
+        "type": "object"
+      },
+      "Timestamp": {
+        "properties": {
+          "nanos": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "seconds": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "UserPreferences": {
+        "properties": {
+          "defaultTelemetryView": {
+            "maxLength": 50,
+            "minLength": 0,
+            "type": "string"
+          },
+          "favoriteDriver": {
+            "maxLength": 50,
+            "minLength": 0,
+            "type": "string"
+          },
+          "savedQueries": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "minItems": 0,
+            "type": "array"
+          },
+          "team": {
+            "maxLength": 50,
+            "minLength": 0,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "description": "The signed-in user's profile and preferences, created on first sign-in.",
+    "title": "F1 Visualizer user API",
+    "version": "v1"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/v1/users/me": {
+      "get": {
+        "operationId": "getCurrentUser",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/F1VUserDocument"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "f-1-v-user-controller"
+        ]
+      }
+    },
+    "/api/v1/users/me/preferences": {
+      "put": {
+        "operationId": "updatePreferences",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserPreferences"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/F1VUserDocument"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "f-1-v-user-controller"
+        ]
+      }
+    }
+  }
+}

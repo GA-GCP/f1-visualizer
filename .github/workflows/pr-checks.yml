@@ -1268,6 +1268,73 @@ jobs:
         run: python3 -I .github/scripts/check_pins.py
 
   # -----------------------------------------
+  # Commit messages follow Conventional Commits
+  # -----------------------------------------
+  # PRs merge with a merge commit, so every commit on a branch lands on main as
+  # written, and the history is read by type and scope (`git log --grep`,
+  # release notes, Dependabot's own `build(deps)` and `ci(deps)`). The template
+  # asked for it; this checks it, before review rather than after merge.
+  #
+  # Merge commits and `git revert`'s own subjects are exempt.
+  commits:
+    name: Commit Messages
+    runs-on: ubuntu-26.04
+    if: ${{ github.event_name == 'pull_request' }}
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    steps:
+      - name: Check the commit subjects
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const commits = await github.paginate(github.rest.pulls.listCommits, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: context.issue.number,
+              per_page: 100,
+            });
+            const pattern =
+              /^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)(\([\w./-]+\))?!?: \S/;
+            const bad = commits
+              .map((c) => ({ sha: c.sha.slice(0, 7), subject: c.commit.message.split('\n')[0] }))
+              .filter(({ subject }) =>
+                !subject.startsWith('Merge ') && !subject.startsWith('Revert "') && !pattern.test(subject),
+              );
+            for (const { sha, subject } of bad) {
+              core.error(`${sha} "${subject}" is not <type>(<scope>): <summary>`);
+            }
+            if (bad.length > 0) {
+              core.setFailed(
+                `${bad.length} of ${commits.length} commit subject(s) are not Conventional Commits. ` +
+                  'Types: build, chore, ci, docs, feat, fix, perf, refactor, revert, style, test. ' +
+                  'Reword them with `git rebase -i` and force-push.',
+              );
+            } else {
+              core.info(`All ${commits.length} commit subject(s) follow Conventional Commits.`);
+            }
+
+  # -----------------------------------------
+  # Dependencies a PR adds or changes
+  # -----------------------------------------
+  # Compares the PR's dependency graph with main's and fails on a dependency
+  # that the PR adds or moves to a version with a known high or critical
+  # advisory: npm, Maven and GitHub Actions here. The Trivy and pnpm audit steps
+  # above look at the tree as a whole; this one names the change that brought
+  # the problem in.
+  dependency-review:
+    name: Dependency Review
+    runs-on: ubuntu-26.04
+    if: ${{ github.event_name == 'pull_request' }}
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+
+  # -----------------------------------------
   # The one required check
   # -----------------------------------------
   # Branch protection requires this job and no other. Requiring each job by
@@ -1295,6 +1362,8 @@ jobs:
       - semgrep
       - workflows
       - pins
+      - commits
+      - dependency-review
     if: ${{ always() }}
     timeout-minutes: 5
     permissions: {}

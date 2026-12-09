@@ -340,6 +340,7 @@ The real-time pipeline is the core of the platform — a four-hop event-driven c
 | | Cloud Build Docker builder | — | Layer-cached image builds (replaced Kaniko, archived upstream) |
 | | Trivy | 0.77 | Dependency, image and IaC scanning — one pinned image in PR Checks and every pipeline (replaced tfsec, retired upstream) |
 | | Conftest / OPA | 0.71 | Policy checks against the rendered plan |
+| | CodeQL | 2.27 | Java (compiled with the Maven wrapper), TypeScript and the workflows, security-extended queries, on every PR, every push to `main` and weekly, into code scanning |
 | | Semgrep | 1.188 | Project-specific rules for Java, TypeScript and Terraform, tested against their own fixtures, plus the community rulesets; a weekly full scan feeds code scanning |
 | | tflint | 0.66 | Terraform linting with the Google ruleset (0.41) |
 | | OpenSSF Scorecard | 2.6 | Weekly scoring of the repository's own practices, into code scanning |
@@ -467,6 +468,7 @@ f1-visualizer/
 |   |   +-- dependabot-automation.yml           # Cloud Build pin sync and auto-merge for Dependabot PRs
 |   |   +-- dependency-submission.yml           # The resolved Maven tree, for the dependency graph
 |   |   +-- scorecard.yml                       # Weekly: OpenSSF Scorecard, to code scanning
+|   |   +-- codeql.yml                          # PRs, main and weekly: CodeQL, with the backend compiled, to code scanning
 |   +-- actionlint.yaml                         # The ubuntu-26.04 runner label, for actionlint
 |   +-- dependabot.yml                          # 7 ecosystems, weekly, 7-day cooldown
 |   +-- CODEOWNERS / pull_request_template.md

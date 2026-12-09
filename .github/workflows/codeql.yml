@@ -1,0 +1,108 @@
+# ==========================================
+# CodeQL
+# ==========================================
+# CodeQL's analysis of the backend, the frontend and these workflows, into code
+# scanning (tool "CodeQL"), on every PR, on every push to main and weekly.
+#
+# This replaces CodeQL's default setup, which is switched off in the
+# repository's settings: GitHub rejects a workflow's results while default
+# setup is on. Default setup scans Java without building it. It learns the
+# dependencies by running the Maven wrapper with a plugin of its own, and when
+# that fails it guesses them from the imports. The scan still passes, but it
+# can then resolve only part of the code, and a query cannot follow data
+# through a call it cannot resolve. Here the backend is compiled, so CodeQL
+# extracts exactly what javac compiles, against exactly the dependencies Maven
+# resolves, and a build that cannot resolve them fails this job instead of
+# quietly lowering its coverage.
+#
+# The frontend and the workflows need no build, and are scanned as default
+# setup scanned them. Each language's results keep the category default setup
+# gave them, so they are filed under the same name as before.
+name: CodeQL
+
+on:
+  # No path filter: code scanning compares a PR's results against main's for
+  # every language, and a PR this skipped would have nothing to compare.
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  # A query pack update can find something in code that has not changed.
+  schedule:
+    # Off the hour: scheduled runs on the hour queue behind everyone else's.
+    - cron: '29 7 * * 1'
+  workflow_dispatch:
+
+permissions: {}
+
+# As in PR Checks: a superseded run of a PR is cancelled, a run on main never.
+concurrency:
+  group: codeql-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      # Upload the results to code scanning. A pull_request run may upload
+      # even when its token is read-only, as it is for Dependabot and forks.
+      security-events: write
+    strategy:
+      # One language failing to analyse is no reason to lose the others.
+      fail-fast: false
+      matrix:
+        include:
+          - language: java-kotlin
+            build-mode: manual
+          - language: javascript-typescript
+            build-mode: none
+          - language: actions
+            build-mode: none
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 25
+        if: ${{ matrix.build-mode == 'manual' }}
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version: '25'
+          distribution: 'temurin'
+
+      # PR Checks' entry, which its runs on main save, Maven distribution
+      # included: the build below then downloads only what a PR has changed.
+      - name: Restore the Maven repository
+        if: ${{ matrix.build-mode == 'manual' }}
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper
+          key: maven-${{ runner.os }}-${{ hashFiles('backend/**/pom.xml', 'backend/.mvn/wrapper/maven-wrapper.properties') }}
+          restore-keys: maven-${{ runner.os }}-
+
+      # security-extended is the suite default setup ran.
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
+          queries: security-extended
+
+      # CodeQL extracts the Java that javac compiles while this runs, main and
+      # test sources alike. -DskipTests skips running the tests, not compiling
+      # them; PR Checks is what runs them, and the checks bound to verify.
+      - name: Build the backend
+        if: ${{ matrix.build-mode == 'manual' }}
+        working-directory: backend
+        run: ./mvnw -B -DskipTests package
+
+      # The category default setup gave each language.
+      - name: Analyze
+        uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          category: /language:${{ matrix.language }}

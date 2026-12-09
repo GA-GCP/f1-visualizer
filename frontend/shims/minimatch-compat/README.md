@@ -7,17 +7,14 @@ through globparts amplification).
 
 ## Why a shim rather than an override
 
-Dependabot could not fix the alert, because every package that depends on minimatch caps its
-range below 11. Forcing 11 with a plain override works for some of them and breaks others:
+Dependabot could not fix the alert, because every package that depended on minimatch capped its
+range below 11. Forcing 11 with a plain override worked for some of them and broke these three:
 
-| Consumer                               | Range                 | On minimatch 11                    |
-| -------------------------------------- | --------------------- | ---------------------------------- |
-| `eslint`                               | `^10.2.5`             | works: plain override              |
-| `@eslint/config-array`                 | `^10.2.4`             | works: plain override              |
-| `@typescript-eslint/typescript-estree` | `^10.2.2`             | works: plain override              |
-| `eslint-plugin-import-x`               | `^9.0.3 \|\| ^10.1.2` | **breaks**: imports `makeRe`       |
-| `eslint-plugin-react`                  | `^3.1.2`              | **breaks**: calls the module as fn |
-| `eslint-plugin-jsx-a11y`               | `^3.1.2`              | **breaks**: calls the module as fn |
+| Consumer                 | Range                 | On minimatch 11                    |
+| ------------------------ | --------------------- | ---------------------------------- |
+| `eslint-plugin-import-x` | `^9.0.3 \|\| ^10.1.2` | **breaks**: imports `makeRe`       |
+| `eslint-plugin-react`    | `^3.1.2`              | **breaks**: calls the module as fn |
+| `eslint-plugin-jsx-a11y` | `^3.1.2`              | **breaks**: calls the module as fn |
 
 minimatch 3.x exported the matcher function itself, and 11 exports a plain object, so
 `require('minimatch')(path, pattern)` throws. 11 also removed `makeRe()`, and import-x's ESM
@@ -27,6 +24,9 @@ The three that break get this package instead, through `overrides` in `../../pnp
 
 - `index.cjs` (`require`): a function that delegates to 11, with 11's API as properties.
 - `index.mjs` (`import`): 11's named exports, plus `makeRe` and a default export.
+
+`eslint`, `@eslint/config-array` and `@typescript-eslint/typescript-estree` had the same cap and
+took 11 through plain overrides. They have since moved their own ranges to 11, and need neither.
 
 ## makeRe
 
@@ -60,4 +60,3 @@ Traced over `pnpm lint` on the whole tree:
 Delete this directory and its three `file:` overrides once eslint-plugin-react and
 eslint-plugin-jsx-a11y accept minimatch 11 or drop it, and eslint-plugin-import-x accepts 11
 ([un-ts/eslint-plugin-import-x#570](https://github.com/un-ts/eslint-plugin-import-x/pull/570)).
-The three `^11.0.3` overrides can go when those packages' own ranges include 11.

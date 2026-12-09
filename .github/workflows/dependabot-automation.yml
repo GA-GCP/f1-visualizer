@@ -1,0 +1,150 @@
+# ==========================================
+# Dependabot automation
+# ==========================================
+# Two jobs, both only on a PR that Dependabot opened (the PR's author, which
+# unlike the event's actor cannot be borrowed), and neither runs any of the
+# PR's code.
+#
+# Sync: Dependabot moves the base image pinned in a Dockerfile, but not the
+# copy of that pin in cloudbuild/*.yaml (_NODE_IMAGE beside frontend/Dockerfile,
+# _JDK_IMAGE beside backend/Dockerfile), because it does not parse Cloud Build
+# files. check_pins.py fails the PR until the two agree. This job runs the
+# check_pins.py from main with --fix-cloudbuild against the PR's files, commits
+# what it changed to the PR branch, and starts PR Checks on the new commit.
+# Once someone other than Dependabot has pushed to a PR, Dependabot stops
+# rebasing it; if main moves on, use "Update branch" or comment
+# `@dependabot recreate`.
+#
+# Auto-merge: turns on GitHub's auto-merge for the updates where a green PR
+# Checks run is the whole review: npm and Maven minor and patch releases, and
+# patch or digest updates of the two runtime base images. GitHub merges the PR
+# only once every required check has passed; a major release, a new base image
+# tag, a GitHub Actions update and anything else waits for a person. A merge
+# made this way does not start PR Checks' push run on main (GitHub starts no
+# workflow from an event its own token caused); the next merge or the weekly
+# run covers it.
+name: Dependabot automation
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: dependabot-automation-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  sync-cloudbuild:
+    name: Sync Cloud Build image pins
+    runs-on: ubuntu-26.04
+    if: >-
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    timeout-minutes: 10
+    permissions:
+      # Commit the synced file to the PR branch.
+      contents: write
+      # Start PR Checks on that commit (see the last step).
+      actions: write
+      pull-requests: read
+    steps:
+      - id: meta
+        name: Read the update's metadata
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+
+      # The script from main, never the PR's own copy: this job holds a token
+      # that can write to the repository.
+      - name: Check out main's scripts
+        if: ${{ steps.meta.outputs.package-ecosystem == 'docker' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
+      - name: Check out the PR
+        if: ${{ steps.meta.outputs.package-ecosystem == 'docker' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: head
+          persist-credentials: false
+
+      - id: fix
+        name: Move the Cloud Build pins
+        if: ${{ steps.meta.outputs.package-ecosystem == 'docker' }}
+        working-directory: head
+        run: |
+          set -euo pipefail
+          changed="$(python3 -I ../base/.github/scripts/check_pins.py --fix-cloudbuild)"
+          if [ -z "$changed" ]; then
+            echo "Cloud Build already agrees with the Dockerfiles."
+            exit 0
+          fi
+          echo "$changed"
+          {
+            echo "files<<EOF_FILES"
+            echo "$changed"
+            echo "EOF_FILES"
+          } >> "$GITHUB_OUTPUT"
+
+      # Through the contents API rather than `git push`, so no credential is ever
+      # written into the checkout, and the commit is signed by GitHub.
+      #
+      # A commit made with this job's token starts no workflow, so PR Checks is
+      # started on the branch explicitly. Its checks report against the new
+      # head commit, which is what the branch ruleset reads.
+      - name: Commit and re-run PR Checks
+        if: ${{ steps.fix.outputs.files != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+          FILES: ${{ steps.fix.outputs.files }}
+        run: |
+          set -euo pipefail
+          while IFS= read -r path; do
+            [ -n "$path" ] || continue
+            blob="$(gh api "repos/$GITHUB_REPOSITORY/contents/$path?ref=$BRANCH" --jq .sha)"
+            gh api -X PUT "repos/$GITHUB_REPOSITORY/contents/$path" \
+              -f message="build(deps): move the image pins in $path with the Dockerfile" \
+              -f content="$(base64 -w0 "head/$path")" \
+              -f branch="$BRANCH" \
+              -f sha="$blob" \
+              --jq '"Committed \(.commit.sha[0:7]) \(.content.path)"'
+          done <<< "$FILES"
+          gh workflow run pr-checks.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
+
+  auto-merge:
+    name: Enable auto-merge
+    runs-on: ubuntu-26.04
+    if: >-
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - id: meta
+        name: Read the update's metadata
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+
+      # An empty update-type is a digest-only update: the same tag, rebuilt.
+      - name: Enable auto-merge
+        if: >-
+          ${{ ((steps.meta.outputs.package-ecosystem == 'npm' ||
+                steps.meta.outputs.package-ecosystem == 'maven') &&
+               (steps.meta.outputs.update-type == 'version-update:semver-minor' ||
+                steps.meta.outputs.update-type == 'version-update:semver-patch')) ||
+              (steps.meta.outputs.package-ecosystem == 'docker' &&
+               (contains(steps.meta.outputs.dependency-names, 'nginx-unprivileged') ||
+                contains(steps.meta.outputs.dependency-names, 'distroless')) &&
+               (steps.meta.outputs.update-type == 'version-update:semver-patch' ||
+                steps.meta.outputs.update-type == '')) }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: gh pr merge --auto --merge "$PR_URL"

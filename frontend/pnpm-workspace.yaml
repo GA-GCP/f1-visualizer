@@ -19,6 +19,11 @@ allowBuilds:
 
 # `parent>child` pins `child` only where `parent` depends on it.
 #
+# micromatch>picomatch matches nothing, and pnpm warns as much whenever it
+# resolves: micromatch left the tree with @types/jest-image-snapshot (05a751d).
+# It stays as a guard, so a micromatch that comes back gets picomatch 2.3.2 or
+# above, out of the two advisories d40fe4c cleared.
+#
 # The minimatch entries keep every copy of minimatch at 11.0.1 or above, out of
 # GHSA-g3hv-75wg-m249. The consumers not listed ask for 11 themselves; the two
 # listed cannot take 11 as is and get the shim in shims/minimatch-compat

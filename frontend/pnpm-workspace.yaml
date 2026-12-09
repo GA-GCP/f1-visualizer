@@ -24,7 +24,7 @@ allowBuilds:
 # the shim in shims/minimatch-compat instead; its README says why and when this
 # can go.
 overrides:
-  vite: ^8.3.6
+  vite: ^8.4.2
   micromatch>picomatch: ^2.3.2
   eslint>minimatch: ^11.0.3
   '@eslint/config-array>minimatch': ^11.0.3

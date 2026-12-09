@@ -43,9 +43,25 @@ def line(text: str) -> None:
 # ---------------------------------------------------------------------------
 # HTTP
 # ---------------------------------------------------------------------------
+# HTTPS and nothing else. urlopen's default opener also reads file://, ftp://
+# and data: URLs, and one URL here comes from a server rather than from this
+# script: the token realm a registry names in its 401 challenge. This opener
+# has a handler for https:// alone, so any other scheme fails with "unknown
+# url type", whether it is asked for directly or reached through a redirect.
+_https_only = urllib.request.OpenerDirector()
+for _handler in (
+    urllib.request.HTTPSHandler(),
+    urllib.request.HTTPRedirectHandler(),
+    urllib.request.HTTPDefaultErrorHandler(),
+    urllib.request.HTTPErrorProcessor(),
+    urllib.request.UnknownHandler(),
+):
+    _https_only.add_handler(_handler)
+
+
 def fetch(url: str, headers: dict[str, str] | None = None, method: str = "GET"):
     req = urllib.request.Request(url, headers=headers or {}, method=method)
-    return urllib.request.urlopen(req, timeout=TIMEOUT)
+    return _https_only.open(req, timeout=TIMEOUT)
 
 
 def github(path: str):

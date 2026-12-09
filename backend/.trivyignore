@@ -1,0 +1,20 @@
+# Advisories the backend image scan in PR Checks accepts, each with its reason
+# and an expiry date. Trivy stops honouring an entry once its exp: date passes,
+# so an exception cannot outlast the reason it was made for.
+#
+# That scan already leaves out advisories Debian has not fixed. What belongs
+# here is the short gap between Debian shipping a fix and the distroless base
+# image being rebuilt with it. Remove the entry in the change that moves the
+# pinned digest past the fix.
+
+# CVE-2026-136270, glibc (libc6, libc-bin): the OUTPUT_CHARSET environment
+# variable reaches setuid programs unsanitized.
+#
+# Debian 13 fixed it in 2.41-12+deb13u6 (DSA-6693-1). The newest distroless
+# java25-debian13 image, the one Dockerfile and Dockerfile.ci pin, still ships
+# 2.41-12+deb13u5. Exploiting it needs a setuid program, and the image has
+# none: no file in it carries the setuid or setgid bit.
+#
+# The date leaves room for distroless's next rebuild to reach this repository
+# through Dependabot's weekly run and its seven-day cooldown.
+CVE-2026-136270 exp:2027-01-08

@@ -1,0 +1,61 @@
+# ==========================================
+# Maven dependency graph
+# ==========================================
+# GitHub reads pom.xml files as text, which gives it each module's direct
+# dependencies and nothing beneath them. Dependabot alerts, Dependency Review
+# on a PR and the repository's dependency graph see the resolved Maven tree,
+# transitive dependencies included, only when a build submits it.
+#
+# This resolves the tree with the project's own Maven wrapper and submits it,
+# whenever a change to main can change what resolves.
+name: Maven dependency graph
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'backend/**/pom.xml'
+      - 'backend/.mvn/**'
+  workflow_dispatch:
+
+permissions: {}
+
+# The newest graph is the only true one.
+concurrency:
+  group: dependency-submission
+  cancel-in-progress: true
+
+jobs:
+  submit:
+    name: Submit the Maven dependency graph
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      # The dependency submission API.
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version: '25'
+          distribution: 'temurin'
+
+      # PR Checks' entry, which its runs on main save: resolving the tree then
+      # downloads nothing that has not changed.
+      - name: Restore the Maven repository
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper
+          key: maven-${{ runner.os }}-${{ hashFiles('backend/**/pom.xml', 'backend/.mvn/wrapper/maven-wrapper.properties') }}
+          restore-keys: maven-${{ runner.os }}-
+
+      - name: Submit
+        uses: advanced-security/maven-dependency-submission-action@a64327a7329c9939cf675e458452febe1894a70c # v6.0.1
+        with:
+          directory: backend

@@ -16,17 +16,30 @@
 #
 # `cooldown` is the other change. Dependabot would otherwise open a PR for a
 # release published minutes ago, which is precisely the window in which a
-# compromised or broken release is still unnoticed. Waiting a few days costs
+# compromised or broken release is still unnoticed. Waiting a week costs
 # nothing on a project this size and takes us out of the blast radius of the
-# npm-style attacks that depend on being merged fast.
+# npm-style attacks that depend on being merged fast. Seven days is also the
+# floor zizmor's dependabot-cooldown audit (Workflow Lint) holds this file to.
 #
 # It is a per-ecosystem property, not a top-level one — the schema rejects it at
 # the root — so it is repeated on each entry below.
 #
 # `semver-major-days` goes only on npm and maven. Dependabot rejects it for
-# docker, github-actions and terraform, which do not version by SemVer: a Docker
-# digest and an Actions SHA have no major component to treat differently. Those
-# three get `default-days` alone, which applies to every update they produce.
+# docker, github-actions, opentofu and pre-commit: a Docker digest, an Actions
+# SHA and a hook revision have no major component to treat differently. Those
+# get `default-days` alone, which applies to every update they produce.
+#
+# The ecosystems run on different days. With all of them at 06:00 on a
+# Monday, every PR — and every PR Checks run — arrived in the same few minutes,
+# and a registry outage that morning cost a whole week.
+# Application dependencies on Monday, images and providers on Tuesday, CI
+# tooling on Wednesday.
+#
+# Security updates are grouped per ecosystem as well, so three advisories in
+# one week are one PR rather than three. Cooldown never delays them.
+#
+# Which of these PRs merge themselves, and which wait for a person, is decided
+# in .github/workflows/dependabot-automation.yml.
 version: 2
 
 updates:
@@ -47,7 +60,7 @@ updates:
       time: '06:00'
       timezone: America/New_York
     cooldown:
-      default-days: 5
+      default-days: 7
       semver-major-days: 14
     open-pull-requests-limit: 5
     groups:
@@ -57,6 +70,16 @@ updates:
       frontend-prod:
         dependency-type: production
         update-types: [minor, patch]
+      frontend-security:
+        applies-to: security-updates
+        patterns: ['*']
+    # The types follow the runtime, not the other way round. Node majors are
+    # ignored on the docker entry below for the reasons given there; without
+    # this, Dependabot would offer the next major's types before anyone had
+    # decided to move to that Node.
+    ignore:
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
     commit-message:
       prefix: build
       include: scope
@@ -71,13 +94,13 @@ updates:
   # fixable HIGH/CRITICAL CVEs behind before a scan noticed. Keep the pins in
   # the FROM lines.
   #
-  # KNOWN GAP: this does not cover cloudbuild/frontend.yaml. Dependabot's docker
-  # ecosystem parses Dockerfiles, not Cloud Build step images, so the three
-  # digests in the _NODE_IMAGE / _CLOUD_SDK_IMAGE / _DOCKER_IMAGE substitutions
-  # have to be bumped by hand. They are declared once each precisely so that is
-  # a three-line change. _NODE_IMAGE pins the same node as the Dockerfile, so a
-  # node PR from here fails the Frontend Images check until _NODE_IMAGE is
-  # moved with it, in the same PR.
+  # Dependabot's docker ecosystem parses Dockerfiles, not Cloud Build step
+  # images, so it cannot see _NODE_IMAGE in cloudbuild/frontend.yaml, which
+  # pins the same node. dependabot-automation.yml closes that gap: on a PR from
+  # this entry it rewrites _NODE_IMAGE to match the Dockerfile and pushes the
+  # change to the PR. The pipeline's other step images (_CLOUD_SDK_IMAGE,
+  # _DOCKER_IMAGE, _TRIVY_IMAGE) appear in no Dockerfile; pinned-versions.yml
+  # reports when they move.
   #
   # Node majors are ignored: an odd major is never LTS, and an even one moves
   # engines, CI's setup-node and Cloud Build together, which is a decision, not
@@ -86,11 +109,11 @@ updates:
     directory: /frontend
     schedule:
       interval: weekly
-      day: monday
+      day: tuesday
       time: '06:00'
       timezone: America/New_York
     cooldown:
-      default-days: 5
+      default-days: 7
     open-pull-requests-limit: 3
     ignore:
       - dependency-name: node
@@ -110,11 +133,11 @@ updates:
     directory: /
     schedule:
       interval: weekly
-      day: monday
+      day: wednesday
       time: '06:00'
       timezone: America/New_York
     cooldown:
-      default-days: 5
+      default-days: 7
     open-pull-requests-limit: 3
     commit-message:
       prefix: ci
@@ -138,12 +161,15 @@ updates:
       time: '06:00'
       timezone: America/New_York
     cooldown:
-      default-days: 5
+      default-days: 7
       semver-major-days: 14
     open-pull-requests-limit: 5
     groups:
       backend-minor-patch:
         update-types: [minor, patch]
+      backend-security:
+        applies-to: security-updates
+        patterns: ['*']
     commit-message:
       prefix: build
       include: scope
@@ -153,9 +179,11 @@ updates:
   # ---------------------------------------------------------------------------
   # Both are now digest-pinned; this is what keeps those digests from freezing at
   # whatever they were on the day they were pinned. As in the frontend, the pins
-  # must stay in the FROM lines, where Dependabot can read them. Same known gap
-  # as the frontend: the step images in cloudbuild/backend-*.yaml are not
-  # Dockerfiles and have to be bumped by hand.
+  # must stay in the FROM lines, where Dependabot can read them.
+  #
+  # cloudbuild/backend-service.yaml builds on the same JDK as the Dockerfile's
+  # builder stage (_JDK_IMAGE). dependabot-automation.yml moves that pin with
+  # every PR from this entry, as it moves _NODE_IMAGE for the frontend.
   #
   # Temurin majors are ignored for the same reason as node's: Java 25 is the
   # LTS the whole reactor, CI and the distroless java25 runtime are built on,
@@ -164,11 +192,11 @@ updates:
     directory: /backend
     schedule:
       interval: weekly
-      day: monday
+      day: tuesday
       time: '06:00'
       timezone: America/New_York
     cooldown:
-      default-days: 5
+      default-days: 7
     open-pull-requests-limit: 3
     ignore:
       - dependency-name: eclipse-temurin
@@ -184,27 +212,57 @@ updates:
   # .terraform.lock.hcl. Now that the locks are committed, this is what keeps
   # `~> 8.1` from freezing at whatever 8.x it resolved on the day it was written.
   #
+  # `opentofu`, not `terraform`. The locks are keyed to
+  # registry.opentofu.org/hashicorp/google, because OpenTofu wrote them. The
+  # opentofu ecosystem resolves against that registry and refreshes the locks
+  # with `tofu providers lock`, exactly as a developer would; the terraform
+  # ecosystem expects registry.terraform.io keys. pinned-versions.yml also
+  # reports a provider release that has been out for two weeks with no PR, so
+  # an update job that quietly finds nothing does not go unnoticed.
+  #
   # Dependabot updates the constraint in versions.tf and the lock alongside it.
   # The locks carry hashes for linux_amd64 and darwin_arm64; if a bump arrives
   # with one platform only, regenerate with:
   #
   #   tofu -chdir=infrastructure/modules/<m> providers lock \
   #     -platform=linux_amd64 -platform=darwin_arm64
-  - package-ecosystem: terraform
+  - package-ecosystem: opentofu
     directories:
       - /infrastructure/modules/*
     schedule:
       interval: weekly
-      day: monday
+      day: tuesday
       time: '06:00'
       timezone: America/New_York
     cooldown:
-      default-days: 5
+      default-days: 7
     open-pull-requests-limit: 3
     groups:
-      terraform-providers:
+      opentofu-providers:
         patterns: ['*']
         update-types: [minor, patch]
+    commit-message:
+      prefix: build
+      include: scope
+
+  # ---------------------------------------------------------------------------
+  # The hook revisions in .pre-commit-config.yaml.
+  # ---------------------------------------------------------------------------
+  # Tag-pinned and watched by nothing until this. The `repo: local` hooks run
+  # tools installed on the developer's machine and are skipped.
+  - package-ecosystem: pre-commit
+    directory: /
+    schedule:
+      interval: weekly
+      day: wednesday
+      time: '06:00'
+      timezone: America/New_York
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 2
+    groups:
+      pre-commit-hooks:
+        patterns: ['*']
     commit-message:
       prefix: build
       include: scope

@@ -6,14 +6,36 @@
 # spend minutes building and driving the frontend in a browser, and a docs-only
 # PR does not build a Docker image.
 #
+# It also runs in full on every push to main and once a week. The push run is
+# what saves the dependency caches every PR restores (a PR's own cache entries
+# are visible to that PR alone), and it checks the result of the merge rather
+# than the PR's last commit. The weekly run catches what changes with no commit
+# at all: a newly published advisory against a dependency or base image that
+# has not moved, a registry rule that now fires, a tool that stopped installing.
+#
+# Branch protection requires one check, "PR Checks result", which passes only
+# if every job above it passed or was skipped as not applicable.
+#
 # Every action is pinned to a commit SHA, which is what stops a moved tag running
 # different code. Dependabot's github-actions ecosystem keeps them fresh.
+#
+# The runner image is pinned for the same reason. `ubuntu-latest` moves to a new
+# Ubuntu release when GitHub decides, and that move changes the compilers,
+# browsers and system libraries under every job at once, in a PR that changed
+# none of them. pinned-versions.yml reports when `ubuntu-latest` has moved on,
+# and the move is then a PR of its own.
 # ==========================================
 name: PR Checks
 
 on:
   pull_request:
     branches: [main]
+  push:
+    branches: [main]
+  schedule:
+    # Off the hour: scheduled runs on the hour queue behind everyone else's.
+    - cron: '23 8 * * 1'
+  workflow_dispatch:
 
 # Deny by default; each job grants itself the minimum it needs. A workflow-wide
 # `contents: read` is inherited by every job including the ones that never check
@@ -22,10 +44,20 @@ permissions: {}
 
 # A force-push to a PR branch used to leave the superseded run going: two full
 # matrices competing for runners and reporting on a commit nobody is looking at
-# any more.
+# any more. Runs on main are never cancelled: each one checks a merge, and the
+# newest is not a stand-in for the one before it.
 concurrency:
-  group: pr-checks-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  group: pr-checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Tools run from images pinned by digest rather than installed by an action.
+# Trivy's is the image the Cloud Build pipelines run, digest for digest, so a
+# PR is held to exactly the scanner its deploy will be; check_pins.py fails a
+# PR in which the two differ, and pinned-versions.yml reports newer releases.
+env:
+  TRIVY_IMAGE: aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+  SEMGREP_IMAGE: semgrep/semgrep:1.188.0@sha256:6b9720fe4840fd9469f9189ce61a8cfa5ff6200c786e7ef5a822c3ec58f880c8
+  ZIZMOR_IMAGE: ghcr.io/zizmorcore/zizmor:1.33.1@sha256:ecd3ffe6158de1322e05a044ed43749bee12b1dccb7e1a7859bc6ac4b2a1c516
 
 jobs:
   # -----------------------------------------
@@ -33,10 +65,11 @@ jobs:
   # -----------------------------------------
   # Read from the API rather than a `git diff`, so this needs no checkout and no
   # full-history fetch. Anything that matches no known area turns everything on,
-  # so a new top-level file cannot silently skip a gate.
+  # so a new top-level file cannot silently skip a gate. So does any run that is
+  # not for a PR: those check the whole of main.
   changes:
     name: Detect changed areas
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:
       contents: read
@@ -51,6 +84,13 @@ jobs:
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
+            const AREA_NAMES = ['backend', 'frontend', 'infrastructure', 'workflows'];
+            if (context.eventName !== 'pull_request') {
+              for (const area of AREA_NAMES) core.setOutput(area, 'true');
+              core.notice(`A ${context.eventName} run — running every job.`);
+              return;
+            }
+
             const files = await github.paginate(github.rest.pulls.listFiles, {
               owner: context.repo.owner,
               repo: context.repo.repo,
@@ -79,11 +119,12 @@ jobs:
             const matched = (p) =>
               Object.values(AREAS).some((res) => res.some((re) => re.test(p)));
 
-            // A path in no known area, or any change to this workflow itself, runs
-            // everything. Failing open is the only safe default for a gate.
+            // A path in no known area, or any change to the workflows or to the
+            // actions and scripts they share, runs everything. Failing open is
+            // the only safe default for a gate.
             const unknown = paths.some((p) => !matched(p));
             const workflowChanged = paths.some((p) =>
-              /^\.github\/workflows\//.test(p),
+              /^\.github\/(workflows|actions|scripts)\//.test(p),
             );
             const runAll = unknown || workflowChanged;
 
@@ -96,7 +137,7 @@ jobs:
               core.notice(
                 unknown
                   ? 'A changed path matches no known area — running every job.'
-                  : 'This workflow changed — running every job.',
+                  : 'A workflow, shared action or CI script changed — running every job.',
               );
             }
 
@@ -105,7 +146,7 @@ jobs:
   # -----------------------------------------
   backend:
     name: Backend Build & Test
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     needs: changes
     if: ${{ needs.changes.outputs.backend == 'true' }}
     timeout-minutes: 30
@@ -126,7 +167,25 @@ jobs:
         with:
           java-version: '25'
           distribution: 'temurin'
-          cache: 'maven'
+
+      # Restored on every run, saved only from main (the step after the build).
+      # A PR can restore what main saved but nothing another PR saved, so an
+      # entry saved from a PR is reused by that PR alone; enough of them push
+      # main's out of the repository's 10 GB. Until this workflow ran on main,
+      # nothing ever saved an entry every PR could use. setup-java's own `cache`
+      # saves from every run, so it is not used.
+      #
+      # The wrapper's Maven distribution is cached with the repository, keyed
+      # on the version .mvn/wrapper pins.
+      - name: Restore the Maven repository
+        id: maven-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper
+          key: maven-${{ runner.os }}-${{ hashFiles('backend/**/pom.xml', 'backend/.mvn/wrapper/maven-wrapper.properties') }}
+          restore-keys: maven-${{ runner.os }}-
 
       # `-am` is a no-op without `-pl`, and `package` stops short of `verify`,
       # which is the phase coverage, formatting and the enforcer all bind to.
@@ -137,18 +196,87 @@ jobs:
       - name: Build & Test
         run: ./mvnw -B clean verify
 
+      # The aggregate line and branch coverage, on the run's summary page, so a
+      # PR that moves it shows by how much without anyone opening a report.
+      # The aggregate report is written before the threshold check runs, so the
+      # numbers are here when that check is what failed.
+      - name: Coverage summary
+        if: ${{ !cancelled() }}
+        run: |
+          python3 -I - <<'PY'
+          import csv, os
+          path = "f1v-coverage/target/site/jacoco-aggregate/jacoco.csv"
+          if not os.path.exists(path):
+              print("No aggregate coverage report: the build stopped before writing one.")
+              raise SystemExit(0)
+          totals = {"Line": [0, 0], "Branch": [0, 0]}
+          with open(path, newline="", encoding="utf-8") as f:
+              for row in csv.DictReader(f):
+                  for name, counts in totals.items():
+                      counts[0] += int(row[f"{name.upper()}_COVERED"])
+                      counts[1] += int(row[f"{name.upper()}_MISSED"])
+          lines = ["### Backend coverage", "", "| Counter | Covered | Total | % |", "|---|--:|--:|--:|"]
+          for name, (covered, missed) in totals.items():
+              total = covered + missed
+              pct = f"{100 * covered / total:.2f}" if total else "–"
+              lines.append(f"| {name} | {covered} | {total} | {pct} |")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as out:
+              out.write("\n".join(lines) + "\n")
+          print("\n".join(lines))
+          PY
+
+      # Without these a red run says only that a test failed, not how.
+      - name: Upload test reports
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: backend-test-reports
+          path: |
+            backend/**/target/surefire-reports/
+            backend/**/target/failsafe-reports/
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Save the Maven repository
+        if: ${{ github.event_name != 'pull_request' && steps.maven-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper
+          key: ${{ steps.maven-cache.outputs.cache-primary-key }}
+
+      # The vulnerability databases trivy-cache.yml keeps fresh on main, so the
+      # two scans below start at once rather than downloading them first.
+      - name: Restore the Trivy databases
+        uses: ./.github/actions/trivy-db
+        with:
+          java: 'true'
+
       # Trivy only ran in the post-merge deploy pipeline, so a dependency with a
       # known critical advisory merged green and was caught after it was already
       # on main. Scanning the source tree here catches it while the PR is open;
       # the deploy pipeline still scans the built image (S8).
+      #
+      # Trivy resolves the Maven tree from the POMs themselves, parents and BOMs
+      # included. The build above has already downloaded every one of them into
+      # ~/.m2, so that repository is mounted where Trivy looks for it, and
+      # --offline-scan keeps Trivy from asking Maven Central instead: Central
+      # rate-limits the shared runner addresses, and a refused POM fails the scan.
       - name: Trivy dependency scan
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          scan-type: fs
-          scan-ref: backend
-          severity: CRITICAL,HIGH
-          exit-code: '1'
-          scanners: vuln
+        working-directory: .
+        run: |
+          set -euo pipefail
+          docker run --rm --user "$(id -u):$(id -g)" \
+            -e HOME=/tmp -e TRIVY_CACHE_DIR=/cache \
+            -e TRIVY_SKIP_DB_UPDATE -e TRIVY_SKIP_JAVA_DB_UPDATE \
+            -v "$HOME/.cache/trivy:/cache" \
+            -v "$HOME/.m2/repository:/tmp/.m2/repository:ro" \
+            -v "$PWD:/src:ro" -w /src \
+            "$TRIVY_IMAGE" fs \
+              --scanners vuln --severity CRITICAL,HIGH --exit-code 1 --no-progress \
+              --offline-scan \
+              backend
 
       # Until this existed, the Dockerfile was only ever exercised after merge, by
       # Cloud Build — so a broken Dockerfile.ci or a fresh CVE in the distroless
@@ -188,21 +316,34 @@ jobs:
       # and would be turned off within a week. The moment a fix exists, this stops
       # ignoring it and Dependabot's docker ecosystem bumps the pinned digest.
       #
+      # Between Debian shipping a fix and distroless rebuilding on it, the advisory
+      # can be accepted in backend/.trivyignore, with its reason and an expiry
+      # date after which the scan fails on it again.
+      #
       # Our own Maven dependencies are held to the stricter standard: the scan
       # above reports unfixed advisories too, because there we can drop or replace
       # the dependency.
+      #
+      # Scanned from a `docker save` tarball, so the scanner needs no access to
+      # the Docker daemon.
       - name: Trivy image scan
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          scan-type: image
-          image-ref: f1v-backend:pr
-          severity: CRITICAL,HIGH
-          ignore-unfixed: true
-          exit-code: '1'
-          scanners: vuln
+        run: |
+          set -euo pipefail
+          docker save -o "$RUNNER_TEMP/f1v-backend.tar" f1v-backend:pr
+          docker run --rm --user "$(id -u):$(id -g)" \
+            -e HOME=/tmp -e TRIVY_CACHE_DIR=/cache \
+            -e TRIVY_SKIP_DB_UPDATE -e TRIVY_SKIP_JAVA_DB_UPDATE \
+            -v "$HOME/.cache/trivy:/cache" -v "$RUNNER_TEMP:/images:ro" \
+            -v "$PWD/.trivyignore:/policy/.trivyignore:ro" \
+            "$TRIVY_IMAGE" image --input /images/f1v-backend.tar \
+              --scanners vuln --severity CRITICAL,HIGH --ignore-unfixed \
+              --ignorefile /policy/.trivyignore \
+              --exit-code 1 --no-progress
 
       # The SBOM the build produced, kept with the run so a later advisory can be
       # answered from what shipped rather than from what main looks like today.
+      # Ninety days from main, whose builds are the ones that deploy; two weeks
+      # from a PR, which only needs it while it is open.
       - name: Upload SBOMs
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -210,14 +351,14 @@ jobs:
           name: backend-sbom
           path: backend/**/target/classes/META-INF/sbom/*.cdx.json
           if-no-files-found: warn
-          retention-days: 14
+          retention-days: ${{ github.event_name == 'pull_request' && 14 || 90 }}
 
   # -----------------------------------------
   # Frontend: Lint + Test
   # -----------------------------------------
   frontend:
     name: Frontend Lint & Test
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     needs: changes
     if: ${{ needs.changes.outputs.frontend == 'true' }}
     timeout-minutes: 20
@@ -233,23 +374,51 @@ jobs:
           # stays readable by every later step, including third-party ones.
           persist-credentials: false
 
-      # pnpm first: setup-node's pnpm cache asks pnpm where its store is. The
-      # version is the one package.json names in packageManager, so the PR
-      # check, a developer and the images run one pnpm.
+      # The version package.json names in packageManager, so the PR check, a
+      # developer and the images run one pnpm.
       - name: Set up pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           package_json_file: frontend/package.json
 
-      - name: Set up Node 26
+      # The major .nvmrc names, which check_pins.py holds the node images to.
+      # setup-node's own cache saves from every run, PRs included, so it is
+      # off and the store is cached below instead.
+      - name: Set up Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '26'
-          cache: 'pnpm'
-          cache-dependency-path: frontend/pnpm-lock.yaml
+          node-version-file: frontend/.nvmrc
+          package-manager-cache: false
+
+      # Restored on every run, saved only from main, for the reason given on the
+      # Maven cache in the backend job.
+      - name: Locate the pnpm store
+        id: pnpm-store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the pnpm store
+        id: pnpm-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: pnpm-${{ runner.os }}-${{ hashFiles('frontend/pnpm-lock.yaml') }}
+          restore-keys: pnpm-${{ runner.os }}-
 
       - name: Install Dependencies
         run: pnpm install --frozen-lockfile
+
+      # Pruned first, so a store restored from an older lockfile does not carry
+      # every package it ever held into the next entry.
+      - name: Prune the pnpm store
+        if: ${{ github.event_name != 'pull_request' && steps.pnpm-cache.outputs.cache-hit != 'true' }}
+        run: pnpm store prune
+
+      - name: Save the pnpm store
+        if: ${{ github.event_name != 'pull_request' && steps.pnpm-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: ${{ steps.pnpm-cache.outputs.cache-primary-key }}
 
       # --frozen-lockfile guarantees reproducibility, not safety: nothing here
       # failed on a newly published advisory. There are none today, so this
@@ -287,6 +456,36 @@ jobs:
       - name: Test with coverage
         run: pnpm test:coverage
 
+      # The totals on the run's summary page. Written whenever the suite passed,
+      # including when a coverage threshold is what failed.
+      - name: Coverage summary
+        if: ${{ !cancelled() }}
+        run: |
+          python3 -I - <<'PY'
+          import json, os
+          path = "coverage/coverage-summary.json"
+          if not os.path.exists(path):
+              print("No coverage summary: the test run stopped before writing one.")
+              raise SystemExit(0)
+          total = json.load(open(path, encoding="utf-8"))["total"]
+          lines = ["### Frontend coverage", "", "| Counter | Covered | Total | % |", "|---|--:|--:|--:|"]
+          for name in ("lines", "statements", "functions", "branches"):
+              t = total[name]
+              lines.append(f"| {name.title()} | {t['covered']} | {t['total']} | {t['pct']} |")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as out:
+              out.write("\n".join(lines) + "\n")
+          print("\n".join(lines))
+          PY
+
+      - name: Upload the coverage report
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: frontend-coverage
+          path: frontend/coverage/
+          if-no-files-found: ignore
+          retention-days: 7
+
       # Catches Vite/rolldown regressions that neither lint nor tests see.
       - name: Build
         run: pnpm build --mode dev
@@ -311,7 +510,7 @@ jobs:
   # several simultaneous failures.
   frontend-e2e:
     name: Frontend E2E
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     needs: [changes, frontend]
     if: ${{ needs.changes.outputs.frontend == 'true' }}
     timeout-minutes: 25
@@ -332,12 +531,23 @@ jobs:
         with:
           package_json_file: frontend/package.json
 
-      - name: Set up Node 26
+      - name: Set up Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '26'
-          cache: 'pnpm'
-          cache-dependency-path: frontend/pnpm-lock.yaml
+          node-version-file: frontend/.nvmrc
+          package-manager-cache: false
+
+      # Restore only: the frontend job saves the same store.
+      - name: Locate the pnpm store
+        id: pnpm-store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the pnpm store
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: pnpm-${{ runner.os }}-${{ hashFiles('frontend/pnpm-lock.yaml') }}
+          restore-keys: pnpm-${{ runner.os }}-
 
       - name: Install Dependencies
         run: pnpm install --frozen-lockfile
@@ -375,12 +585,15 @@ jobs:
   # scans the image production serves from the dist/ they produced, and finally
   # builds the local frontend/Dockerfile.
   #
-  # `needs: frontend` for the same reason as E2E: the replay re-runs lint and the
-  # unit suite, and a failure there should read as one failure, not three.
+  # Beside the frontend job rather than after it. This is the longest frontend
+  # job, about two and a half minutes, and waiting for lint and the unit suite
+  # first added their minute or so to every frontend PR's wait. The replay
+  # re-runs lint and the unit suite, so a failure there now shows in both jobs,
+  # which is the cheaper of the two costs.
   frontend-images:
     name: Frontend Images
-    runs-on: ubuntu-latest
-    needs: [changes, frontend]
+    runs-on: ubuntu-26.04
+    needs: changes
     if: ${{ needs.changes.outputs.frontend == 'true' }}
     timeout-minutes: 25
     permissions:
@@ -391,83 +604,6 @@ jobs:
           # Without this the job's GITHUB_TOKEN is written into .git/config and
           # stays readable by every later step, including third-party ones.
           persist-credentials: false
-
-      # Dependabot bumps the base images in frontend/Dockerfile and Dockerfile.ci
-      # but cannot see cloudbuild/frontend.yaml, where _NODE_IMAGE pins the node
-      # image the production build runs on. Without this, a Dependabot node bump
-      # merges green and the local image and Cloud Build drift onto different
-      # releases. Any image pinned in more than one of these files must be pinned
-      # identically in all of them.
-      - name: Check the base-image pins agree
-        run: |
-          set -euo pipefail
-          refs="$(grep -ohE '[a-z0-9./-]+:[A-Za-z0-9._-]+@sha256:[0-9a-f]{64}' \
-            frontend/Dockerfile frontend/Dockerfile.ci cloudbuild/frontend.yaml | sort -u)"
-          dupes="$(cut -d: -f1 <<< "$refs" | uniq -d)"
-          if [ -n "$dupes" ]; then
-            while IFS= read -r repo; do
-              echo "::error::${repo} is pinned differently across frontend/Dockerfile, frontend/Dockerfile.ci and cloudbuild/frontend.yaml:"
-              awk -F: -v r="$repo" '$1 == r { print "  " $0 }' <<< "$refs"
-            done <<< "$dupes"
-            exit 1
-          fi
-
-      # pnpm is pinned in four places. package.json's packageManager is the one
-      # pnpm/action-setup and a developer's pnpm follow, and pnpm-lock.yaml
-      # records the integrity of every build of that release. frontend/Dockerfile
-      # and cloudbuild/frontend.yaml each pin a version and the sha512 of what
-      # they download. Dependabot moves none of the last two, so a
-      # pnpm bump that misses one fails here rather than in a deploy.
-      - name: Check the pnpm pins agree
-        run: |
-          python3 - <<'PY'
-          import base64, json, re, sys
-
-          def read(path):
-              with open(path, encoding="utf-8") as f:
-                  return f.read()
-
-          errors = []
-          manager = json.loads(read("frontend/package.json"))["packageManager"]
-          version = re.fullmatch(r"pnpm@(\d+\.\d+\.\d+)", manager)
-          if not version:
-              sys.exit(f"::error::frontend/package.json packageManager is {manager!r}, not pnpm@<version>")
-          version = version.group(1)
-
-          lock = read("frontend/pnpm-lock.yaml")
-          def locked(pkg):
-              # pkg None is the `pnpm` package; otherwise an @pnpm/exe build.
-              name = "pnpm" if pkg is None else f"'@pnpm/exe.{pkg}"
-              quote = "" if pkg is None else "'"
-              m = re.search(rf"^  {re.escape(name)}@{re.escape(version)}{quote}:\n\s+resolution: \{{integrity: sha512-([A-Za-z0-9+/=]+)\}}", lock, re.M)
-              if not m:
-                  errors.append(f"pnpm-lock.yaml records no {name.strip(quote)}@{version}")
-                  return None
-              return base64.b64decode(m.group(1)).hex()
-
-          docker = read("frontend/Dockerfile")
-          m = re.search(r"^ARG PNPM_VERSION=(\S+)$", docker, re.M)
-          if not m or m.group(1) != version:
-              errors.append(f"frontend/Dockerfile PNPM_VERSION is {m and m.group(1)}, package.json says {version}")
-          for pkg in ("linux-x64-musl", "linux-arm64-musl"):
-              m = re.search(rf"pkg={pkg}; \\\n\s+sum=([0-9a-f]+)", docker)
-              want = locked(pkg)
-              if not m or m.group(1) != want:
-                  errors.append(f"frontend/Dockerfile's {pkg} sha512 does not match pnpm-lock.yaml")
-
-          cloudbuild = read("cloudbuild/frontend.yaml")
-          pin = lambda key: (re.search(rf"^  {key}: '([^']+)'$", cloudbuild, re.M) or [None, None])[1]
-          if pin("_PNPM_VERSION") != version:
-              errors.append(f"cloudbuild/frontend.yaml _PNPM_VERSION is {pin('_PNPM_VERSION')}, package.json says {version}")
-          if pin("_PNPM_PKG_SHA512") != locked(None):
-              errors.append("cloudbuild/frontend.yaml _PNPM_PKG_SHA512 does not match pnpm-lock.yaml's pnpm")
-          if pin("_PNPM_EXE_SHA512") != locked("linux-x64-musl"):
-              errors.append("cloudbuild/frontend.yaml _PNPM_EXE_SHA512 does not match pnpm-lock.yaml's linux-x64-musl")
-
-          for e in errors:
-              print(f"::error::{e}")
-          sys.exit(1 if errors else 0)
-          PY
 
       # Read from cloudbuild/frontend.yaml rather than restated here, so a change
       # to that file is tested as written: every step on _NODE_IMAGE, in order,
@@ -539,17 +675,21 @@ jobs:
           STATUS="$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:8080/assets/${MAP#./}")"
           [ "$STATUS" = 404 ] || { echo "::error::A source map was served with $STATUS"; exit 1; }
 
+      - name: Restore the Trivy database
+        uses: ./.github/actions/trivy-db
+
       # The flags of step 5b in cloudbuild/frontend.yaml, where a finding blocks
       # the deploy — so here it surfaces while the PR is open instead.
       - name: Trivy image scan
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          scan-type: image
-          image-ref: f1v-frontend:pr
-          severity: CRITICAL,HIGH
-          ignore-unfixed: true
-          exit-code: '1'
-          scanners: vuln
+        run: |
+          set -euo pipefail
+          docker save -o "$RUNNER_TEMP/f1v-frontend.tar" f1v-frontend:pr
+          docker run --rm --user "$(id -u):$(id -g)" \
+            -e HOME=/tmp -e TRIVY_CACHE_DIR=/cache -e TRIVY_SKIP_DB_UPDATE \
+            -v "$HOME/.cache/trivy:/cache" -v "$RUNNER_TEMP:/images:ro" \
+            "$TRIVY_IMAGE" image --input /images/f1v-frontend.tar \
+              --scanners vuln --severity CRITICAL,HIGH --ignore-unfixed \
+              --exit-code 1 --no-progress
 
       # frontend/Dockerfile, the documented local build. It does not ship, but it
       # pins the same node image and installs pnpm the same way, and it is what
@@ -567,7 +707,7 @@ jobs:
   # green. These four commands are what would have caught them.
   infrastructure:
     name: Infrastructure Static Checks
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     needs: changes
     if: ${{ needs.changes.outputs.infrastructure == 'true' }}
     timeout-minutes: 20
@@ -580,31 +720,13 @@ jobs:
           # stays readable by every later step, including third-party ones.
           persist-credentials: false
 
-      # DLV-5: the same versions .mise.toml and cloudbuild/infrastructure.yaml
-      # pin, so the PR check, the plan and the apply run one toolchain.
-      - name: Install OpenTofu
-        uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
-        with:
-          tofu_version: '1.13.11'
+      # DLV-5: the versions .mise.toml pins, which check_pins.py holds
+      # cloudbuild/infrastructure.yaml to, so the PR check, the plan and the
+      # apply run one toolchain. A version bump is one line in .mise.toml.
+      - name: Install OpenTofu and Terragrunt
+        uses: ./.github/actions/setup-iac
 
-      # DLV-2/DLV-5: the same version cloudbuild/infrastructure.yaml pins, verified
-      # against the checksums published with the release. gruntwork-io's action
-      # runs Terragrunt inside a container and leaves nothing on PATH, which is no
-      # use to the steps below.
-      - name: Install Terragrunt
-        env:
-          TG_VERSION: '1.2.4'
-        run: |
-          set -euo pipefail
-          cd /tmp
-          BASE="https://github.com/gruntwork-io/terragrunt/releases/download/v$TG_VERSION"
-          curl -fsSL -o terragrunt_linux_amd64 "$BASE/terragrunt_linux_amd64"
-          curl -fsSL -o SHA256SUMS            "$BASE/SHA256SUMS"
-          grep ' terragrunt_linux_amd64$' SHA256SUMS | sha256sum -c -
-          sudo install -m 0755 terragrunt_linux_amd64 /usr/local/bin/terragrunt
-          terragrunt --version
-
-      # Fails today on three files. `tofu fmt -recursive infrastructure/` fixes it.
+      # `tofu fmt -recursive infrastructure/` fixes whatever this reports.
       - name: Format — OpenTofu
         run: tofu fmt -check -recursive infrastructure/
 
@@ -657,14 +779,21 @@ jobs:
       # Terragrunt inputs, so every security-relevant decision was invisible to
       # it. This is the fast first pass; the real one runs against a plan in
       # cloudbuild/infrastructure.yaml, where credentials exist.
+      #
+      # Misconfiguration checks need no vulnerability database, so there is
+      # nothing to restore. (`trivy config` has no progress bar, and rejects
+      # --no-progress.)
       - name: Trivy IaC scan
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          scan-type: config
-          scan-ref: infrastructure
-          severity: CRITICAL,HIGH
-          exit-code: '1'
-          trivyignores: infrastructure/.trivyignore
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.cache/trivy"
+          docker run --rm --user "$(id -u):$(id -g)" \
+            -e HOME=/tmp -e TRIVY_CACHE_DIR=/cache \
+            -v "$HOME/.cache/trivy:/cache" -v "$PWD:/src:ro" -w /src \
+            "$TRIVY_IMAGE" config \
+              --severity CRITICAL,HIGH --exit-code 1 \
+              --ignorefile infrastructure/.trivyignore \
+              infrastructure
 
   # -----------------------------------------
   # Infrastructure: plan against the real project
@@ -678,13 +807,20 @@ jobs:
   # identity holds roles/viewer and read access to the state bucket, and nothing
   # else. It cannot apply.
   #
+  # What reaches the PR is a summary — each resource that changes, how, and for
+  # an update which attributes — and never a value. The repository is public,
+  # so its comments, job logs and artifacts are too, and a rendered plan carries
+  # resolved inputs: project numbers, service-account emails, network ranges,
+  # and anything a provider forgot to mark sensitive. The full plan is one
+  # `terragrunt plan` away for anyone who can read the state.
+  #
   # Skipped on a fork PR, where the OIDC token cannot be issued.
   infrastructure-plan:
     name: Infrastructure Plan
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     needs: [changes, infrastructure]
-    # Three conditions, and all three are about not failing for reasons that are
-    # not the PR's fault:
+    # A PR's plan, so it runs for PRs only. Beyond that, three conditions, and
+    # all three are about not failing for reasons that are not the PR's fault:
     #
     #   - fork PRs cannot be issued an OIDC token, so `auth` would fail
     #   - WIF_PROVIDER is empty until infrastructure/platform has been applied and
@@ -694,14 +830,17 @@ jobs:
     #
     # A skipped job satisfies a required status check; a failed one does not.
     if: >-
+      github.event_name == 'pull_request' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       needs.changes.outputs.infrastructure == 'true' &&
       vars.WIF_PROVIDER != ''
     timeout-minutes: 30
+    # No pull-requests: write. This job runs the PR's Terragrunt configuration
+    # with a cloud identity, so the job that writes to the PR is a separate one
+    # (infrastructure-plan-comment, below) that only reads the summaries.
     permissions:
       contents: read
       id-token: write
-      pull-requests: write
     strategy:
       fail-fast: false
       matrix:
@@ -713,10 +852,8 @@ jobs:
           # stays readable by every later step, including third-party ones.
           persist-credentials: false
 
-      - name: Install OpenTofu
-        uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
-        with:
-          tofu_version: '1.13.11'
+      - name: Install OpenTofu and Terragrunt
+        uses: ./.github/actions/setup-iac
 
       - id: auth
         name: Authenticate to Google Cloud
@@ -725,23 +862,12 @@ jobs:
           workload_identity_provider: ${{ vars.WIF_PROVIDER }}
           service_account: ${{ vars.PLANNER_SERVICE_ACCOUNT }}
 
-      # DLV-2/DLV-5: the same version cloudbuild/infrastructure.yaml pins, verified
-      # against the checksums published with the release. gruntwork-io's action
-      # runs Terragrunt inside a container and leaves nothing on PATH, which is no
-      # use to the steps below.
-      - name: Install Terragrunt
-        env:
-          TG_VERSION: '1.2.4'
-        run: |
-          set -euo pipefail
-          cd /tmp
-          BASE="https://github.com/gruntwork-io/terragrunt/releases/download/v$TG_VERSION"
-          curl -fsSL -o terragrunt_linux_amd64 "$BASE/terragrunt_linux_amd64"
-          curl -fsSL -o SHA256SUMS            "$BASE/SHA256SUMS"
-          grep ' terragrunt_linux_amd64$' SHA256SUMS | sha256sum -c -
-          sudo install -m 0755 terragrunt_linux_amd64 /usr/local/bin/terragrunt
-          terragrunt --version
-
+      # Each unit's plan is rendered to $RUNNER_TEMP/plan-json/<unit>/ for the
+      # summary. The plan's own output goes to a file, not the log: it prints
+      # every resolved value. On failure only its errors are printed.
+      #
+      # -lock=false: taking the state lock means writing to the state bucket,
+      # which the planner cannot do and a plan does not need.
       - name: Plan
         id: plan
         env:
@@ -754,55 +880,108 @@ jobs:
         run: |
           set -euo pipefail
           cd "infrastructure/environments/$ENVIRONMENT"
-          terragrunt run --all --parallelism 4 -- init -lockfile=readonly
-          terragrunt run --all --parallelism 4 -- plan -no-color 2>&1 | tee /tmp/plan.txt
+          log="$RUNNER_TEMP/plan.log"
+          set +e
+          {
+            terragrunt run --all --parallelism 4 -- init -lockfile=readonly -input=false &&
+            terragrunt run --all --parallelism 4 --json-out-dir "$RUNNER_TEMP/plan-json" \
+              -- plan -lock=false -input=false -no-color
+          } > "$log" 2>&1
+          code=$?
+          set -e
+          if [ "$code" -ne 0 ]; then
+            echo "::error::The $ENVIRONMENT plan failed (exit $code). Its errors follow."
+            grep -E -A 12 'Error:|ERROR' "$log" | head -n 300 || true
+            exit "$code"
+          fi
+          echo "Planned $ENVIRONMENT."
 
-      # A plan nobody reads is the problem this solves, so it goes on the PR
-      # rather than into a log a reviewer has to go looking for.
-      #
-      # Updated in place rather than appended: a PR with six pushes used to end
-      # up with eighteen plan comments, and the newest one is the only one that
-      # is true.
-      - name: Comment the plan
+      - name: Summarise the plan
         if: ${{ always() }}
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           ENVIRONMENT: ${{ matrix.environment }}
+          PLAN_OUTCOME: ${{ steps.plan.outcome }}
+        run: |
+          set -uo pipefail
+          mkdir -p "$RUNNER_TEMP/plan-summary"
+          out="$RUNNER_TEMP/plan-summary/$ENVIRONMENT.md"
+          code=0
+          if [ "$PLAN_OUTCOME" = success ]; then
+            python3 -I .github/scripts/plan_summary.py "$ENVIRONMENT" "$RUNNER_TEMP/plan-json" > "$out"
+            code=$?
+          else
+            {
+              echo "### \`$ENVIRONMENT\`: the plan did not finish"
+              echo
+              echo "See the job log for its errors."
+            } > "$out"
+          fi
+          cat "$out" >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"
+
+      - name: Upload the summary
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: plan-summary-${{ matrix.environment }}
+          path: ${{ runner.temp }}/plan-summary/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # One comment for all three environments, updated in place: a reviewer reads
+  # the plan on the PR rather than going looking for it in a log, and a PR with
+  # six pushes still has one plan comment, the current one.
+  infrastructure-plan-comment:
+    name: Infrastructure Plan comment
+    runs-on: ubuntu-26.04
+    needs: infrastructure-plan
+    if: ${{ always() && needs.infrastructure-plan.result != 'skipped' }}
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Download the summaries
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: plan-summary-*
+          merge-multiple: true
+          path: plan-summary
+
+      - name: Comment the plan
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
             const fs = require('fs');
-            const env = process.env.ENVIRONMENT;
-            const marker = `<!-- terragrunt-plan:${env} -->`;
+            const marker = '<!-- terragrunt-plan -->';
 
-            let body;
-            try {
-              const plan = fs.readFileSync('/tmp/plan.txt', 'utf8');
-              // A full run --all plan can exceed the 65536-byte comment limit.
-              const trimmed =
-                plan.length > 60000
-                  ? plan.slice(0, 30000) +
-                    '\n\n...trimmed, see the job log...\n\n' +
-                    plan.slice(-30000)
-                  : plan;
+            const sections = ['dev', 'uat', 'prod'].map((env) => {
+              try {
+                return fs.readFileSync(`plan-summary/${env}.md`, 'utf8').trim();
+              } catch {
+                return `### \`${env}\`: no summary\n\nThe plan job for ${env} did not get far enough to write one. See its log.`;
+              }
+            });
+
+            const intro =
+              `${marker}\n## Terragrunt plan\n\n` +
+              'Resources and changed attribute names only; values are never shown here. ' +
+              'Run `terragrunt plan` locally to see them.\n\n';
+            let body = intro + sections.join('\n\n');
+            // A comment holds at most 65536 characters.
+            if (body.length > 65000) {
               body =
-                `${marker}\n### Terragrunt plan — \`${env}\`\n\n` +
-                `<details><summary>Show plan</summary>\n\n` +
-                '```terraform\n' + trimmed + '\n```\n\n</details>';
-            } catch {
-              body =
-                `${marker}\n### Terragrunt plan — \`${env}\`\n\n` +
-                'The plan step produced no output. See the job log.';
+                intro +
+                sections.map((s) => s.split('\n')[0]).join('\n\n') +
+                '\n\nThe full summaries are too long for a comment; see each plan job\'s summary.';
             }
 
-            const comments = await github.paginate(
-              github.rest.issues.listComments,
-              {
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                issue_number: context.issue.number,
-                per_page: 100,
-              },
-            );
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              per_page: 100,
+            });
             const existing = comments.find((c) => c.body.startsWith(marker));
 
             if (existing) {
@@ -839,17 +1018,22 @@ jobs:
   # (semgrep-scheduled.yml) and do not block anyone's unrelated change.
   semgrep:
     name: Semgrep
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     needs: changes
+    # Not on the weekly run: semgrep-scheduled.yml scans the whole repository
+    # that same week, and a diff-aware scan with no diff finds nothing.
     if: >-
-      ${{ needs.changes.outputs.backend == 'true' ||
-          needs.changes.outputs.frontend == 'true' ||
-          needs.changes.outputs.infrastructure == 'true' ||
-          needs.changes.outputs.workflows == 'true' }}
+      ${{ github.event_name != 'schedule' &&
+          (needs.changes.outputs.backend == 'true' ||
+           needs.changes.outputs.frontend == 'true' ||
+           needs.changes.outputs.infrastructure == 'true' ||
+           needs.changes.outputs.workflows == 'true') }}
     timeout-minutes: 15
+    # Read-only. The scan runs the PR's code through a third-party tool, so the
+    # job that can write to the PR is a separate one (semgrep-comment, below)
+    # that only reads the scan's JSON.
     permissions:
       contents: read
-      pull-requests: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -857,37 +1041,53 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Install Semgrep
-        env:
-          SEMGREP_VERSION: 1.176.1
-        run: |
-          set -euo pipefail
-          pipx install "semgrep==$SEMGREP_VERSION"
-          semgrep --version
-
       # The rules before the code. A rule that no longer matches what it claims
       # to match finds nothing and passes silently, which is worse than failing.
+      #
+      # Semgrep runs from its image, pinned by digest, as the checkout's owner so
+      # that what it writes into the workspace stays readable to later steps.
+      # The image is the same one semgrep-scheduled.yml runs.
       - name: Test the rules
-        run: semgrep --test --metrics=off .semgrep
+        run: |
+          set -euo pipefail
+          docker run --rm --user "$(id -u):$(id -g)" \
+            -e HOME=/tmp -e SEMGREP_SEND_METRICS=off -e SEMGREP_ENABLE_VERSION_CHECK=0 \
+            -v "$PWD:/src" -w /src --entrypoint semgrep "$SEMGREP_IMAGE" \
+            --test --metrics=off .semgrep
 
       # --error is the gate: semgrep exits 1 on a new finding and that is the
-      # step's exit code. The comment and upload steps below run on always(), so
-      # a failed step still gets its findings onto the PR.
+      # step's exit code. The upload below and the comment job run regardless,
+      # so a failed step still gets its findings onto the PR.
       #
       # --text is the job log; --json-output writes a copy of the JSON for the
-      # comment step. The format flags (--text, --json, --sarif, …) are a single
+      # comment. The format flags (--text, --json, --sarif, …) are a single
       # setting and the last one given wins, so `--json --output=FILE --text` is
       # a text run whose text rendering is saved to FILE — never JSON.
+      #
+      # --metrics=off: the default sends usage telemetry to semgrep.dev when
+      # registry rules are used. Findings never leave the runner either way.
+      #
+      # The excluded rule flags a Dependabot entry without `cooldown`. Every
+      # entry in .github/dependabot.yml sets one, and the rule still fires on
+      # them, so it is noise rather than a finding.
+      #
+      # The baseline is the PR's base, or for a push the commit main was at
+      # before it. A push that has no usable "before" (a new branch, a
+      # force-push) and a manual run fall back to where the branch left main.
       - name: Scan
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          # --metrics=off: the default sends usage telemetry to semgrep.dev when
-          # registry rules are used. Findings never leave the runner either way,
-          # but a private repo should not be reporting what it scans.
-          SEMGREP_SEND_METRICS: 'off'
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           set -uo pipefail
-          semgrep scan \
+          base="$BASE_SHA"
+          if [ -z "$base" ] || [ -z "${base//0/}" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            base="$(git merge-base origin/main HEAD)"
+          fi
+          echo "Baseline: $base"
+          docker run --rm --user "$(id -u):$(id -g)" \
+            -e HOME=/tmp -e SEMGREP_SEND_METRICS=off -e SEMGREP_ENABLE_VERSION_CHECK=0 \
+            -v "$PWD:/src" -w /src --entrypoint semgrep "$SEMGREP_IMAGE" \
+            scan \
             --config=.semgrep \
             --config=p/default \
             --config=p/java \
@@ -896,21 +1096,52 @@ jobs:
             --config=p/terraform \
             --config=p/dockerfile \
             --exclude-rule=package_managers.dependabot.dependabot-missing-cooldown.dependabot-missing-cooldown \
-            --baseline-commit="$BASE_SHA" \
+            --baseline-commit="$base" \
             --metrics=off \
             --error \
             --text \
             --json-output=semgrep.json
 
-      - name: Comment the findings
+      - name: Upload the full report
         if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: semgrep-findings
+          path: semgrep.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # Puts the scan's new findings on the PR, updating one comment in place.
+  #
+  # Skipped for a PR from a fork, whose token cannot write to the PR: the
+  # findings are in the Semgrep job's log and artifact instead, and the gate
+  # itself is unaffected.
+  semgrep-comment:
+    name: Semgrep comment
+    runs-on: ubuntu-26.04
+    needs: semgrep
+    if: >-
+      ${{ always() && needs.semgrep.result != 'skipped' &&
+          github.event.pull_request.head.repo.full_name == github.repository }}
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      # Absent when the scan itself failed to run; the script says so.
+      - name: Download the findings
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: semgrep-findings
+
+      - name: Comment the findings
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
             const fs = require('fs');
             const marker = '<!-- semgrep -->';
 
-            let results = [];
+            let results = null;
             try {
               results = JSON.parse(fs.readFileSync('semgrep.json', 'utf8')).results ?? [];
             } catch {
@@ -918,7 +1149,9 @@ jobs:
             }
 
             let body;
-            if (results.length === 0) {
+            if (results === null) {
+              body = `${marker}\n### Semgrep\n\nThe scan did not finish, so there are no results to show. See the Semgrep job's log.`;
+            } else if (results.length === 0) {
               body = `${marker}\n### Semgrep\n\nNo new findings introduced by this PR.`;
             } else {
               const rows = results
@@ -926,8 +1159,16 @@ jobs:
                 .map((r) => {
                   const rule = r.check_id.split('.').pop();
                   const sev = r.extra.severity;
-                  const msg = r.extra.message.trim().split('\n')[0].slice(0, 160);
-                  return `| \`${r.path}:${r.start.line}\` | ${sev} | \`${rule}\` | ${msg} |`;
+                  // Registry rules carry a link to their full description;
+                  // the project's own rules explain themselves in .semgrep/.
+                  const link = r.extra.metadata?.shortlink ?? r.extra.metadata?.source;
+                  const ruleCell = link ? `[\`${rule}\`](${link})` : `\`${rule}\``;
+                  // Cut a long message at a word, and escape the pipes that
+                  // would otherwise end the table cell early.
+                  let msg = r.extra.message.trim().split('\n')[0];
+                  if (msg.length > 240) msg = `${msg.slice(0, 240).replace(/\s+\S*$/, '')} …`;
+                  msg = msg.replaceAll('|', '\\|');
+                  return `| \`${r.path}:${r.start.line}\` | ${sev} | ${ruleCell} | ${msg} |`;
                 })
                 .join('\n');
               const more =
@@ -953,7 +1194,7 @@ jobs:
                 comment_id: existing.id,
                 body,
               });
-            } else if (results.length > 0) {
+            } else if (results === null || results.length > 0) {
               // Do not open a comment thread just to say "nothing found".
               await github.rest.issues.createComment({
                 owner: context.repo.owner,
@@ -962,15 +1203,6 @@ jobs:
                 body,
               });
             }
-
-      - name: Upload the full report
-        if: ${{ always() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: semgrep-findings
-          path: semgrep.json
-          if-no-files-found: ignore
-          retention-days: 14
 
   # -----------------------------------------
   # The workflows themselves
@@ -985,7 +1217,7 @@ jobs:
   # deliberately already true here, which is exactly why it is worth a gate.
   workflows:
     name: Workflow Lint
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     needs: changes
     if: ${{ needs.changes.outputs.workflows == 'true' }}
     timeout-minutes: 10
@@ -1015,15 +1247,158 @@ jobs:
           cd "$GITHUB_WORKSPACE"
           /tmp/actionlint -color
 
-      # Version-pinned rather than checksum-verified, unlike actionlint above:
-      # zizmor publishes no checksum file with its releases, so PyPI's pinned
-      # version is the available trust anchor. pinned-versions.yml watches both,
-      # so neither pin goes stale unnoticed.
+      # From zizmor's own image, pinned by digest: zizmor publishes no checksum
+      # file with its releases, and a digest is a stronger anchor than PyPI's
+      # version number. pinned-versions.yml reports newer releases of zizmor and
+      # of actionlint.
+      #
+      # The whole repository rather than .github/workflows, so the composite
+      # actions under .github/actions and .github/dependabot.yml are audited too.
       - name: zizmor
         env:
-          ZIZMOR_VERSION: 1.33.1
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          pipx install "zizmor==$ZIZMOR_VERSION"
-          zizmor --persona=regular --min-severity=medium --no-progress .github/workflows
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e GH_TOKEN \
+            -v "$PWD:/src:ro" -w /src "$ZIZMOR_IMAGE" \
+            --persona=regular --min-severity=medium --no-progress .
+
+  # -----------------------------------------
+  # Versions pinned in more than one place agree
+  # -----------------------------------------
+  # The same image or tool is pinned in several files: a Dockerfile and the
+  # Cloud Build pipeline that builds without it, the three pipelines that share
+  # step images, .mise.toml and the pipeline that installs the same OpenTofu,
+  # the four places pnpm is pinned. Dependabot moves the copies it can read and
+  # never the others, so without this a green Dependabot PR leaves the local
+  # image, CI and the deploy on different releases.
+  #
+  # Every PR, whatever it touches: a few seconds, no dependencies installed, and
+  # a drift that started in an earlier PR still surfaces on the next one.
+  # .github/scripts/check_pins.py lists each check; run it locally the same way.
+  pins:
+    name: Pinned Versions Agree
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the pins
+        run: python3 -I .github/scripts/check_pins.py
+
+  # -----------------------------------------
+  # Commit messages follow Conventional Commits
+  # -----------------------------------------
+  # PRs merge with a merge commit, so every commit on a branch lands on main as
+  # written, and the history is read by type and scope (`git log --grep`,
+  # release notes, Dependabot's own `build(deps)` and `ci(deps)`). The template
+  # asked for it; this checks it, before review rather than after merge.
+  #
+  # Merge commits and `git revert`'s own subjects are exempt.
+  commits:
+    name: Commit Messages
+    runs-on: ubuntu-26.04
+    if: ${{ github.event_name == 'pull_request' }}
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    steps:
+      - name: Check the commit subjects
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const commits = await github.paginate(github.rest.pulls.listCommits, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: context.issue.number,
+              per_page: 100,
+            });
+            const pattern =
+              /^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)(\([\w./-]+\))?!?: \S/;
+            const bad = commits
+              .map((c) => ({ sha: c.sha.slice(0, 7), subject: c.commit.message.split('\n')[0] }))
+              .filter(({ subject }) =>
+                !subject.startsWith('Merge ') && !subject.startsWith('Revert "') && !pattern.test(subject),
+              );
+            for (const { sha, subject } of bad) {
+              core.error(`${sha} "${subject}" is not <type>(<scope>): <summary>`);
+            }
+            if (bad.length > 0) {
+              core.setFailed(
+                `${bad.length} of ${commits.length} commit subject(s) are not Conventional Commits. ` +
+                  'Types: build, chore, ci, docs, feat, fix, perf, refactor, revert, style, test. ' +
+                  'Reword them with `git rebase -i` and force-push.',
+              );
+            } else {
+              core.info(`All ${commits.length} commit subject(s) follow Conventional Commits.`);
+            }
+
+  # -----------------------------------------
+  # Dependencies a PR adds or changes
+  # -----------------------------------------
+  # Compares the PR's dependency graph with main's and fails on a dependency
+  # that the PR adds or moves to a version with a known high or critical
+  # advisory: npm, Maven and GitHub Actions here. The Trivy and pnpm audit steps
+  # above look at the tree as a whole; this one names the change that brought
+  # the problem in.
+  dependency-review:
+    name: Dependency Review
+    runs-on: ubuntu-26.04
+    if: ${{ github.event_name == 'pull_request' }}
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+
+  # -----------------------------------------
+  # The one required check
+  # -----------------------------------------
+  # Branch protection requires this job and no other. Requiring each job by
+  # name breaks whenever one is added, renamed or split into a matrix, and a job
+  # skipped because the PR did not touch its area reports nothing at all, which
+  # a list of required checks has to be written around.
+  #
+  # `always()` rather than `!cancelled()`: a cancelled run must leave this check
+  # failed. If it were skipped instead, a skipped required check counts as
+  # passed.
+  #
+  # The comment jobs are not listed: a failure to post a comment says nothing
+  # about the change.
+  result:
+    name: PR Checks result
+    runs-on: ubuntu-26.04
+    needs:
+      - changes
+      - backend
+      - frontend
+      - frontend-e2e
+      - frontend-images
+      - infrastructure
+      - infrastructure-plan
+      - semgrep
+      - workflows
+      - pins
+      - commits
+      - dependency-review
+    if: ${{ always() }}
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Every job passed or was skipped
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          set -euo pipefail
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
+          failed="$(jq -r '[to_entries[] | select(.value.result != "success" and .value.result != "skipped") | .key] | join(", ")' <<< "$NEEDS")"
+          if [ -n "$failed" ]; then
+            echo "::error::Did not pass: $failed"
+            exit 1
+          fi

@@ -24,9 +24,9 @@ there is no hosted target to test against.
 - `cloudbuild/` and `.github/` — the delivery pipelines
 
 Only `main` is maintained. Dependency advisories are handled by Dependabot
-and the `pnpm audit`, Trivy and SBOM gates described in the README; there is no
-need to report a published CVE in a pinned dependency unless the gates missed
-it.
+and the `pnpm audit`, Trivy, Dependency Review and SBOM gates described in the
+README; there is no need to report a published CVE in a pinned dependency
+unless the gates missed it.
 
 ## What is already in place
 

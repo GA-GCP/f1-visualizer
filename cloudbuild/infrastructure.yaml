@@ -22,12 +22,12 @@ substitutions:
   # tag-pinned only, so a moved tag would execute under the most privileged
   # identity in the project and two runs of the same commit could differ.
   # The tag is kept beside the digest for readability; the digest resolves.
-  _ALPINE_IMAGE: 'alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf'
-  _TRIVY_IMAGE: 'aquasec/trivy:0.74.0@sha256:62b1e65e8869bc4b4c6aa4fa2b21595256c7c2f6018a9d9ad61caf87187c1969'
+  _ALPINE_IMAGE: 'alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc'
+  _TRIVY_IMAGE: 'aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36'
   # conftest was the one step image still tag-pinned, and at v0.60.0 it had
-  # fallen nine releases behind because nothing watched it: not Dependabot,
-  # which does not parse Cloud Build step images, and not pinned-versions.yml,
-  # which only compared digests. It now does both (see that workflow).
+  # fallen nine releases behind because nothing watched it: Dependabot does not
+  # parse Cloud Build step images. pinned-versions.yml now reports a newer tag
+  # or a re-pushed digest for every image pinned here.
   _CONFTEST_IMAGE: 'openpolicyagent/conftest:v0.71.1@sha256:0e77cdf7c1fcde035f3c579e4aaa6664ee2a8be5777eaa9af9f520cdd02280c0'
 
 options:
@@ -86,6 +86,9 @@ steps:
   #    tfsec is retired and folded into Trivy; this matches the scanner used
   #    by the GitHub Actions PR checks. The pass that actually sees the values
   #    runs after the plan, in step 5.
+  #
+  #    No --no-progress: `trivy config` has no progress bar and does not
+  #    accept the flag.
   - name: '${_TRIVY_IMAGE}'
     id: 'security-scan'
     args:
@@ -94,7 +97,6 @@ steps:
       - '1'
       - '--severity'
       - 'CRITICAL,HIGH'
-      - '--no-progress'
       - '--ignorefile'
       - 'infrastructure/.trivyignore'
       - 'infrastructure/'
@@ -116,7 +118,13 @@ steps:
   #    REL-5: the pipeline used to plan and then `apply -auto-approve`, which
   #    re-plans. The apply could therefore differ from the plan that was logged,
   #    and the logged plan was the only record anyone had. These are the plans
-  #    step 5 applies — nothing is recomputed.
+  #    step 7 applies — nothing is recomputed.
+  #
+  #    Each unit's plan is saved under /workspace/plans/<unit>/ for the apply,
+  #    and rendered to /workspace/plan-json/<unit>/tfplan.json for the scan and
+  #    the policy check. One JSON file per unit matters: `show -json` across
+  #    every unit wrote one JSON document per unit into a single file, which is
+  #    not JSON, and which neither Trivy nor conftest can read as a plan.
   - name: '${_ALPINE_IMAGE}'
     id: 'terragrunt-plan'
     entrypoint: 'sh'
@@ -130,7 +138,8 @@ steps:
 
         set +e
         terragrunt run --all --non-interactive --parallelism 4 \
-          --out-dir /workspace/plans -- plan -out=tfplan -detailed-exitcode
+          --out-dir /workspace/plans --json-out-dir /workspace/plan-json \
+          -- plan -detailed-exitcode
         code=$$?
         set -e
 
@@ -150,24 +159,6 @@ steps:
   #    decision in this tree was invisible to it. Trivy's own run against the
   #    modules found three findings, all in code that has no variable. A plan has
   #    the values resolved.
-  - name: '${_ALPINE_IMAGE}'
-    id: 'render-plans'
-    entrypoint: 'sh'
-    args:
-      - '-c'
-      - |
-        set -eu
-        export PATH=/workspace/bin:$$PATH
-        if [ -f /workspace/no-changes ]; then
-          echo "No changes to scan."
-          exit 0
-        fi
-        mkdir -p /workspace/plan-json
-        cd infrastructure/environments/${_ENV}
-        terragrunt run --all --non-interactive --parallelism 4 \
-          --out-dir /workspace/plans -- show -json tfplan > /workspace/plan-json/plan.json
-        wc -c /workspace/plan-json/plan.json
-
   - name: '${_TRIVY_IMAGE}'
     id: 'plan-scan'
     entrypoint: 'sh'
@@ -175,13 +166,13 @@ steps:
       - '-c'
       - |
         set -eu
-        if [ ! -s /workspace/plan-json/plan.json ]; then
-          echo "No plan to scan."
+        if [ -f /workspace/no-changes ]; then
+          echo "No changes to scan."
           exit 0
         fi
-        trivy config --exit-code 1 --severity CRITICAL,HIGH --no-progress \
+        trivy config --exit-code 1 --severity CRITICAL,HIGH \
           --ignorefile infrastructure/.trivyignore \
-          --tf-plan /workspace/plan-json/plan.json
+          /workspace/plan-json
 
   # 6. Policy check against the same plan
   #
@@ -196,11 +187,12 @@ steps:
       - '-c'
       - |
         set -eu
-        if [ ! -s /workspace/plan-json/plan.json ]; then
-          echo "No plan to check."
+        if [ -f /workspace/no-changes ]; then
+          echo "No changes to check."
           exit 0
         fi
-        conftest test --policy infrastructure/policy /workspace/plan-json/plan.json
+        # A directory: conftest tests every unit's plan as its own input.
+        conftest test --policy infrastructure/policy /workspace/plan-json
 
   # 7. Terragrunt Apply — the saved plans, and only those
   - name: '${_ALPINE_IMAGE}'
@@ -218,5 +210,7 @@ steps:
         fi
 
         cd infrastructure/environments/${_ENV}
+        # No plan argument: with --out-dir, Terragrunt hands each unit the
+        # plan step 4 saved for it.
         terragrunt run --all --non-interactive --parallelism 4 \
-          --out-dir /workspace/plans -- apply tfplan
+          --out-dir /workspace/plans -- apply

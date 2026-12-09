@@ -2,20 +2,32 @@
 # Pinned versions that no ecosystem watches
 # ==========================================
 # DLV-6: Dependabot's docker ecosystem parses Dockerfiles, not Cloud Build step
-# images, and nothing at all watches the _TOFU_VERSION / _TERRAGRUNT_VERSION
-# substitutions. dependabot.yml has recorded that gap in a comment since it was
-# written; a pin with no process behind it goes stale, which is worse than no pin
-# because it looks maintained. The pnpm release the frontend pins is watched
-# here for the same reason.
+# images or images run from a workflow, and none of its ecosystems sees a tool
+# pinned in .mise.toml, a setup-action input or a release download. A pin with
+# no process behind it goes stale, which is worse than no pin because it looks
+# maintained.
+#
+# .github/scripts/pinned_versions.py checks, weekly:
+#
+#   - the tools pinned outside any Dependabot ecosystem: OpenTofu and Terragrunt
+#     (.mise.toml), actionlint, tflint and its Google ruleset, pnpm, and the
+#     Maven release and wrapper
+#   - every image pinned by digest in cloudbuild/ or a workflow and not also in
+#     a Dockerfile: a newer tag on the same track, or the same tag re-pushed
+#   - the runner image the workflows pin, against where `ubuntu-latest` is now
+#   - the Google provider, as a safety net under Dependabot's opentofu ecosystem
+#   - Dependabot update jobs that failed in the past week, which otherwise fail
+#     without telling anyone
 #
 # This does not open a pull request. It opens an issue saying what has moved,
-# because these bumps are three-line edits that want a human to decide when —
-# a Cloud SDK image bump mid-release is not an improvement.
+# because these bumps are small edits that want a human to decide when — a
+# Cloud SDK image bump mid-release is not an improvement.
 name: Pinned versions
 
 on:
   schedule:
-    - cron: '0 11 * * 1'
+    # Off the hour: scheduled runs on the hour queue behind everyone else's.
+    - cron: '7 11 * * 1'
   workflow_dispatch:
 
 permissions: {}
@@ -27,138 +39,69 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # No API says which image `ubuntu-latest` currently is, so this job runs on it
+  # and reads the answer off the machine.
+  latest-runner:
+    name: Measure ubuntu-latest
+    runs-on: ubuntu-latest  # floating on purpose: this job measures where it points
+    timeout-minutes: 5
+    permissions: {}
+    outputs:
+      label: ${{ steps.os.outputs.label }}
+    steps:
+      - id: os
+        name: Read the OS release
+        run: |
+          set -euo pipefail
+          . /etc/os-release
+          echo "label=ubuntu-$VERSION_ID" >> "$GITHUB_OUTPUT"
+          echo "ubuntu-latest is ubuntu-$VERSION_ID"
+
   check:
     name: Check pinned tool and image versions
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
+    needs: latest-runner
+    # The other checks still run if the measurement failed; the runner check is
+    # then skipped and the report says nothing about it.
+    if: ${{ !cancelled() }}
     timeout-minutes: 15
     permissions:
       contents: read
       issues: write
+      # Dependabot's update jobs are listed as workflow runs.
+      actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - id: check
-        name: Compare pins against latest releases
+        name: Compare the pins with upstream
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          LATEST_RUNNER: ${{ needs.latest-runner.outputs.label }}
         run: |
           set -euo pipefail
-          report=""
-
-          # Authenticated: the anonymous API allows 60 requests an hour per
-          # runner IP, which is shared and frequently already exhausted.
-          #
-          # The fetch happens inside python rather than `curl | python3`. Piping a
-          # remote response into an interpreter is the curl-pipe-shell shape even
-          # when the script is local and the payload is only parsed — and
-          # Semgrep's gha-curl-pipe-shell rule flags it, correctly, as
-          # indistinguishable from the dangerous form.
-          latest_release() {
-            python3 - "$1" <<'PY'
-          import json, os, sys, urllib.request
-          req = urllib.request.Request(
-              f"https://api.github.com/repos/{sys.argv[1]}/releases/latest",
-              headers={
-                  "Authorization": f"Bearer {os.environ['GH_TOKEN']}",
-                  "Accept": "application/vnd.github+json",
-              },
-          )
-          with urllib.request.urlopen(req, timeout=30) as resp:
-              print(json.load(resp)["tag_name"].lstrip("v"))
-          PY
-          }
-
-          current() {
-            grep -oE "$1: '[^']+'" cloudbuild/infrastructure.yaml | head -1 | cut -d"'" -f2
-          }
-
-          for pair in "opentofu/opentofu:_TOFU_VERSION" "gruntwork-io/terragrunt:_TERRAGRUNT_VERSION"; do
-            repo="${pair%%:*}"; key="${pair##*:}"
-            have="$(current "$key")"
-            want="$(latest_release "$repo")"
-            if [ "$have" != "$want" ]; then
-              report="${report}- \`${key}\`: ${have} → **${want}** (${repo})"$'\n'
-            fi
-          done
-
-          # The two workflow linters in pr-checks.yml. Neither is a Dependabot
-          # ecosystem: actionlint is a release download and zizmor is a pinned
-          # pipx install, so nothing else would notice them going stale.
-          for pair in "rhysd/actionlint:ACTIONLINT_VERSION" "zizmorcore/zizmor:ZIZMOR_VERSION"; do
-            repo="${pair%%:*}"; key="${pair##*:}"
-            have="$(grep -oE "$key: [0-9.]+" .github/workflows/pr-checks.yml | head -1 | awk '{print $2}')"
-            want="$(latest_release "$repo")"
-            if [ -n "$have" ] && [ "$have" != "$want" ]; then
-              report="${report}- \`${key}\`: ${have} → **${want}** (${repo})"$'\n'
-            fi
-          done
-
-          # pnpm. package.json's packageManager names it, and frontend/Dockerfile
-          # and cloudbuild/frontend.yaml pin the same release with the sha512 of
-          # its musl builds; Dependabot moves none of them. The PR check
-          # "Check the pnpm pins agree" says which hashes go with a new version.
-          have="$(grep -oE '"packageManager": "pnpm@[0-9.]+"' frontend/package.json | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')"
-          want="$(latest_release pnpm/pnpm)"
-          if [ -n "$have" ] && [ "$have" != "$want" ]; then
-            report="${report}- \`packageManager\` (pnpm): ${have} → **${want}** (pnpm/pnpm)"$'\n'
+          python3 -I .github/scripts/pinned_versions.py > "$RUNNER_TEMP/report.md"
+          cat "$RUNNER_TEMP/report.md"
+          if [ -s "$RUNNER_TEMP/report.md" ] && grep -q '[^[:space:]]' "$RUNNER_TEMP/report.md"; then
+            echo "moved=true" >> "$GITHUB_OUTPUT"
           fi
 
-          # The infrastructure linters. Dependabot sees none of them: tflint is a
-          # setup-action input, its Google ruleset lives in .tflint.hcl, and
-          # conftest is a step image whose digest the loop below compares but
-          # whose version tag nothing did — which is how v0.60.0 sat nine
-          # releases behind a digest that had never moved.
-          pin() { grep -oE "$2" "$1" | head -1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1; }
-          for spec in \
-            "terraform-linters/tflint|tflint_version|.github/workflows/pr-checks.yml|tflint_version: v[0-9.]+" \
-            "terraform-linters/tflint-ruleset-google|tflint-ruleset-google|infrastructure/.tflint.hcl|version = \"[0-9.]+\"" \
-            "open-policy-agent/conftest|_CONFTEST_IMAGE|cloudbuild/infrastructure.yaml|conftest:v[0-9.]+"; do
-            IFS='|' read -r repo key file regex <<< "$spec"
-            have="$(pin "$file" "$regex")"
-            want="$(latest_release "$repo")"
-            if [ -n "$have" ] && [ "$have" != "$want" ]; then
-              report="${report}- \`${key}\`: ${have} → **${want}** (${repo})"$'\n'
-            fi
-          done
-
-          # Digest-pinned step images across all three pipelines.
-          #
-          # `while read` fed by process substitution, not `for ... in $(...)`:
-          # an image reference is a line, not a word (SC2013). Process
-          # substitution rather than a pipe so the loop runs in this shell and
-          # the `report` it appends to survives it.
-          while IFS= read -r image; do
-            [ -n "$image" ] || continue
-            ref="${image%@*}"; have="${image##*@}"
-            want="$(docker buildx imagetools inspect "$ref" --format '{{.Manifest.Digest}}' 2>/dev/null || echo "")"
-            if [ -n "$want" ] && [ "$want" != "$have" ]; then
-              report="${report}- \`${ref}\`: digest moved to \`${want}\`"$'\n'
-            fi
-          done < <(grep -ohE "[a-z0-9./-]+:[a-zA-Z0-9._-]+@sha256:[0-9a-f]{64}" cloudbuild/*.yaml | sort -u)
-
-          {
-            echo "report<<EOF"
-            echo "$report"
-            echo "EOF"
-          } >> "$GITHUB_OUTPUT"
-
       - name: Open or update the issue
-        if: steps.check.outputs.report != ''
+        if: ${{ steps.check.outputs.moved == 'true' }}
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
-        env:
-          REPORT: ${{ steps.check.outputs.report }}
         with:
           script: |
+            const fs = require('fs');
             const title = 'Pinned tool and image versions have moved';
+            const report = fs.readFileSync(`${process.env.RUNNER_TEMP}/report.md`, 'utf8').trim();
             const body = [
-              'The versions below are pinned in `cloudbuild/*.yaml`, `.github/workflows/pr-checks.yml`,',
-              '`infrastructure/.tflint.hcl` or `frontend/package.json` (with `frontend/Dockerfile`) and',
-              'are not covered by any Dependabot ecosystem (DLV-6).',
-              'Each is a small, deliberate edit.',
+              'No Dependabot ecosystem moves the pins below. Each is a small, deliberate edit;',
+              '`python3 .github/scripts/check_pins.py` names every other place that has to move',
+              'with it, and PR Checks fails until they agree.',
               '',
-              process.env.REPORT,
+              report,
             ].join('\n');
 
             const { data: open } = await github.rest.issues.listForRepo({

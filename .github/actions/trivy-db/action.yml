@@ -1,0 +1,59 @@
+name: Restore the Trivy databases
+description: >-
+  Restores the vulnerability databases trivy-cache.yml refreshes on main every
+  day, so a scan starts at once instead of downloading them first. A copy more
+  than three days old is ignored and Trivy downloads a fresh one, so a refresh
+  job that has stopped running cannot leave the scans on stale advisories.
+
+inputs:
+  java:
+    description: Also restore the Java database, which jar and Maven scans need.
+    default: 'false'
+
+runs:
+  using: composite
+  steps:
+    - id: db
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/trivy/db
+        # Never an exact hit: the newest key under the prefix wins.
+        key: trivy-db-${{ github.run_id }}
+        restore-keys: trivy-db-
+
+    - id: java-db
+      if: ${{ inputs.java == 'true' }}
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/trivy/java-db
+        key: trivy-java-db-${{ github.run_id }}
+        restore-keys: trivy-java-db-
+
+    - name: Use them if they are fresh
+      shell: bash
+      run: |
+        set -euo pipefail
+        mkdir -p ~/.cache/trivy
+        fresh() {
+          local meta="$HOME/.cache/trivy/$1/metadata.json"
+          [ -f "$meta" ] || return 1
+          python3 -I - "$meta" <<'PY'
+        import datetime as dt, json, sys
+        stamp = json.load(open(sys.argv[1]))["UpdatedAt"].replace("Z", "+00:00")
+        age = dt.datetime.now(dt.timezone.utc) - dt.datetime.fromisoformat(stamp)
+        print(f"{sys.argv[1]}: updated {age.days} day(s) ago")
+        sys.exit(0 if age < dt.timedelta(days=3) else 1)
+        PY
+        }
+        if fresh db; then
+          echo "TRIVY_SKIP_DB_UPDATE=true" >> "$GITHUB_ENV"
+        else
+          echo "::warning::No fresh cached Trivy database; this scan downloads one. Check that trivy-cache.yml is running."
+        fi
+        if [ -d ~/.cache/trivy/java-db ]; then
+          if fresh java-db; then
+            echo "TRIVY_SKIP_JAVA_DB_UPDATE=true" >> "$GITHUB_ENV"
+          else
+            echo "::warning::No fresh cached Trivy Java database; this scan downloads one."
+          fi
+        fi

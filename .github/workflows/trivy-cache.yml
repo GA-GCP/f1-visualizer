@@ -1,0 +1,83 @@
+# ==========================================
+# Trivy databases — daily refresh
+# ==========================================
+# Every Trivy scan needs the vulnerability database and, for jars, the Java
+# database: several gigabytes between them once unpacked. Downloaded per scan,
+# that is minutes of every backend PR, and the registries that serve them
+# rate-limit.
+#
+# This downloads both once a day on main and saves them to the Actions cache,
+# where every PR can restore them (.github/actions/trivy-db) but none can
+# overwrite them: a PR's own cache entries are visible to that PR alone, while
+# main's are visible to all. Scans skip the download when the copy they
+# restored is under three days old, and fetch a fresh one otherwise.
+#
+# Uses the same pinned Trivy image as the scans, so the database schema always
+# matches the scanner reading it.
+name: Trivy databases
+
+on:
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: trivy-cache
+  cancel-in-progress: false
+
+env:
+  TRIVY_IMAGE: aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+
+jobs:
+  refresh:
+    name: Refresh the Trivy databases
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      # gh cache list / delete.
+      actions: write
+    steps:
+      - name: Download
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.cache/trivy"
+          for what in --download-db-only --download-java-db-only; do
+            docker run --rm --user "$(id -u):$(id -g)" \
+              -e HOME=/tmp -e TRIVY_CACHE_DIR=/cache \
+              -v "$HOME/.cache/trivy:/cache" \
+              "$TRIVY_IMAGE" image "$what" --no-progress
+          done
+          du -sh "$HOME/.cache/trivy"/*
+
+      # One entry per run, keyed by run ID, so the restore's prefix match always
+      # finds the newest.
+      - name: Save the vulnerability database
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/trivy/db
+          key: trivy-db-${{ github.run_id }}
+
+      - name: Save the Java database
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/trivy/java-db
+          key: trivy-java-db-${{ github.run_id }}
+
+      # Without this, a year of daily gigabyte entries would push everything
+      # else out of the repository's 10 GB cache.
+      - name: Delete the older copies
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          for prefix in trivy-db- trivy-java-db-; do
+            gh cache list --repo "$GITHUB_REPOSITORY" --ref refs/heads/main \
+              --key "$prefix" --limit 100 --json id,key \
+              --jq ".[] | select(.key != \"$prefix$RUN_ID\") | select(.key | startswith(\"$prefix\")) | .id" |
+            while read -r id; do
+              gh cache delete --repo "$GITHUB_REPOSITORY" "$id"
+            done
+          done

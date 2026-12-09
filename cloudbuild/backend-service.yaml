@@ -17,6 +17,22 @@ substitutions:
   _MODULE: ''
   _IMAGE: ''
   _SERVICE: ''
+  # Step images, pinned by digest and declared once, as cloudbuild/frontend.yaml
+  # and cloudbuild/infrastructure.yaml declare theirs. A tag-pinned step image
+  # runs whatever was last pushed under that tag, with this pipeline's deploy
+  # identity, and two builds of one commit can then differ with no diff here
+  # to explain why. The tag is kept beside the digest for readability; the
+  # digest is what resolves.
+  #
+  # _JDK_IMAGE is the image backend/Dockerfile builds in. Dependabot moves the
+  # Dockerfile's pin and dependabot-automation.yml moves this one with it;
+  # check_pins.py fails a PR in which they differ. The other three are shared
+  # with the frontend and infrastructure pipelines, must match them, and are
+  # watched by pinned-versions.yml.
+  _JDK_IMAGE: 'eclipse-temurin:25.0.5.1_2-jdk@sha256:eb239215d8ac266fa3bee3a79b24274dcfb53ce7e762d24d2147685435b1aaec'
+  _CLOUD_SDK_IMAGE: 'gcr.io/google.com/cloudsdktool/cloud-sdk:595.0.0@sha256:f2276a9305b41f79068662663acb222d9ab0bd8af081059dfccf3e6700b9b868'
+  _TRIVY_IMAGE: 'aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36'
+  _DOCKER_IMAGE: 'gcr.io/cloud-builders/docker@sha256:3aec31447a9396fe31802f3fcc2f12ce5898070fc501bb6a2b91932d6686b8b0'
 
 options:
   logging: CLOUD_LOGGING_ONLY
@@ -24,7 +40,7 @@ options:
 steps:
   # 1. Fail early and legibly if a trigger forgot a substitution, rather than
   #    building `-pl ''` and producing a confusing Maven error.
-  - name: 'gcr.io/cloud-builders/gcloud'
+  - name: '${_CLOUD_SDK_IMAGE}'
     id: 'check-substitutions'
     entrypoint: 'bash'
     args:
@@ -42,7 +58,12 @@ steps:
   # 2. Scoped Maven build + verify (only this module and its dependencies).
   #    `verify`, not `package`: coverage, formatting and the enforcer bind there,
   #    and `package` stops short of all of them (T3).
-  - name: 'maven:3.9.16-eclipse-temurin-25'
+  #
+  #    The JDK image rather than a Maven one: ./mvnw brings the Maven release
+  #    .mvn/wrapper pins, so the image only has to supply Java, and using the
+  #    Dockerfile's builder image means this, a local image build and CI all
+  #    compile with one JDK.
+  - name: '${_JDK_IMAGE}'
     id: 'build-and-test'
     entrypoint: './mvnw'
     args:
@@ -56,7 +77,7 @@ steps:
     dir: 'backend'
 
   # 3. Extract Spring Boot JAR layers
-  - name: 'eclipse-temurin:25-jdk'
+  - name: '${_JDK_IMAGE}'
     id: 'extract-layers'
     entrypoint: 'bash'
     args:
@@ -71,7 +92,7 @@ steps:
           extract --layers --launcher --destination /workspace/staging
 
   # 4. Trivy filesystem security scan
-  - name: 'aquasec/trivy:0.74.0'
+  - name: '${_TRIVY_IMAGE}'
     id: 'security-scan'
     args:
       - 'filesystem'
@@ -89,7 +110,7 @@ steps:
   # per service across all three environments — a dev build was the newest
   # `:latest` that a prod infrastructure apply would pick up. The frontend was
   # given `latest-<env>` in 28c004b; this is the backend half of the same fix.
-  - name: 'gcr.io/cloud-builders/docker'
+  - name: '${_DOCKER_IMAGE}'
     id: 'build-push-image'
     entrypoint: 'bash'
     args:
@@ -112,7 +133,7 @@ steps:
         docker push "$$IMAGE:latest-${_ENV}"
 
   # 6. Deploy to Cloud Run (immutable SHA tag)
-  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk:584.0.0'
+  - name: '${_CLOUD_SDK_IMAGE}'
     id: 'deploy'
     entrypoint: 'gcloud'
     args:

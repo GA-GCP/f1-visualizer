@@ -100,7 +100,9 @@ jobs:
             const paths = files.map((f) => f.filename);
 
             const AREAS = {
-              backend: [/^backend\//, /^cloudbuild\/backend-service\.yaml$/],
+              // The REST contracts under docs/api are read by each service's
+              // OpenApiDocumentTest, so an edit to one is a backend change.
+              backend: [/^backend\//, /^cloudbuild\/backend-service\.yaml$/, /^docs\/api\/.*\.json$/],
               frontend: [/^frontend\//, /^cloudbuild\/frontend\.yaml$/],
               infrastructure: [
                 /^infrastructure\//,

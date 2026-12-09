@@ -19,16 +19,17 @@ allowBuilds:
 
 # `parent>child` pins `child` only where `parent` depends on it.
 #
+# micromatch>picomatch matches nothing, and pnpm warns as much whenever it
+# resolves: micromatch left the tree with @types/jest-image-snapshot (05a751d).
+# It stays as a guard, so a micromatch that comes back gets picomatch 2.3.2 or
+# above, out of the two advisories d40fe4c cleared.
+#
 # The minimatch entries keep every copy of minimatch at 11.0.1 or above, out of
-# GHSA-g3hv-75wg-m249. Three consumers cannot take minimatch 11 as is and get
-# the shim in shims/minimatch-compat instead; its README says why and when this
-# can go.
+# GHSA-g3hv-75wg-m249. The consumers not listed ask for 11 themselves; the two
+# listed cannot take 11 as is and get the shim in shims/minimatch-compat
+# instead. Its README says why, and when each entry can go.
 overrides:
   vite: ^8.4.2
   micromatch>picomatch: ^2.3.2
-  eslint>minimatch: ^11.0.3
-  '@eslint/config-array>minimatch': ^11.0.3
-  '@typescript-eslint/typescript-estree>minimatch': ^11.0.3
-  eslint-plugin-import-x>minimatch: file:./shims/minimatch-compat
   eslint-plugin-jsx-a11y>minimatch: file:./shims/minimatch-compat
   eslint-plugin-react>minimatch: file:./shims/minimatch-compat

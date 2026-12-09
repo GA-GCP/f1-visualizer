@@ -184,10 +184,6 @@ settings:
 overrides:
   vite: ^8.4.2
   micromatch>picomatch: ^2.3.2
-  eslint>minimatch: ^11.0.3
-  '@eslint/config-array>minimatch': ^11.0.3
-  '@typescript-eslint/typescript-estree>minimatch': ^11.0.3
-  eslint-plugin-import-x>minimatch: file:./shims/minimatch-compat
   eslint-plugin-jsx-a11y>minimatch: file:./shims/minimatch-compat
   eslint-plugin-react>minimatch: file:./shims/minimatch-compat
 
@@ -5149,7 +5145,7 @@ snapshots:
       eslint: 10.16.0(supports-color@7.2.0)
       eslint-import-context: 0.2.2(@typescript-eslint/utils@8.75.0(@typescript/typescript6@6.0.2)(eslint@10.16.0(supports-color@7.2.0))(supports-color@7.2.0)(typescript@7.0.2))(unrs-resolver@1.13.0)
       is-glob: 4.0.3
-      minimatch: minimatch-compat@file:shims/minimatch-compat
+      minimatch: 11.0.11
       semver: 7.8.6
       stable-hash-x: 0.2.0
       unrs-resolver: 1.13.0

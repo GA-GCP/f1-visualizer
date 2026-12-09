@@ -335,13 +335,14 @@ The real-time pipeline is the core of the platform — a four-hop event-driven c
 | | Terragrunt | 1.2.4 | DRY configuration wrapper with dependency orchestration |
 | | Google provider | 8.2 | Lock-file pinned in every module |
 | **CI/CD** | Cloud Build | — | 7 path-filtered triggers over 3 pipeline definitions (build, scan, deploy) |
-| | GitHub Actions | — | PR quality gates: 9 jobs (lint, test, e2e, image build, validate, plan, Semgrep, workflow lint) |
-| | Dependabot | — | Weekly updates across npm, Maven, Docker (×2), GitHub Actions and Terraform |
+| | GitHub Actions | — | PR Checks on every PR, every push to `main` and weekly: 12 jobs behind one required check (lint, test, e2e, image build, validate, plan, Semgrep, workflow lint, pin agreement, commit messages, dependency review) |
+| | Dependabot | — | Weekly updates after a 7-day cooldown across npm, Maven, Docker (×2), GitHub Actions, OpenTofu providers and pre-commit hooks; security updates grouped |
 | | Cloud Build Docker builder | — | Layer-cached image builds (replaced Kaniko, archived upstream) |
-| | Trivy | 0.74 | Container filesystem scanning and IaC static analysis (replaced tfsec, retired upstream) |
+| | Trivy | 0.77 | Dependency, image and IaC scanning — one pinned image in PR Checks and every pipeline (replaced tfsec, retired upstream) |
 | | Conftest / OPA | 0.71 | Policy checks against the rendered plan |
-| | Semgrep | — | Project-specific rules for Java, TypeScript and Terraform, tested against their own fixtures |
-| | tflint | 0.64 | Terraform linting with the Google ruleset (0.40) |
+| | Semgrep | 1.188 | Project-specific rules for Java, TypeScript and Terraform, tested against their own fixtures, plus the community rulesets; a weekly full scan feeds code scanning |
+| | tflint | 0.66 | Terraform linting with the Google ruleset (0.41) |
+| | OpenSSF Scorecard | 2.6 | Weekly scoring of the repository's own practices, into code scanning |
 | **Container** | Distroless | Java 25, Debian 13 | Minimal backend runtime (no shell, no package manager) |
 | | nginx-unprivileged | 1.31, Alpine (slim) | Lightweight frontend serving with SPA routing and security headers |
 
@@ -453,11 +454,20 @@ f1-visualizer/
 |   +-- screenshots/                            # Captured from the built bundle through the e2e stand-ins
 |
 +-- .github/
+|   +-- actions/                                # Composite actions the workflows share
+|   |   +-- setup-iac/                          # OpenTofu and Terragrunt at the .mise.toml versions
+|   |   +-- trivy-db/                           # Restores the Trivy databases main keeps fresh
+|   +-- scripts/                                # check_pins.py, pinned_versions.py, plan_summary.py
 |   +-- workflows/
-|   |   +-- pr-checks.yml                       # 9 PR jobs, including a real plan, Semgrep and workflow lint
-|   |   +-- semgrep-scheduled.yml               # Weekly: full-repository Semgrep scan
+|   |   +-- pr-checks.yml                       # PRs, main and weekly: 12 jobs behind one required check
+|   |   +-- semgrep-scheduled.yml               # Weekly: full-repository Semgrep scan, to code scanning
 |   |   +-- pinned-versions.yml                 # Weekly: the pins no ecosystem watches
-|   +-- dependabot.yml                          # 6 ecosystems, weekly
+|   |   +-- trivy-cache.yml                     # Daily: Trivy's databases, cached for every scan
+|   |   +-- dependabot-automation.yml           # Cloud Build pin sync and auto-merge for Dependabot PRs
+|   |   +-- dependency-submission.yml           # The resolved Maven tree, for the dependency graph
+|   |   +-- scorecard.yml                       # Weekly: OpenSSF Scorecard, to code scanning
+|   +-- actionlint.yaml                         # The ubuntu-26.04 runner label, for actionlint
+|   +-- dependabot.yml                          # 7 ecosystems, weekly, 7-day cooldown
 |   +-- CODEOWNERS / pull_request_template.md
 |
 +-- .semgrep/                                   # Project-specific Semgrep rules, each with a fixture it must flag
@@ -814,18 +824,21 @@ The CI/CD system operates across two layers: **GitHub Actions** for fast PR vali
 Pull Request to main                        Promotion to env branch (dev/uat/prod)
     |                                             |
     v                                             v
-GitHub Actions (9 jobs)                     Cloud Build (7 path-filtered triggers,
+GitHub Actions (PR Checks)                  Cloud Build (7 path-filtered triggers,
     |                                        3 pipeline definitions)
     +-- Detect changed areas (gates the rest)     |
     +-- Backend                                   +-- backend-service.yaml  (x5,
     +-- Frontend                                  |   one trigger per service)
     +-- Frontend E2E (needs: frontend)            +-- frontend.yaml
-    +-- Frontend images (needs: frontend)         |
+    +-- Frontend images                           |
     +-- Infrastructure static checks              +-- infrastructure.yaml
     +-- Infrastructure plan (needs: above,
     |   one job per environment, WIF)
     +-- Semgrep (project rules, tested first)
     +-- Workflow lint (actionlint, zizmor)
+    +-- Pinned versions agree
+    +-- Commit messages, dependency review (PRs)
+    +-- PR Checks result (the one required check)
 ```
 
 The five backend services share one pipeline definition: the triggers differ only
@@ -833,19 +846,23 @@ in three substitutions. The API Gateway pipeline is gone with the gateway itself
 
 ### PR Quality Gates (GitHub Actions)
 
-Every pull request targeting `main` runs the jobs whose paths changed:
+Every pull request targeting `main` runs the jobs whose paths changed; every push to `main`, and a weekly run, run all of them. Branch protection requires a single check, **PR Checks result**, which passes only when every job passed or was skipped as not applicable:
 
 | Job | Steps | Purpose |
 |-----|-------|---------|
 | **Detect changed areas** | path filter over backend, frontend, infrastructure, workflows | Every other job is gated on its output, so a README change does not run a Maven build |
-| **Backend** | `./mvnw -B clean verify`, Trivy filesystem scan, SBOM upload | The whole reactor through `verify`, which is the phase every check binds to — `package` stops short of all of them |
-| **Frontend** | `pnpm audit`, `format:check`, `lint`, `typecheck`, `test:coverage`, `build`, `size` | Lint, types, coverage thresholds and a gzipped bundle budget |
+| **Backend** | `./mvnw -B clean verify`, coverage summary, Trivy filesystem and image scans, SBOM upload | The whole reactor through `verify`, which is the phase every check binds to — `package` stops short of all of them |
+| **Frontend** | `pnpm audit`, `format:check`, `lint`, `typecheck`, `test:coverage` with a coverage summary, `build`, `size` | Lint, types, coverage thresholds and a gzipped bundle budget |
 | **Frontend E2E** | Selenium WebDriver in Chrome, desktop and Pixel 7, axe at both | The only layer exercising the Auth0 redirect, real STOMP frames and canvas resize |
-| **Frontend images** | The base-image pins and the pnpm pins checked to agree across `package.json`, the lockfile, both Dockerfiles and `cloudbuild/frontend.yaml`, the node steps of `cloudbuild/frontend.yaml` replayed in their own image, then `Dockerfile.ci` built, smoke-tested and Trivy-scanned, then the local `Dockerfile` built | The other frontend jobs bring their own Node, so only this one sees the image Cloud Build runs in — which is how a node image without the package manager the pipeline ran once broke every deploy while PRs stayed green |
+| **Frontend images** | The node steps of `cloudbuild/frontend.yaml` replayed in their own image, then `Dockerfile.ci` built, smoke-tested and Trivy-scanned, then the local `Dockerfile` built | The other frontend jobs bring their own Node, so only this one sees the image Cloud Build runs in — which is how a node image without the package manager the pipeline ran once broke every deploy while PRs stayed green |
 | **Infrastructure static checks** | `tofu fmt`, `terragrunt hcl fmt`, module validate with `-lockfile=readonly`, `terragrunt hcl validate --inputs --strict`, `tflint`, Trivy | Formatting, undeclared inputs and provider drift, all of which used to reach `main` green |
-| **Infrastructure plan** | `terragrunt run --all -- plan` per environment, posted as a PR comment | The plan a reviewer approves. It runs through Workload Identity Federation as a read-only planner — no service-account key, and it cannot apply |
-| **Semgrep** | `semgrep --test .semgrep`, then `semgrep scan --config=.semgrep` | Invariants no off-the-shelf linter knows — BigQuery query guardrails, Spring boundary rules, the frontend config boundary, React XSS sinks, IAM and image rules in Terraform — each rule shipped with the fixture it must flag |
-| **Workflow lint** | actionlint (checksum-verified download), zizmor | The workflows themselves: expression and shell errors, and the supply-chain postures zizmor checks for |
+| **Infrastructure plan** | `terragrunt run --all -- plan` per environment, summarised in one PR comment | The plan a reviewer approves: each resource that changes and how, and never a value. It runs through Workload Identity Federation as a read-only planner — no service-account key, and it cannot apply |
+| **Semgrep** | `semgrep --test .semgrep`, then a diff-aware `semgrep scan` with the project rules and the community rulesets, new findings commented on the PR | Invariants no off-the-shelf linter knows — BigQuery query guardrails, Spring boundary rules, the frontend config boundary, React XSS sinks, IAM and image rules in Terraform — each rule shipped with the fixture it must flag |
+| **Workflow lint** | actionlint (checksum-verified download), zizmor (pinned image) | The workflows, the composite actions and `dependabot.yml`: expression and shell errors, and the supply-chain postures zizmor checks for |
+| **Pinned versions agree** | `.github/scripts/check_pins.py` | Every image, tool and runner pinned in more than one file is pinned identically: a Dockerfile and its Cloud Build copy, the pipelines' shared step images, `.mise.toml` and the infrastructure pipeline, the four pnpm pins |
+| **Commit messages** | Conventional Commits subject check (PRs only) | Each commit lands on `main` as written, so its type and scope are checked before review |
+| **Dependency review** | `actions/dependency-review-action` (PRs only) | Fails on a dependency the PR adds or moves with a high or critical advisory, and names the change that brought it in |
+| **PR Checks result** | Every job above | The one required check: a skipped job passes, a failed or cancelled one does not |
 
 ### Environment Pipelines (Cloud Build)
 
@@ -933,7 +950,7 @@ what has no variable in it. In prod, step 7 waits for manual approval.
 
 - **Apply the Plan That Was Reviewed** — The infrastructure pipeline writes each unit's plan to a file and applies that file, rather than running `apply -auto-approve`, which re-plans. The apply cannot differ from the plan in the log, and in prod it waits for manual approval first.
 
-- **Pinned, and Watched** — Step images are pinned by digest, tool downloads are verified against the checksums published with their release, and every action is pinned to a commit. Dependabot covers npm, Maven, both Docker directories, GitHub Actions and Terraform weekly; `pinned-versions.yml` opens an issue on Monday for what Dependabot cannot see — the OpenTofu, Terragrunt, tflint, Google-ruleset, conftest, actionlint, zizmor and pnpm pins, and any step image whose digest has moved.
+- **Pinned, and Watched** — Step images are pinned by digest, tool downloads are verified against the checksums published with their release, and every action is pinned to a commit. Dependabot covers npm, Maven, both Docker directories, GitHub Actions, OpenTofu providers and pre-commit hooks weekly, each after a seven-day cooldown, and `dependabot-automation.yml` moves the Cloud Build copy of a Dockerfile's base image along with it. `pinned-versions.yml` opens an issue on Monday for what Dependabot cannot see — the OpenTofu, Terragrunt, tflint, Google-ruleset, actionlint, pnpm and Maven pins, any pinned image with a newer release or a re-pushed digest, and the runner image — and `check_pins.py` fails any PR in which two copies of one pin disagree.
 
 ---
 
@@ -1040,15 +1057,16 @@ cd frontend && pnpm vitest
 
 Tests execute at two stages in the delivery pipeline:
 
-1. **PR Quality Gate (GitHub Actions)** — Nine jobs, gated on which paths changed, run on every pull request to `main`:
-   - Backend: `./mvnw -B clean verify` (the whole reactor through the phase the checks bind to), Trivy filesystem scan, SBOM upload
+1. **PR Quality Gate (GitHub Actions)** — Twelve jobs, gated on which paths changed, run on every pull request to `main`, and all of them on every push to `main` and weekly; one required check, **PR Checks result**, stands for them all:
+   - Backend: `./mvnw -B clean verify` (the whole reactor through the phase the checks bind to), coverage summary, Trivy filesystem and image scans, SBOM upload
    - Frontend: audit, format, lint, typecheck, coverage, build, bundle budget
    - Frontend E2E: Selenium WebDriver across a desktop and a Pixel 7, axe at both
-   - Frontend images: the base-image pins checked to agree, Cloud Build's node steps replayed as written, the production image built, smoke-tested and scanned, the local image built
+   - Frontend images: Cloud Build's node steps replayed as written, the production image built, smoke-tested and scanned, the local image built
    - Infrastructure static checks: formatting, module and input validation, tflint, Trivy
-   - Infrastructure plan: a real `terragrunt plan` per environment, commented on the PR
-   - Semgrep: the project's own rules, after their fixtures prove each rule still fires
-   - Workflow lint: actionlint and zizmor over the workflows themselves
+   - Infrastructure plan: a real `terragrunt plan` per environment, summarised on the PR
+   - Semgrep: the project's own rules, after their fixtures prove each rule still fires, and the community rulesets
+   - Workflow lint: actionlint and zizmor over the workflows, the composite actions and `dependabot.yml`
+   - Pinned versions agree, commit messages and dependency review
 
 2. **Deployment Pipeline (Cloud Build)** — Tests re-run as part of each service's build-scan-deploy pipeline on environment branches (`dev`, `uat`, `prod`). The frontend pipeline additionally installs native C++ dependencies (Cairo, Pango, Python, g++) on Alpine Linux to support the `canvas` package required by the visual regression test suite.
 
@@ -1072,9 +1090,9 @@ Security is enforced at every layer of the stack:
 | **Audit** | Data Access logs | Secret Manager, Firestore and BigQuery reads and writes are recorded, with 90-day retention |
 | **Secrets** | Secret Manager | Credentials are declared in IaC and their values added out of band, so they never enter state; each is granted to the one or two accounts that consume it |
 | **Container Hardening** | Distroless Images | No shell, no package manager — minimal attack surface; nginx runs unprivileged with CSP, HSTS, COOP/CORP and a Permissions-Policy |
-| **Supply Chain** | Pins and checksums | Step images pinned by digest, tool downloads checksum-verified, actions pinned to commits, `--frozen-lockfile`, a high/critical `pnpm audit` gate, CycloneDX SBOMs, Dependabot weekly and a pin watcher for the rest |
+| **Supply Chain** | Pins and checksums | Step images pinned by digest, tool downloads checksum-verified, actions pinned to commits, `--frozen-lockfile`, a high/critical `pnpm audit` gate, Dependency Review on every PR, CycloneDX SBOMs, Dependabot weekly after a cooldown, a pin watcher for the rest, and OpenSSF Scorecard weekly |
 | **IaC Scanning** | Trivy + Conftest | Scanned against the rendered plan, where the values are resolved, plus a policy layer encoding the rules from the [2026-09-09 audit](docs/audits/2026-09-09-infrastructure-audit.md) |
-| **Image Scanning** | Trivy | Filesystem vulnerability scan on every backend build |
+| **Image Scanning** | Trivy | Dependency and image scans on every PR, and again in every deploy pipeline, from one pinned Trivy image |
 | **Session Policy** | Stateless | No server-side sessions; CSRF disabled (JWT-only auth) |
 | **CORS** | Edge preflight | The load balancer answers OPTIONS with a 204 per path rule, which removes the retry cascade a failed preflight used to cause; Spring CORS remains for the origin |
 

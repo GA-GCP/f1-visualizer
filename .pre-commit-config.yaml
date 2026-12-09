@@ -21,7 +21,7 @@ repos:
       - id: check-merge-conflict
 
   - repo: https://github.com/antonbabenko/pre-commit-terraform
-    rev: v1.109.5
+    rev: v1.109.6
     hooks:
       # OpenTofu is a drop-in for these; the hooks shell out to `terraform` by
       # name, so set TERRAFORM_BINARY=tofu or keep a `terraform` shim on PATH.

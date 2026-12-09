@@ -497,12 +497,15 @@ jobs:
   # scans the image production serves from the dist/ they produced, and finally
   # builds the local frontend/Dockerfile.
   #
-  # `needs: frontend` for the same reason as E2E: the replay re-runs lint and the
-  # unit suite, and a failure there should read as one failure, not three.
+  # Beside the frontend job rather than after it. This is the longest frontend
+  # job, about two and a half minutes, and waiting for lint and the unit suite
+  # first added their minute or so to every frontend PR's wait. The replay
+  # re-runs lint and the unit suite, so a failure there now shows in both jobs,
+  # which is the cheaper of the two costs.
   frontend-images:
     name: Frontend Images
     runs-on: ubuntu-26.04
-    needs: [changes, frontend]
+    needs: changes
     if: ${{ needs.changes.outputs.frontend == 'true' }}
     timeout-minutes: 25
     permissions:

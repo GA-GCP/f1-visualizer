@@ -81,33 +81,71 @@
                             <outputDirectory>${project.build.directory}/site/jacoco-aggregate</outputDirectory>
                         </configuration>
                     </execution>
+                </executions>
+            </plugin>
+
+            <!--
+              The floor. jacoco:check has no aggregate form: it reads one
+              module's classes against that module's execution data, so here,
+              in a module with neither, it skipped itself on every build and
+              the floor was never checked. JaCoCo's Ant report task takes every
+              module's classes and execution data at once and applies the same
+              rules, so it checks the totals the aggregate report shows. It
+              runs after that report, so the report is on disk even when the
+              floor fails the build.
+
+              Every module sits beside this one, which is how the task finds
+              them. A new module still has to be added as a dependency above,
+              so that it builds first and the aggregate report includes it.
+
+              With no execution data at all, the tests did not run
+              (-DskipTests), and there is nothing to measure: the check says
+              so in a warning and passes.
+            -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-antrun-plugin</artifactId>
+                <dependencies>
+                    <!-- On the plugin's version: the Ant tasks read the
+                         execution data the plugin's agent wrote. -->
+                    <dependency>
+                        <groupId>org.jacoco</groupId>
+                        <artifactId>org.jacoco.ant</artifactId>
+                        <version>${jacoco-maven-plugin.version}</version>
+                    </dependency>
+                </dependencies>
+                <executions>
                     <execution>
-                        <id>aggregate-check</id>
+                        <id>coverage-floor</id>
                         <phase>verify</phase>
                         <goals>
-                            <goal>check</goal>
+                            <goal>run</goal>
                         </goals>
                         <configuration>
-                            <dataFileIncludes>
-                                <dataFileInclude>**/target/jacoco.exec</dataFileInclude>
-                            </dataFileIncludes>
-                            <rules>
-                                <rule>
-                                    <element>BUNDLE</element>
-                                    <limits>
-                                        <limit>
-                                            <counter>LINE</counter>
-                                            <value>COVEREDRATIO</value>
-                                            <minimum>${jacoco.line.coverage}</minimum>
-                                        </limit>
-                                        <limit>
-                                            <counter>BRANCH</counter>
-                                            <value>COVEREDRATIO</value>
-                                            <minimum>${jacoco.branch.coverage}</minimum>
-                                        </limit>
-                                    </limits>
-                                </rule>
-                            </rules>
+                            <target xmlns:jacoco="antlib:org.jacoco.ant" xmlns:if="ant:if" xmlns:unless="ant:unless">
+                                <taskdef uri="antlib:org.jacoco.ant" resource="org/jacoco/ant/antlib.xml" classpathref="maven.plugin.classpath"/>
+                                <fileset id="execution-data" dir="${project.basedir}/.." includes="*/target/jacoco.exec"/>
+                                <condition property="no-execution-data">
+                                    <resourcecount refid="execution-data" count="0"/>
+                                </condition>
+                                <echo if:set="no-execution-data" message="Coverage floor not checked: no module has execution data, so the tests did not run."/>
+                                <jacoco:report unless:set="no-execution-data">
+                                    <executiondata>
+                                        <resources refid="execution-data"/>
+                                    </executiondata>
+                                    <structure name="backend">
+                                        <classfiles>
+                                            <fileset dir="${project.basedir}/.." includes="*/target/classes/**/*.class"/>
+                                        </classfiles>
+                                    </structure>
+                                    <check failonviolation="true">
+                                        <rule element="BUNDLE">
+                                            <limit counter="LINE" value="COVEREDRATIO" minimum="${jacoco.line.coverage}"/>
+                                            <limit counter="BRANCH" value="COVEREDRATIO" minimum="${jacoco.branch.coverage}"/>
+                                        </rule>
+                                    </check>
+                                </jacoco:report>
+                            </target>
                         </configuration>
                     </execution>
                 </executions>

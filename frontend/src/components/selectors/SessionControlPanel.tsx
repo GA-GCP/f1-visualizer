@@ -80,9 +80,10 @@ const SessionControlPanel: React.FC<SessionControlPanelProps> = ({
         } catch (error) {
             log.error('Failed to start the simulation', error);
             onError?.('SIMULATION FAILED: Could not start historical replay.');
-        } finally {
-            setIsLoading(false);
         }
+        // Not in a `finally`, which React Compiler cannot compile. The catch
+        // handles every failure, so this runs either way.
+        setIsLoading(false);
     };
 
     return (

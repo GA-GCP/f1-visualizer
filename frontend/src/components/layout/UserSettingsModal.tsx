@@ -81,9 +81,10 @@ const UserSettingsModal: React.FC<UserSettingsModalProps> = ({ open, onClose }) 
         } catch (e) {
             log.error('Failed to save preferences', e);
             setErrorMsg('Failed to save preferences. Please try again.');
-        } finally {
-            setIsSaving(false);
         }
+        // Not in a `finally`, which React Compiler cannot compile. The catch
+        // handles every failure, so this runs either way.
+        setIsSaving(false);
     };
 
     return (

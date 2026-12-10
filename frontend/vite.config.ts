@@ -10,6 +10,9 @@ export default defineConfig({
   // the rolldown pipeline has no Babel in it, and adding one back for this would
   // cost more build time than the compiler saves at runtime.
   //
+  // The installed `oxc-transform-react` is newer than the range the plugin
+  // declares for it, on purpose: pnpm-workspace.yaml says why.
+  //
   // It auto-memoises the render-identity churn that the manual useMemo/useCallback
   // in RaceSimulator and VersusMode only partly covered — inline handlers, `sx`
   // object literals, unmemoised children. Those manual memos are kept: the
@@ -17,9 +20,10 @@ export default defineConfig({
   // them, so a hand-written dependency array that disagrees with the code is now
   // a build error instead of a stale render.
   //
-  // `logDiagnostics` surfaces the components the compiler declined to compile.
+  // `reportDiagnostics` surfaces the components the compiler declined to
+  // compile.
   plugins: [
-    react({ compiler: { logDiagnostics: true } }),
+    react({ compiler: { reportDiagnostics: true } }),
     {
       // The same version buildInfo.ts publishes to the console and
       // window.__F1V__, in a form readable without running any JavaScript —

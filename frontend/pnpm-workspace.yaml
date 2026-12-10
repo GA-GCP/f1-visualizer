@@ -29,7 +29,28 @@ allowBuilds:
 # listed cannot take 11 as is and get the shim in shims/minimatch-compat
 # instead. Its README says why, and when each entry can go.
 overrides:
-  vite: ^8.4.2
   micromatch>picomatch: ^2.3.2
   eslint-plugin-jsx-a11y>minimatch: file:./shims/minimatch-compat
   eslint-plugin-react>minimatch: file:./shims/minimatch-compat
+
+# Peer dependencies. An install that resolves reports peer dependency issues,
+# and `pnpm peers check` lists them; `pnpm install --frozen-lockfile`, as CI
+# runs it, skips resolution and reports nothing. Three are known, and none is
+# fixed by changing a version here:
+#
+# - @vitejs/plugin-react declares oxc-transform-react >=0.152.0 <0.157.0, and
+#   0.158.0 is installed. 0.157 fixed a React Compiler cache guard that read a
+#   member of nullable state and threw on the first render
+#   (oxc-project/oxc#27070), so going back to 0.156 to quiet the warning would
+#   bring that back. The plugin calls only `transform`, whose options 0.158
+#   still takes, and the build still emits compiled components. This clears
+#   when the plugin widens its range: vitejs/vite-plugin-react#1437.
+# - eslint-plugin-react and eslint-plugin-jsx-a11y declare eslint up to 9, and
+#   10 is installed. Both are on their latest releases and `pnpm lint` passes
+#   on 10; eslint.config.js works around the break in eslint-plugin-react's
+#   version detection. This clears with releases that declare 10.
+# - @typescript-eslint/typescript-estree has an optional peer on a TypeScript
+#   7.1 build installed as @typescript/native, for an experimental backend
+#   this project does not turn on. The @typescript/native here is TypeScript
+#   7.0, for `tsc`; README.md says why. This clears when it moves to 7.1 or is
+#   removed.

@@ -106,13 +106,19 @@
         <findsecbugs.version>1.14.0</findsecbugs.version>
         <spotbugs-annotations.version>4.10.5</spotbugs-annotations.version>
         <!--
-          T3: today's coverage, to be ratcheted. A floor that starts where the
-          suite already is cannot be argued with and cannot regress. Checked
-          across the reactor by the f1v-coverage module, not per module: most of
-          commons is exercised by the services that use it.
+          T3: the coverage floor. Checked across the reactor by the
+          f1v-coverage module, not per module: most of commons is exercised by
+          the services that use it.
+
+          Set roughly a point under the coverage of a build without Docker,
+          76.1% of lines and 65.0% of branches, so that build passes too: it
+          skips ReplayRedisIntegrationTest, which CI runs (77.8% and 68.0%).
+          A floor with no slack fails on an honest refactor and gets lowered.
+          Raise it as coverage rises, measuring without Docker: CI's coverage
+          summary shows the higher numbers.
         -->
-        <jacoco.line.coverage>0.70</jacoco.line.coverage>
-        <jacoco.branch.coverage>0.60</jacoco.branch.coverage>
+        <jacoco.line.coverage>0.75</jacoco.line.coverage>
+        <jacoco.branch.coverage>0.64</jacoco.branch.coverage>
         <!-- Above Boot's 1.18.46, which does not support JDK 25. -->
         <lombok.version>1.18.48</lombok.version>
     </properties>

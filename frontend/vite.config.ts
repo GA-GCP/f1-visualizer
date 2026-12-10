@@ -10,6 +10,9 @@ export default defineConfig({
   // the rolldown pipeline has no Babel in it, and adding one back for this would
   // cost more build time than the compiler saves at runtime.
   //
+  // The installed `oxc-transform-react` is newer than the range the plugin
+  // declares for it, on purpose: pnpm-workspace.yaml says why.
+  //
   // It auto-memoises the render-identity churn that the manual useMemo/useCallback
   // in RaceSimulator and VersusMode only partly covered — inline handlers, `sx`
   // object literals, unmemoised children. Those manual memos are kept: the

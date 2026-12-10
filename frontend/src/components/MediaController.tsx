@@ -69,9 +69,10 @@ const MediaController: React.FC<MediaControllerProps> = ({ onSeek }) => {
             setIsPlaying(!isPlaying);
         } catch {
             log.error('Playback command failed');
-        } finally {
-            setIsPending(false);
         }
+        // Not in a `finally`, which React Compiler cannot compile. The catch
+        // handles every failure, so this runs either way.
+        setIsPending(false);
     };
 
     const handleSeekChange = (_: Event, newValue: number | number[]) => {

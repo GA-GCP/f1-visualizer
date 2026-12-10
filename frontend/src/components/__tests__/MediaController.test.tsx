@@ -1,6 +1,7 @@
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'; // <-- 'act' imported here
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { playSimulation, pauseSimulation, seekSimulation } from '@/api/ingestionApi';
+import { deferred } from '@/test/deferred';
 import MediaController from '../MediaController';
 
 // Mock the API calls (mockResolvedValue ensures the await inside the component finishes)
@@ -79,5 +80,30 @@ describe('MediaController', () => {
 
         expect(onSeek).toHaveBeenCalled();
         expect(callOrder.indexOf('onSeek')).toBeLessThan(callOrder.indexOf('seekSimulation'));
+    });
+
+    it('clears the busy state when a request fails, and again when one succeeds', async () => {
+        const failing = deferred();
+        vi.mocked(pauseSimulation).mockReturnValueOnce(failing.promise);
+        render(<MediaController />);
+        const toggleBtn = screen.getByRole('button', { name: /pause simulation/i });
+
+        fireEvent.click(toggleBtn);
+        expect(toggleBtn).toHaveAttribute('aria-busy', 'true');
+
+        await act(async () => {
+            failing.reject(new Error('Network Error'));
+        });
+        expect(toggleBtn).toHaveAttribute('aria-busy', 'false');
+        // The pause never reached the server, so the control still offers it.
+        expect(toggleBtn).toHaveAccessibleName(/pause simulation/i);
+
+        // The re-entry guard has let go, so the next press is sent.
+        await act(async () => {
+            fireEvent.click(toggleBtn);
+        });
+        expect(pauseSimulation).toHaveBeenCalledTimes(2);
+        expect(toggleBtn).toHaveAttribute('aria-busy', 'false');
+        expect(toggleBtn).toHaveAccessibleName(/play simulation/i);
     });
 });

@@ -620,7 +620,7 @@ Authentication flows through Auth0 with two parallel paths:
 
 - **Auto-retry Error Boundary** — A rendering error is retried in place up to 3 times, 2 seconds apart; a tree that then renders cleanly for 30 seconds earns its retry budget back.
 
-- **React Compiler** — Components are compiled by the React Compiler through `@vitejs/plugin-react`, so memoization is automatic rather than hand-placed; the measured cost is recorded in `.size-limit.js`.
+- **React Compiler** — Components are compiled by the React Compiler through `@vitejs/plugin-react`, so memoization is automatic rather than hand-placed. A component the compiler cannot compile fails the build rather than quietly going without; the measured cost is recorded in `.size-limit.js`.
 
 ### Design System
 

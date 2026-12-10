@@ -1,7 +1,8 @@
-import { screen, fireEvent, waitFor } from '@testing-library/react';
+import { screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { sendIngestionCommand } from '@/api/ingestionApi';
 import { fetchYears, fetchSessionsByYear, fetchSessionDrivers } from '@/api/referenceApi';
+import { deferred } from '@/test/deferred';
 import { renderWithProviders } from '@/test/renderWithProviders';
 import SessionControlPanel from '../selectors/SessionControlPanel';
 
@@ -144,5 +145,34 @@ describe('SessionControlPanel', () => {
             // 3. Assert that our onError callback was triggered with the correct message
             expect(mockOnError).toHaveBeenCalledWith(expect.stringContaining('SIMULATION FAILED'));
         });
+    });
+
+    it('clears the loading state when the command fails, and again when it succeeds', async () => {
+        const failing = deferred<string>();
+        vi.mocked(sendIngestionCommand)
+            .mockReturnValueOnce(failing.promise)
+            .mockResolvedValueOnce('started');
+        renderWithProviders(
+            <SessionControlPanel onStreamStarted={mockOnStreamStarted} onError={vi.fn()} />,
+        );
+        const startButton = await screen.findByRole('button', { name: /START SIMULATION/i });
+        await waitFor(() => expect(startButton).toBeEnabled());
+
+        fireEvent.click(startButton);
+        expect(startButton).toHaveTextContent('INITIALIZING...');
+        expect(startButton).toBeDisabled();
+
+        await act(async () => {
+            failing.reject(new Error('Network Error'));
+        });
+        expect(startButton).toHaveTextContent('START SIMULATION');
+        expect(startButton).toBeEnabled();
+
+        await act(async () => {
+            fireEvent.click(startButton);
+        });
+        expect(mockOnStreamStarted).toHaveBeenCalledTimes(1);
+        expect(startButton).toHaveTextContent('START SIMULATION');
+        expect(startButton).toBeEnabled();
     });
 });

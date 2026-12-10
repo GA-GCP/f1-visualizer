@@ -29,9 +29,13 @@ const StatComparisonBar: React.FC<StatComparisonBarProps> = ({
     driverB,
     metric,
     invert = false,
-    colorA = driverA.teamColor,
-    colorB = driverB.teamColor,
+    colorA: colorAProp,
+    colorB: colorBProp,
 }) => {
+    // Defaulted here rather than in the parameter list: React Compiler cannot
+    // compile a default that reads another prop, and skips the whole component.
+    const colorA = colorAProp ?? driverA.teamColor;
+    const colorB = colorBProp ?? driverB.teamColor;
     const valA = driverA.stats[metric];
     const valB = driverB.stats[metric];
     const percentageA = shareOfA(valA, valB, invert);

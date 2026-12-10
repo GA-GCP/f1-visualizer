@@ -67,10 +67,14 @@ interface RadarChartProps {
 const RadarChart: React.FC<RadarChartProps> = ({
     driverA,
     driverB,
-    colorA = driverA.teamColor,
-    colorB = driverB.teamColor,
+    colorA: colorAProp,
+    colorB: colorBProp,
     dashedB = false,
 }) => {
+    // Defaulted here rather than in the parameter list: React Compiler cannot
+    // compile a default that reads another prop, and skips the whole component.
+    const colorA = colorAProp ?? driverA.teamColor;
+    const colorB = colorBProp ?? driverB.teamColor;
     const titleId = useId();
     const reduceMotion = useReducedMotion();
 

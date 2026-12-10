@@ -1,6 +1,6 @@
 # F1 Visualizer
 
-> *An enterprise-grade, cloud-native Formula 1 telemetry and historical data visualization platform.*
+> *A cloud-native Formula 1 telemetry and historical data visualization platform.*
 
 <p align="center">
   <!-- The level is served live by bestpractices.dev, so this one keeps that site's own style. -->

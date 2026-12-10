@@ -330,14 +330,23 @@
             <!--
               T3: JDK 25 and 26 print integrity warnings during tests — dynamic
               agent loading for Mockito, final-field mutation, Netty native access
-              — which become hard errors in a later JDK. Opting in explicitly keeps
-              the output readable and the upgrade uneventful.
+              — which become hard errors in a later JDK.
+
+              Mockito is loaded as an agent when the test JVM starts, as its
+              documentation asks from Java 21 on, instead of attaching itself to
+              the running JVM, which a future JDK refuses by default. The jar's
+              path is spelled out from the local repository and the version Boot
+              manages: IntelliJ IDEA passes this line to the tests it runs only
+              when it can resolve every property in it, and it resolves these two.
+
+              Netty's native access is opted into explicitly, which keeps the
+              output readable and the upgrade uneventful.
             -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
                 <configuration>
-                    <argLine>@{argLine} -XX:+EnableDynamicAgentLoading --enable-native-access=ALL-UNNAMED</argLine>
+                    <argLine>@{argLine} -javaagent:${settings.localRepository}/org/mockito/mockito-core/${mockito.version}/mockito-core-${mockito.version}.jar --enable-native-access=ALL-UNNAMED</argLine>
                 </configuration>
             </plugin>
 

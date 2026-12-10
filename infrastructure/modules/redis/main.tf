@@ -24,6 +24,9 @@ resource "google_redis_instance" "f1v_cache" {
   # failed. On an instance still on 6.x this is an in-place upgrade: a restart
   # on BASIC, a failover on STANDARD_HA, and not reversible — the API has no
   # downgrade.
+  #
+  # check_pins.py holds the Redis image the backend tests start to this
+  # release, so a change here fails PR Checks until the tests move with it.
   redis_version = "REDIS_7_2"
   display_name  = "F1V Live Telemetry Cache (${var.environment})"
 

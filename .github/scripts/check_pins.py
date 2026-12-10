@@ -5,7 +5,9 @@ The same image, tool or runner is named in several files: a Dockerfile and the
 Cloud Build pipeline that builds without it, the three pipelines that share
 step images, .mise.toml and the pipeline that installs the same OpenTofu.
 Dependabot moves the copies it can read and never the others, so drift is the
-default. This turns drift into a failed check instead of a failed deploy.
+default. This turns drift into a failed check instead of a failed deploy. The
+Redis the backend tests start is held to the release Memorystore runs in the
+same way.
 
     python3 .github/scripts/check_pins.py              # report, exit 1 on drift
     python3 .github/scripts/check_pins.py --fix-cloudbuild
@@ -34,6 +36,9 @@ DOCKERFILES = [
 ]
 CLOUDBUILD = sorted(glob.glob("cloudbuild/*.yaml"))
 WORKFLOWS = sorted(glob.glob(".github/workflows/*.yml"))
+# Testcontainers pulls the image a test names, so these pin images too.
+TESTS = sorted(glob.glob("backend/*/src/test/java/**/*.java", recursive=True))
+REDIS_MODULE = "infrastructure/modules/redis/main.tf"
 
 # repo[:tag]@sha256:digest. The tag is optional: a few Cloud Build builders
 # publish only `latest` and are pinned by digest alone.
@@ -76,7 +81,7 @@ def ref(m: re.Match) -> str:
 # ---------------------------------------------------------------------------
 def check_images() -> None:
     seen: dict[str, dict[str, list[str]]] = defaultdict(lambda: defaultdict(list))
-    for path, n, m in image_refs(DOCKERFILES + CLOUDBUILD + WORKFLOWS):
+    for path, n, m in image_refs(DOCKERFILES + CLOUDBUILD + WORKFLOWS + TESTS):
         seen[m["repo"]][ref(m)].append(f"{path}:{n}")
     for repo, pins in sorted(seen.items()):
         if len(pins) > 1:
@@ -215,6 +220,32 @@ def check_pnpm() -> None:
 
 
 # ---------------------------------------------------------------------------
+# 7. Redis: the backend tests run the release Memorystore runs, by digest.
+#    Nothing else ties a Testcontainers image to production, and `redis:7-alpine`
+#    meant Redis 7.4 against a 7.2 instance.
+# ---------------------------------------------------------------------------
+def check_redis() -> None:
+    m = re.search(r'^\s*redis_version\s*=\s*"REDIS_(\d+)_(\d+)"', read(REDIS_MODULE), re.M)
+    if not m:
+        error('no redis_version = "REDIS_<major>_<minor>" to hold the tests to', REDIS_MODULE)
+        return
+    release = f"{m[1]}.{m[2]}"
+    found = False
+    for path in TESTS:
+        for n, text in enumerate(read(path).splitlines(), start=1):
+            for image in re.findall(r'"(redis(?:[:@][^"]*)?)"', text):
+                found = True
+                pinned = IMAGE_RE.fullmatch(image)
+                if not pinned or not pinned["tag"]:
+                    error(f"Redis image {image} is not pinned by tag and digest", path, n)
+                elif not pinned["tag"].startswith(f"{release}."):
+                    error(f"Redis image {image} is not Redis {release}, which {REDIS_MODULE} runs", path, n)
+    if not found:
+        # A check that finds nothing to check would pass forever.
+        error("no Redis image in the backend tests; if they no longer start one, remove check_redis")
+
+
+# ---------------------------------------------------------------------------
 # --fix-cloudbuild: the Dockerfiles are what Dependabot moves, so they win.
 # ---------------------------------------------------------------------------
 def fix_cloudbuild() -> list[str]:
@@ -257,6 +288,7 @@ def main() -> int:
         check_node()
         check_runners()
         check_pnpm()
+        check_redis()
         if not errors:
             print("Every pin agrees.")
 

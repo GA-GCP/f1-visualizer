@@ -20,8 +20,11 @@ public class ReplayCommandStream {
     public static final String KEY = "f1v:replay:commands";
     public static final String CONSUMER_GROUP = "replay-worker";
 
-    /** Bounded: this is a command channel, not a log to keep. */
-    private static final long MAX_LENGTH = 1_000;
+    /**
+     * Bounded: this is a command channel, not a log to keep. The trim is approximate, so the stream
+     * can run a little past this before Redis drops its oldest entries.
+     */
+    public static final long MAX_LENGTH = 1_000;
 
     private final StringRedisTemplate redis;
 

@@ -13,11 +13,10 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.data.domain.Range;
 import org.springframework.data.redis.connection.RedisStandaloneConfiguration;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.connection.stream.MapRecord;
-import org.springframework.data.redis.connection.stream.ReadOffset;
-import org.springframework.data.redis.connection.stream.StreamOffset;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.junit.jupiter.Container;
@@ -46,9 +45,17 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @Testcontainers(disabledWithoutDocker = true)
 class ReplayRedisIntegrationTest {
 
+    /**
+     * The Redis release Memorystore runs ({@code redis_version} in {@code
+     * infrastructure/modules/redis/main.tf}), pinned by digest. {@code check_pins.py} fails a PR in
+     * which the two differ, and {@code pinned-versions.yml} reports a newer patch of this release.
+     */
+    private static final String REDIS_IMAGE =
+            "redis:7.2.17-alpine@sha256:2f66de68111e64c3927859f158f8e666066dae2b97d9f82770a6f37a5aa1c335";
+
     @Container
     static final GenericContainer<?> REDIS =
-            new GenericContainer<>("redis:7-alpine").withExposedPorts(6379);
+            new GenericContainer<>(REDIS_IMAGE).withExposedPorts(6379);
 
     private static LettuceConnectionFactory connectionFactory;
 
@@ -82,10 +89,13 @@ class ReplayRedisIntegrationTest {
         stateStore = new ReplayStateStore(redis);
     }
 
+    /**
+     * Every entry, oldest first ({@code XRANGE - +}). Not {@code read(StreamOffset...)}: that is a
+     * generic varargs method, and calling it is an unchecked operation.
+     */
     private List<MapRecord<String, Object, Object>> commandsOnTheStream() {
         List<MapRecord<String, Object, Object>> records =
-                redis.opsForStream()
-                        .read(StreamOffset.create(ReplayCommandStream.KEY, ReadOffset.from("0")));
+                redis.opsForStream().range(ReplayCommandStream.KEY, Range.unbounded());
         assertNotNull(records, "reading the command stream returned nothing at all");
         return records;
     }
@@ -122,16 +132,30 @@ class ReplayRedisIntegrationTest {
         assertNull(play.percentage());
     }
 
-    /** The stream is a command channel, not a log to keep: it stays bounded. */
+    /**
+     * The stream is a command channel, not a log to keep: once it holds more than {@link
+     * ReplayCommandStream#MAX_LENGTH} commands, the oldest are dropped.
+     *
+     * <p>The trim is approximate ({@code XTRIM MAXLEN ~}): Redis drops only whole nodes of the
+     * stream, so the length can stay somewhat above the limit. Publishing 200 past the limit allows
+     * for that. The stream ends shorter than the number of commands published only if {@code
+     * publish} trims it.
+     */
     @Test
     void theStreamIsTrimmed() {
-        for (int i = 0; i < 20; i++) {
-            commandStream.publish(ReplayCommand.seek(i));
+        long published = ReplayCommandStream.MAX_LENGTH + 200;
+        for (long i = 0; i < published; i++) {
+            commandStream.publish(ReplayCommand.seek((int) (i % 100)));
         }
 
-        // longValue(): size() returns a Long, and assertEquals(int, Long) would
-        // compare an Integer to a Long through the Object overload and never pass.
-        assertEquals(20L, redis.opsForStream().size(ReplayCommandStream.KEY).longValue());
+        long length = redis.opsForStream().size(ReplayCommandStream.KEY);
+
+        assertTrue(
+                length < published,
+                "all " + published + " commands are still on the stream: it was never trimmed");
+        assertTrue(
+                length >= ReplayCommandStream.MAX_LENGTH,
+                "the stream was trimmed to " + length + ", below its limit");
     }
 
     /**

@@ -14,8 +14,10 @@
 #     Maven release and wrapper
 #   - the npm packages installed under an alias, which Dependabot's npm
 #     ecosystem skips: TypeScript 7 and the TypeScript 6.0 API beside it
-#   - every image pinned by digest in cloudbuild/ or a workflow and not also in
-#     a Dockerfile: a newer tag on the same track, or the same tag re-pushed
+#   - every image pinned by digest in cloudbuild/, a workflow or a backend test
+#     and not also in a Dockerfile: a newer tag on the same track, or the same
+#     tag re-pushed. The tests' Redis stays on the release Memorystore runs, so
+#     only a patch of that release is reported for it
 #   - the runner image the workflows pin, against where `ubuntu-latest` is now
 #   - the Google provider, as a safety net under Dependabot's opentofu ecosystem
 #   - Dependabot update jobs that failed in the past week, which otherwise fail

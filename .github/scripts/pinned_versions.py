@@ -242,13 +242,14 @@ def check_npm_aliases() -> None:
 
 
 def check_images() -> None:
-    """Images in Cloud Build and the workflows. The Dockerfiles' are Dependabot's."""
+    """Images in Cloud Build, the workflows and the backend tests. The Dockerfiles' are Dependabot's."""
     dockerfile_repos = set()
     for path in ("frontend/Dockerfile", "frontend/Dockerfile.ci", "backend/Dockerfile", "backend/Dockerfile.ci"):
         dockerfile_repos |= set(re.findall(r"^FROM ([a-z0-9][a-z0-9._/-]*)[:@]", read(path), re.M))
 
     pins = set()
-    for path in sorted(glob.glob("cloudbuild/*.yaml")) + sorted(glob.glob(".github/workflows/*.yml")):
+    tests = sorted(glob.glob("backend/*/src/test/java/**/*.java", recursive=True))
+    for path in sorted(glob.glob("cloudbuild/*.yaml")) + sorted(glob.glob(".github/workflows/*.yml")) + tests:
         pins |= set(
             re.findall(
                 r"(?<![\w./-])([a-z0-9][a-z0-9._/-]*[a-z0-9])(?::([A-Za-z0-9][A-Za-z0-9._-]*))?@(sha256:[0-9a-f]{64})",
@@ -271,6 +272,10 @@ def check_images() -> None:
             if tag:
                 track = same_track(tag)
                 newer = [t for t in tags_of(repo) if track.match(t) and numbers(t) > numbers(tag)]
+                if repo == "redis":
+                    # The tests run the release Memorystore runs, so only a patch
+                    # of that release is news; check_pins.py holds the two together.
+                    newer = [t for t in newer if numbers(t)[:2] == numbers(tag)[:2]]
                 if newer:
                     best = max(newer, key=numbers)
                     line(f"`{shown}`: **{best}** is available")

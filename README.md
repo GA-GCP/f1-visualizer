@@ -149,7 +149,7 @@ from the desktop and Pixel 7 Live Console captures by the same run
 
 ### Prerequisites
 
-- **JDK 25** (Temurin recommended); Maven comes from the wrapper (`./mvnw`, 3.10.2)
+- **JDK 25** (Temurin recommended); Maven comes from the wrapper (`./mvnw`, 3.10.2) and resolves from Maven Central alone: `backend/.mvn/settings.xml` mirrors every repository that dependencies' POMs declare to it. A mirror in your own `~/.m2/settings.xml` still takes precedence
 - **Node.js 26** with **pnpm 12**, the release `frontend/package.json` pins in `packageManager`
 - **Redis** on `localhost:6379` for the live path (telemetry and replay worker); the `local` profile connects without TLS
 - **GCP credentials** configured via `gcloud auth application-default login` (for BigQuery/Firestore access)
@@ -409,6 +409,7 @@ f1-visualizer/
 +-- backend/                                    # Maven Multi-Module Spring Boot Microservices
 |   +-- pom.xml                                 # The single parent and aggregator: Boot 4.2.0, plugins, enforcer
 |   +-- mvnw                                    # Maven wrapper (3.10.2)
+|   +-- .mvn/settings.xml / maven.config        # Every repository mirrored to Maven Central, as global settings
 |   +-- Dockerfile / Dockerfile.ci              # Multi-stage local build; lean CI image (layers -> distroless)
 |   +-- spotbugs-exclude.xml                    # SpotBugs exclusions, each with its reason
 |   +-- .trivyignore                            # Image-scan exceptions, each with a reason and an expiry

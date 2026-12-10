@@ -167,6 +167,18 @@ class IngestionControllerTest {
         verify(jobService, never()).submit(any(), any(), any());
     }
 
+    /**
+     * A failed job's record carries the exception message of the load that failed, which is why
+     * reading one is administrative too.
+     */
+    @Test
+    void getJob_Returns403_WhenCallerLacksIngestAdmin() throws Exception {
+        mockMvc.perform(get("/api/v1/ingestion/jobs/" + UUID.randomUUID()).with(viewer()))
+                .andExpect(status().isForbidden());
+
+        verify(jobService, never()).find(any());
+    }
+
     @Test
     void command_StartsSimulation_WhenModeIsSimulation() throws Exception {
         mockMvc.perform(

@@ -891,7 +891,7 @@ Each Cloud Build pipeline is triggered only when files matching its path filter 
          |
 2. Layer Extraction         java -Djarmode=tools -jar ... extract --layers --launcher
          |
-3. Trivy Security Scan      trivy filesystem --severity CRITICAL,HIGH
+3. Trivy Security Scan      trivy rootfs --severity CRITICAL,HIGH
          |
 4. Docker Image Build       Layer-cached build (--cache-from) -> Artifact Registry
          |
@@ -964,7 +964,7 @@ what has no variable in it. In prod, step 7 waits for manual approval.
 
 - **Layer-Cached Builds** — Image builds seed the Docker layer cache from the previously published tag (`--cache-from`), so unchanged layers are reused across builds. This replaced Kaniko's `--cache-repo` model after Kaniko was archived upstream.
 
-- **Pre-Image Security Scanning** — Trivy scans the extracted JAR filesystem before the Docker image is built. This fails fast on vulnerabilities without wasting time building an image that would be rejected.
+- **Pre-Image Security Scanning** — Trivy scans the extracted JAR layers before the Docker image is built. This fails fast on vulnerabilities without wasting time building an image that would be rejected. It runs in `rootfs` mode, which reads the jars themselves; `filesystem` mode reads only build files such as `pom.xml`.
 
 - **Apply the Plan That Was Reviewed** — The infrastructure pipeline writes each unit's plan to a file and applies that file, rather than running `apply -auto-approve`, which re-plans. The apply cannot differ from the plan in the log, and in prod it waits for manual approval first.
 

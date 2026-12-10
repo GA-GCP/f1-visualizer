@@ -821,6 +821,12 @@ jobs:
       # Misconfiguration checks need no vulnerability database, so there is
       # nothing to restore. (`trivy config` has no progress bar, and rejects
       # --no-progress.)
+      #
+      # Terragrunt's cache is skipped. The input validation above leaves one in
+      # each environment, holding a copy of the module behind every unit: 45
+      # copies, 18 of them cloud-run. They carry no inputs either, so scanning
+      # them found nothing the modules did not, and reported each finding in a
+      # module once more for every copy of it.
       - name: Trivy IaC scan
         run: |
           set -euo pipefail
@@ -831,6 +837,7 @@ jobs:
             "$TRIVY_IMAGE" config \
               --severity CRITICAL,HIGH --exit-code 1 \
               --ignorefile infrastructure/.trivyignore \
+              --skip-dirs '**/.terragrunt-cache' \
               infrastructure
 
   # -----------------------------------------

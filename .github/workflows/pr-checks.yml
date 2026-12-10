@@ -227,6 +227,39 @@ jobs:
           print("\n".join(lines))
           PY
 
+      # A skipped test passes without asserting anything, and a green run does
+      # not say that one was skipped. GatewaySpecTest ran only while the file it
+      # read existed; that file was deleted with the API Gateway, and all six of
+      # its tests were then skipped on every run for three months.
+      #
+      # Nothing in the suite is meant to skip here. ReplayRedisIntegrationTest
+      # skips only where Docker is missing, and the runner has Docker. A test
+      # marked @Disabled fails this check as well, on purpose: once disabled, it
+      # is forgotten.
+      - name: No skipped tests
+        run: |
+          python3 -I - <<'PY'
+          import glob
+          import xml.etree.ElementTree as ET
+
+          reports = sorted(glob.glob("*/target/surefire-reports/TEST-*.xml"))
+          if not reports:
+              print("::error::No Surefire reports were written, so no test ran.")
+              raise SystemExit(1)
+          total, skipped = 0, []
+          for path in reports:
+              for case in ET.parse(path).getroot().iter("testcase"):
+                  total += 1
+                  marker = case.find("skipped")
+                  if marker is not None:
+                      reason = marker.get("message") or "no reason given"
+                      skipped.append(f"{case.get('classname')}.{case.get('name')} ({reason})")
+          for test in skipped:
+              print(f"::error::Skipped: {test}")
+          print(f"{total} tests in {len(reports)} classes, {len(skipped)} skipped.")
+          raise SystemExit(1 if skipped else 0)
+          PY
+
       # Without these a red run says only that a test failed, not how.
       - name: Upload test reports
         if: ${{ failure() }}

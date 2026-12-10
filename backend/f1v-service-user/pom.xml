@@ -18,7 +18,14 @@
         <dependency>
             <groupId>com.elysianarts.f1.visualizer.commons</groupId>
             <artifactId>f1v-commons-web</artifactId>
-        </dependency>        <dependency>
+        </dependency>
+        <!-- Generates the contract this service serves at /v3/api-docs,
+             committed as docs/api/user.json. -->
+        <dependency>
+            <groupId>org.springdoc</groupId>
+            <artifactId>springdoc-openapi-starter-webmvc-api</artifactId>
+        </dependency>
+        <dependency>
             <groupId>com.elysianarts.f1.visualizer.commons</groupId>
             <artifactId>f1v-commons-gcp</artifactId>
         </dependency>

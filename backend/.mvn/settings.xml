@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Global settings for every Maven run in backend/: .mvn/maven.config passes
+  this file in place of the settings.xml in Maven's own distribution.
+  ~/.m2/settings.xml still applies on top of it, and a mirror there is
+  chosen before the one here, so a developer who has to go through a proxy
+  repository still does.
+
+  The build resolves from Maven Central alone. Without this mirror it also
+  searched the repositories declared in the POMs it reads, those of its
+  dependencies and plugins, their parents and the BOMs it imports: ten more
+  over HTTPS, five of which may serve releases, and a few over plain HTTP
+  that Maven blocked. A build from an empty local repository took 223 files
+  from one of them, repo1.maven.org, which is Central under another name,
+  and maven.java.net fails certificate validation, a warning in every CI
+  run. Every file the build uses is on Central.
+
+  The mirror is named central because a local repository serves a file only
+  for a repository of the name it was downloaded under. Under any other
+  name, everything already downloaded from Central would be downloaded
+  again.
+
+  Maven's own settings.xml holds one mirror, the one that blocked those
+  plain HTTP repositories. This one sends every repository, those
+  included, to Central over HTTPS.
+-->
+<settings xmlns="http://maven.apache.org/SETTINGS/1.2.0"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.2.0 https://maven.apache.org/xsd/settings-1.2.0.xsd">
+  <mirrors>
+    <mirror>
+      <id>central</id>
+      <name>Maven Central</name>
+      <mirrorOf>*</mirrorOf>
+      <url>https://repo.maven.apache.org/maven2</url>
+    </mirror>
+  </mirrors>
+</settings>

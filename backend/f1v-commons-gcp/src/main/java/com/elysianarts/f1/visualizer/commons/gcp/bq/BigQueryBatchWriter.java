@@ -62,7 +62,36 @@ public class BigQueryBatchWriter {
                                 com.google.cloud.bigquery.JobInfo.WriteDisposition.WRITE_APPEND)
                         .build();
 
-        try (TableDataWriteChannel writer = bigQuery.writer(configuration)) {
+        Job job;
+        try {
+            job = upload(configuration, rows).getJob().waitFor();
+        } catch (IOException e) {
+            throw new IllegalStateException("Failed to write rows to " + dataset + "." + table, e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted waiting for the BigQuery load job", e);
+        }
+        if (job == null) {
+            throw new IllegalStateException("BigQuery load job disappeared before completion");
+        }
+        if (job.getStatus().getError() != null) {
+            throw new IllegalStateException(
+                    "BigQuery load job failed: " + job.getStatus().getError());
+        }
+        long written = ((JobStatistics.LoadStatistics) job.getStatistics()).getOutputRows();
+        log.info("bigquery load complete table={}.{} rows={}", dataset, table, written);
+        return written;
+    }
+
+    /**
+     * Uploads the rows and returns the channel, closed. Closing it ends the upload and starts the
+     * load job, so the job can be read from it only now.
+     */
+    private TableDataWriteChannel upload(
+            WriteChannelConfiguration configuration, List<Map<String, Object>> rows)
+            throws IOException {
+        TableDataWriteChannel writer = bigQuery.writer(configuration);
+        try (writer) {
             for (Map<String, Object> row : rows) {
                 // Newline-delimited JSON: one object per line, streamed rather than
                 // assembled, so a large window does not have to fit in memory twice.
@@ -70,24 +99,7 @@ public class BigQueryBatchWriter {
                         (mapper.writeValueAsString(row) + "\n").getBytes(StandardCharsets.UTF_8);
                 writer.write(ByteBuffer.wrap(line));
             }
-            writer.close();
-
-            Job job = writer.getJob().waitFor();
-            if (job == null) {
-                throw new IllegalStateException("BigQuery load job disappeared before completion");
-            }
-            if (job.getStatus().getError() != null) {
-                throw new IllegalStateException(
-                        "BigQuery load job failed: " + job.getStatus().getError());
-            }
-            long written = ((JobStatistics.LoadStatistics) job.getStatistics()).getOutputRows();
-            log.info("bigquery load complete table={}.{} rows={}", dataset, table, written);
-            return written;
-        } catch (IOException e) {
-            throw new IllegalStateException("Failed to write rows to " + dataset + "." + table, e);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException("Interrupted waiting for the BigQuery load job", e);
         }
+        return writer;
     }
 }

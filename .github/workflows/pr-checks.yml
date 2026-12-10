@@ -200,23 +200,26 @@ jobs:
 
       # The aggregate line and branch coverage, on the run's summary page, so a
       # PR that moves it shows by how much without anyone opening a report.
-      # The aggregate report is written before the threshold check runs, so the
-      # numbers are here when that check is what failed.
+      # The aggregate report is written before the floor is checked, so the
+      # numbers are here when the floor is what failed.
       - name: Coverage summary
         if: ${{ !cancelled() }}
         run: |
           python3 -I - <<'PY'
-          import csv, os
-          path = "f1v-coverage/target/site/jacoco-aggregate/jacoco.csv"
+          import os
+          import xml.etree.ElementTree as ET
+          path = "f1v-coverage/target/site/jacoco-aggregate/jacoco.xml"
           if not os.path.exists(path):
               print("No aggregate coverage report: the build stopped before writing one.")
               raise SystemExit(0)
-          totals = {"Line": [0, 0], "Branch": [0, 0]}
-          with open(path, newline="", encoding="utf-8") as f:
-              for row in csv.DictReader(f):
-                  for name, counts in totals.items():
-                      counts[0] += int(row[f"{name.upper()}_COVERED"])
-                      counts[1] += int(row[f"{name.upper()}_MISSED"])
+          # The report's own totals, which are what the floor is checked
+          # against. Adding up the CSV's rows, one per class, counts a line
+          # twice where two classes share it.
+          totals = {"Line": (0, 0), "Branch": (0, 0)}
+          for counter in ET.parse(path).getroot().findall("counter"):
+              name = counter.get("type").title()
+              if name in totals:
+                  totals[name] = (int(counter.get("covered")), int(counter.get("missed")))
           lines = ["### Backend coverage", "", "| Counter | Covered | Total | % |", "|---|--:|--:|--:|"]
           for name, (covered, missed) in totals.items():
               total = covered + missed

@@ -66,6 +66,11 @@ management:
 # docs/api/data-analysis.json and kept in step by OpenApiDocumentTest. Without these the
 # document is titled "OpenAPI definition", version v0, with every response typed */*.
 springdoc:
+  # Served on purpose, behind the same authentication as the API. Left unset,
+  # springdoc logs a warning at every start that asks for it to be turned off
+  # in production.
+  api-docs:
+    enabled: true
   default-produces-media-type: application/json
   open-api:
     info:

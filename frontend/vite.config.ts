@@ -17,9 +17,10 @@ export default defineConfig({
   // them, so a hand-written dependency array that disagrees with the code is now
   // a build error instead of a stale render.
   //
-  // `logDiagnostics` surfaces the components the compiler declined to compile.
+  // `reportDiagnostics` surfaces the components the compiler declined to
+  // compile.
   plugins: [
-    react({ compiler: { logDiagnostics: true } }),
+    react({ compiler: { reportDiagnostics: true } }),
     {
       // The same version buildInfo.ts publishes to the console and
       // window.__F1V__, in a form readable without running any JavaScript —

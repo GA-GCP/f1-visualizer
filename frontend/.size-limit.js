@@ -85,8 +85,10 @@ export default [
     //
     // This is the total across *all* chunks, most of which are lazy route
     // chunks behind the login. The number a first-time visitor actually
-    // feels is the first-load budget above, and the compiler costs that
-    // 3.1 kB, not 14.7.
+    // feels is the first-load budget above. Built with the compiler off, the
+    // app is 3.5 kB smaller on first load and 19.2 kB smaller in total: what
+    // the compiler costs now that it compiles every component, up from the
+    // 14.7 kB measured when it was added.
     name: 'total JS shipped (all chunks)',
     path: 'dist/assets/*.js',
     limit: '435 kB',

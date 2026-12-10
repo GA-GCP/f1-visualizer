@@ -67,6 +67,7 @@ The build enforces these, so a pull request that breaks one fails PR Checks.
 | TypeScript and React | Prettier | `pnpm format:check` | `pnpm format` |
 | TypeScript and React | ESLint, with zero warnings allowed | `pnpm lint` | |
 | TypeScript and React | TypeScript in `strict` mode | `pnpm typecheck` | |
+| TypeScript and React | React Compiler compiles every component: one it cannot compile fails the build, the tests and the dev server | `pnpm build` or `pnpm test:coverage` | Rewrite the code the error names, or opt the component out with a `"use no memo"` directive and a comment saying why |
 | Infrastructure | `tofu fmt` and `terragrunt hcl fmt` formatting, tflint, terraform-docs and Trivy | PR Checks, or locally `pre-commit run --all-files` | `pre-commit install` runs the hooks on every commit |
 | Project rules | The Semgrep rules in [`.semgrep/`](.semgrep/). A new rule ships with a fixture it must flag | `semgrep --test .semgrep` | |
 | Every file | [`.editorconfig`](.editorconfig): UTF-8, LF, final newline | Your editor | |

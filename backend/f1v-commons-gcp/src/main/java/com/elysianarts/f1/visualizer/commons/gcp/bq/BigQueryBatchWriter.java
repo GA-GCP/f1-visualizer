@@ -30,9 +30,10 @@ import tools.jackson.databind.json.JsonMapper;
  * <p>A batch load job has neither problem: the rows are immediately visible to DML, so a load can
  * safely delete what a previous run wrote and replace it. It also costs nothing, where streaming
  * inserts are billed per byte.
+ *
+ * <p>Built only where a dataset is configured; see {@link BigQueryConfig}.
  */
 @Slf4j
-/** Built only where a dataset is configured; see {@link BigQueryConfig}. */
 @ConditionalOnProperty(name = "f1v.bigquery.dataset")
 @Component
 public class BigQueryBatchWriter {

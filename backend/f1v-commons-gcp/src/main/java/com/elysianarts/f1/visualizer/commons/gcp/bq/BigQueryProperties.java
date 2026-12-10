@@ -13,8 +13,9 @@ import org.springframework.validation.annotation.Validated;
  * {@code spring.cloud.gcp.bigquery.dataset-name} sat in every YAML file and was read by nothing.
  * C6: this is validated, so a missing or blank value fails at startup rather than at the first
  * query.
+ *
+ * <p>Bound only where a dataset is configured; see {@link BigQueryConfig}.
  */
-/** Bound only where a dataset is configured; see {@link BigQueryConfig}. */
 @ConditionalOnProperty(name = "f1v.bigquery.dataset")
 @Validated
 @ConfigurationProperties("f1v.bigquery")

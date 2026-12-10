@@ -17,13 +17,19 @@ export default defineConfig({
   // in RaceSimulator and VersusMode only partly covered — inline handlers, `sx`
   // object literals, unmemoised children. Those manual memos are kept: the
   // compiler validates them (`preserve-manual-memoization`) rather than ignoring
-  // them, so a hand-written dependency array that disagrees with the code is now
-  // a build error instead of a stale render.
+  // them, so a hand-written dependency array that disagrees with the code is a
+  // build error instead of a stale render.
   //
-  // `reportDiagnostics` surfaces the components the compiler declined to
-  // compile.
+  // `panicThreshold: 'all_errors'` is what makes it one. Without it, everything
+  // the compiler finds is a warning in the log, and the component it was found
+  // in is left uncompiled: five were, four of them the RaceSimulator and
+  // VersusMode children this was turned on for. Now a component the compiler
+  // cannot compile fails the build, the tests and the dev server, naming the
+  // line and the reason. Rewrite it, or opt the component out with a
+  // "use no memo" directive and a comment saying why. `reportDiagnostics`
+  // still prints anything short of an error.
   plugins: [
-    react({ compiler: { reportDiagnostics: true } }),
+    react({ compiler: { panicThreshold: 'all_errors', reportDiagnostics: true } }),
     {
       // The same version buildInfo.ts publishes to the console and
       // window.__F1V__, in a form readable without running any JavaScript —

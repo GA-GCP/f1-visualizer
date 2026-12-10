@@ -71,12 +71,6 @@
                 <groupId>org.jacoco</groupId>
                 <artifactId>jacoco-maven-plugin</artifactId>
                 <executions>
-                    <!-- The per-module check is disabled here; this module has no
-                         code of its own to cover. -->
-                    <execution>
-                        <id>check</id>
-                        <phase>none</phase>
-                    </execution>
                     <execution>
                         <id>aggregate-report</id>
                         <phase>verify</phase>

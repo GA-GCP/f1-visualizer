@@ -41,14 +41,14 @@ class F1VUserDocumentSerializationTest {
         String json = mapper.writeValueAsString(original);
         JsonNode tree = mapper.readTree(json);
 
-        assertEquals("auth0|user_123", tree.get("authSubId").asText());
-        assertEquals("leclerc@ferrari.com", tree.get("email").asText());
+        assertEquals("auth0|user_123", tree.get("authSubId").asString());
+        assertEquals("leclerc@ferrari.com", tree.get("email").asString());
         assertNotNull(tree.get("createdAt"));
         assertTrue(
                 tree.get("createdAt").has("seconds"),
                 "Timestamp should serialize with seconds field");
-        assertEquals("Charles Leclerc", tree.get("preferences").get("favoriteDriver").asText());
-        assertEquals("Ferrari", tree.get("preferences").get("team").asText());
+        assertEquals("Charles Leclerc", tree.get("preferences").get("favoriteDriver").asString());
+        assertEquals("Ferrari", tree.get("preferences").get("team").asString());
         assertEquals(2, tree.get("preferences").get("savedQueries").size());
     }
 

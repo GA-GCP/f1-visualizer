@@ -13,11 +13,10 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.data.domain.Range;
 import org.springframework.data.redis.connection.RedisStandaloneConfiguration;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.connection.stream.MapRecord;
-import org.springframework.data.redis.connection.stream.ReadOffset;
-import org.springframework.data.redis.connection.stream.StreamOffset;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.junit.jupiter.Container;
@@ -90,10 +89,13 @@ class ReplayRedisIntegrationTest {
         stateStore = new ReplayStateStore(redis);
     }
 
+    /**
+     * Every entry, oldest first ({@code XRANGE - +}). Not {@code read(StreamOffset...)}: that is a
+     * generic varargs method, and calling it is an unchecked operation.
+     */
     private List<MapRecord<String, Object, Object>> commandsOnTheStream() {
         List<MapRecord<String, Object, Object>> records =
-                redis.opsForStream()
-                        .read(StreamOffset.create(ReplayCommandStream.KEY, ReadOffset.from("0")));
+                redis.opsForStream().range(ReplayCommandStream.KEY, Range.unbounded());
         assertNotNull(records, "reading the command stream returned nothing at all");
         return records;
     }

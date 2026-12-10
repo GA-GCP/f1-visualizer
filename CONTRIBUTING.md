@@ -84,7 +84,7 @@ Coverage has a floor, and PR Checks fails a pull request that drops below it:
 
 | Code | Floor |
 | --- | --- |
-| Backend, measured across every module by JaCoCo in `f1v-coverage` | 70% of lines, 60% of branches |
+| Backend, measured across every module by JaCoCo in `f1v-coverage` | 75% of lines, 64% of branches |
 | Frontend, measured by Vitest | 89% of statements, 76% of branches, 77% of functions, 89% of lines |
 
 Raising a floor is welcome. Lowering one needs a reason in the pull request.

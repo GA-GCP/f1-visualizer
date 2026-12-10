@@ -868,7 +868,7 @@ Every pull request targeting `main` runs the jobs whose paths changed; every pus
 | Job | Steps | Purpose |
 |-----|-------|---------|
 | **Detect changed areas** | path filter over backend, frontend, infrastructure, workflows | Every other job is gated on its output, so a README change does not run a Maven build |
-| **Backend** | `./mvnw -B clean verify`, coverage summary, Trivy filesystem and image scans, SBOM upload | The whole reactor through `verify`, which is the phase every check binds to — `package` stops short of all of them |
+| **Backend** | `./mvnw -B clean verify`, coverage summary, no skipped tests, Trivy filesystem and image scans, SBOM upload | The whole reactor through `verify`, which is the phase every check binds to — `package` stops short of all of them. A skipped test fails the job, because a green run would not show it |
 | **Frontend** | `pnpm audit`, `format:check`, `lint`, `typecheck`, `test:coverage` with a coverage summary, `build`, `size` | Lint, types, coverage thresholds and a gzipped bundle budget |
 | **Frontend E2E** | Selenium WebDriver in Chrome, desktop and Pixel 7, axe at both | The only layer exercising the Auth0 redirect, real STOMP frames and canvas resize |
 | **Frontend images** | The node steps of `cloudbuild/frontend.yaml` replayed in their own image, then `Dockerfile.ci` built, smoke-tested and Trivy-scanned, then the local `Dockerfile` built | The other frontend jobs bring their own Node, so only this one sees the image Cloud Build runs in — which is how a node image without the package manager the pipeline ran once broke every deploy while PRs stayed green |
@@ -987,7 +987,7 @@ All backend dependencies are managed by the single `f1v-parent` POM, which inher
 | **Controller Tests** | Spring `@WebMvcTest` | Lightweight Spring context tests for REST controllers with `MockMvc`. Validates request mapping, JSON serialization, HTTP status codes, and error handling without starting a full server. |
 | **Contract Tests** | springdoc + `MockMvc` | `OpenApiDocumentTest` in each REST service boots the service, fetches `/v3/api-docs` and compares it with the committed contract in [`docs/api/`](docs/api/README.md), so a controller cannot change its routes, parameters or response types without the published contract changing in the same PR. |
 | **Security Tests** | Spring Security Test | OAuth2 JWT authentication testing using `SecurityMockMvcRequestPostProcessors.jwt()` to inject mock tokens with configurable subjects and claims. Validates endpoint authorization across all secured controllers. |
-| **Integration Tests** | Testcontainers (Redis) | `ReplayRedisIntegrationTest` runs the replay command stream and state store against a real Redis container — the consumer-group semantics a mock cannot fake. |
+| **Integration Tests** | Testcontainers (Redis) | `ReplayRedisIntegrationTest` runs the replay command stream and state store against a real Redis container — the consumer-group semantics a mock cannot fake. It skips on a machine without Docker; in CI a skipped test fails the build. |
 | **Architecture Tests** | ArchUnit | `CommonsLayeringTest` asserts the layering among the four commons modules — no commons class depends on a service, `gcp` never reaches into `messaging`, and each layer is accessed only from the layers allowed to — rather than leaving it as a convention. |
 | **HTTP Mock Tests** | OkHttp `MockWebServer` | Embeds a local HTTP server to test external API client behavior — request construction, response parsing, error handling, and retry logic — without network calls to the real OpenF1 API. |
 | **Serialization Tests** | Jackson 3 + `JsonMapper` | Validates DTO serialization/deserialization roundtrips for all OpenF1 data transfer objects, ensuring JSON contract stability. |
@@ -1068,7 +1068,7 @@ cd frontend && pnpm vitest
 
 | Layer | Test Files | Test Framework | Test Types |
 |-------|-----------|---------------|------------|
-| **Backend** | 45 files, 256 tests | JUnit 6, Mockito, Spring Boot Test, ArchUnit, Testcontainers | Unit, controller, contract, security, HTTP mock, serialization, parameterized, integration, architecture |
+| **Backend** | 44 files, 251 tests | JUnit 6, Mockito, Spring Boot Test, ArchUnit, Testcontainers | Unit, controller, contract, security, HTTP mock, serialization, parameterized, integration, architecture |
 | **Frontend** | 59 files, 385 tests + 16 e2e | Vitest, React Testing Library, fast-check, Selenium WebDriver | Component, visual regression, hook, utility, property-based, API client, auth, end-to-end |
 | **Infrastructure** | 11 modules, 46 units | Trivy, Conftest, tflint, OpenTofu, Terragrunt | Plan-based security scanning, policy checks, linting, module and input validation |
 
@@ -1077,7 +1077,7 @@ cd frontend && pnpm vitest
 Tests execute at two stages in the delivery pipeline:
 
 1. **PR Quality Gate (GitHub Actions)** — Twelve jobs, gated on which paths changed, run on every pull request to `main`, and all of them on every push to `main` and weekly; one required check, **PR Checks result**, stands for them all:
-   - Backend: `./mvnw -B clean verify` (the whole reactor through the phase the checks bind to), coverage summary, Trivy filesystem and image scans, SBOM upload
+   - Backend: `./mvnw -B clean verify` (the whole reactor through the phase the checks bind to), coverage summary, no skipped tests, Trivy filesystem and image scans, SBOM upload
    - Frontend: audit, format, lint, typecheck, coverage, build, bundle budget
    - Frontend E2E: Selenium WebDriver across a desktop and a Pixel 7, axe at both
    - Frontend images: Cloud Build's node steps replayed as written, the production image built, smoke-tested and scanned, the local image built

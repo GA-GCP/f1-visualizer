@@ -99,6 +99,8 @@ Backend, from `backend/`:
 ./mvnw -B clean verify -pl f1v-service-user -am             # one service and the commons modules it uses
 ```
 
+In CI a skipped test fails the backend job. Locally, `ReplayRedisIntegrationTest` skips when Docker is not running, so start Docker to run every test CI runs.
+
 Frontend, from `frontend/`:
 
 ```bash

@@ -983,7 +983,7 @@ All backend dependencies are managed by the single `f1v-parent` POM, which inher
 
 | Category | Framework / Tool | Description |
 |----------|-----------------|-------------|
-| **Unit Tests** | JUnit 6 + Mockito | Isolated service-layer testing with `@ExtendWith(MockitoExtension.class)`, `@Mock`, and `@InjectMocks`. Covers scoring algorithms, data loaders, replay engine logic, and repository interactions. |
+| **Unit Tests** | JUnit 6 + Mockito | Isolated service-layer testing with `@ExtendWith(MockitoExtension.class)`, `@Mock`, and `@InjectMocks`. Covers scoring algorithms, data loaders, replay engine logic, and repository interactions. Mockito is loaded as a Java agent when the test JVM starts (`-javaagent` in Surefire's `argLine`), rather than attaching itself to the running JVM, which a future JDK refuses by default. |
 | **Controller Tests** | Spring `@WebMvcTest` | Lightweight Spring context tests for REST controllers with `MockMvc`. Validates request mapping, JSON serialization, HTTP status codes, and error handling without starting a full server. |
 | **Contract Tests** | springdoc + `MockMvc` | `OpenApiDocumentTest` in each REST service boots the service, fetches `/v3/api-docs` and compares it with the committed contract in [`docs/api/`](docs/api/README.md), so a controller cannot change its routes, parameters or response types without the published contract changing in the same PR. |
 | **Security Tests** | Spring Security Test | OAuth2 JWT authentication testing using `SecurityMockMvcRequestPostProcessors.jwt()` to inject mock tokens with configurable subjects and claims. Validates endpoint authorization across all secured controllers. |

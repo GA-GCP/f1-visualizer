@@ -17,8 +17,9 @@ import org.springframework.stereotype.Component;
  *
  * <p>Callers build the {@link QueryJobConfiguration.Builder} as before — including named parameters
  * — and hand it here instead of calling {@code BigQuery.query} directly.
+ *
+ * <p>Built only where a dataset is configured; see {@link BigQueryConfig}.
  */
-/** Built only where a dataset is configured; see {@link BigQueryConfig}. */
 @ConditionalOnProperty(name = "f1v.bigquery.dataset")
 @Component
 public class BigQueryQueryRunner {

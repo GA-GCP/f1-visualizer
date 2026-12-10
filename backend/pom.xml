@@ -253,10 +253,24 @@
 
     <build>
         <plugins>
+            <!--
+              A compiler warning fails the build, so the count stays at zero.
+              -Xlint:all turns on every check javac has, except:
+              - processing: Lombok is the only annotation processor, and javac
+                warns about every annotation it leaves unclaimed;
+              - deprecation and removal: these arrive with dependency updates,
+                and failing on them would hold up Dependabot's pull requests,
+                security updates included. javac still prints a note when the
+                code uses a deprecated API.
+            -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
                 <configuration>
+                    <compilerArgs>
+                        <arg>-Xlint:all,-processing,-deprecation,-removal</arg>
+                    </compilerArgs>
+                    <failOnWarning>true</failOnWarning>
                     <annotationProcessorPaths>
                         <path>
                             <groupId>org.projectlombok</groupId>

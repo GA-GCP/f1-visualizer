@@ -63,6 +63,7 @@ The build enforces these, so a pull request that breaks one fails PR Checks.
 | --- | --- | --- | --- |
 | Java | google-java-format, AOSP style, through Spotless | `./mvnw -B verify` | `./mvnw spotless:apply` |
 | Java | SpotBugs with find-sec-bugs, the Maven enforcer rules, and the ArchUnit layering test | `./mvnw -B verify` | Fix the finding. A SpotBugs exclusion needs a reason in `spotbugs-exclude.xml` |
+| Java | No compiler warnings: javac runs every lint check except `processing`, `deprecation` and `removal`, and a warning fails the build | `./mvnw -B verify` | Fix the warning, or suppress it with `@SuppressWarnings` on the narrowest declaration that raises it |
 | TypeScript and React | Prettier | `pnpm format:check` | `pnpm format` |
 | TypeScript and React | ESLint, with zero warnings allowed | `pnpm lint` | |
 | TypeScript and React | TypeScript in `strict` mode | `pnpm typecheck` | |

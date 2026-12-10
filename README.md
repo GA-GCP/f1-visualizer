@@ -546,7 +546,7 @@ layering is asserted by `CommonsLayeringTest` rather than left as a convention.
 - **Configuration by Environment** — One `application.yml` per service with a `local` default and a shared `dev | uat | prod` block. Everything that differs per environment — Auth0 issuer and audience, dataset and database ids, Redis host, AUTH string and CA — arrives as Cloud Run environment variables and Secret Manager references set by Terragrunt, so no environment-specific value lives in the JAR.
 - **Blocking, on Virtual Threads** — Every I/O path blocks (BigQuery, Firestore, MQTT, the OpenF1 `RestClient`), which is exactly what virtual threads serve; WebFlux and reactor-netty were removed once nothing non-blocking remained. Graceful shutdown gives in-flight requests and WebSocket sessions 8 seconds of Cloud Run's 10-second SIGTERM window.
 - **Observability** — ECS-structured JSON logs with trace and span ids in the MDC, Prometheus metrics via Actuator, W3C trace propagation through Micrometer Tracing (an OTLP exporter is configured and off until a collector endpoint is set), `/actuator/info` reporting the commit a running instance was built from, and readiness/liveness probes wired to Cloud Run.
-- **Build Quality Gates** — Everything binds to `verify`: the enforcer (`requireUpperBoundDeps`, Java 25, Maven 3.9), JaCoCo floors of 70% line / 60% branch measured across the reactor by `f1v-coverage`, SpotBugs with find-sec-bugs, Spotless (google-java-format, AOSP style), ArchUnit's `CommonsLayeringTest`, and a CycloneDX SBOM per deployable.
+- **Build Quality Gates** — Everything binds to `verify`: the enforcer (`requireUpperBoundDeps`, Java 25, Maven 3.9), JaCoCo floors of 70% line / 60% branch measured across the reactor by `f1v-coverage`, SpotBugs with find-sec-bugs, Spotless (google-java-format, AOSP style), ArchUnit's `CommonsLayeringTest`, javac's lint checks with any warning failing the build (deprecations are noted, not failed), and a CycloneDX SBOM per deployable.
 
 ---
 
@@ -1068,7 +1068,7 @@ cd frontend && pnpm vitest
 
 | Layer | Test Files | Test Framework | Test Types |
 |-------|-----------|---------------|------------|
-| **Backend** | 44 files, 251 tests | JUnit 6, Mockito, Spring Boot Test, ArchUnit, Testcontainers | Unit, controller, contract, security, HTTP mock, serialization, parameterized, integration, architecture |
+| **Backend** | 45 files, 257 tests | JUnit 6, Mockito, Spring Boot Test, ArchUnit, Testcontainers | Unit, controller, contract, security, HTTP mock, serialization, parameterized, integration, architecture |
 | **Frontend** | 59 files, 385 tests + 16 e2e | Vitest, React Testing Library, fast-check, Selenium WebDriver | Component, visual regression, hook, utility, property-based, API client, auth, end-to-end |
 | **Infrastructure** | 11 modules, 46 units | Trivy, Conftest, tflint, OpenTofu, Terragrunt | Plan-based security scanning, policy checks, linting, module and input validation |
 

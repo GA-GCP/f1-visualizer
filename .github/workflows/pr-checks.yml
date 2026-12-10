@@ -1306,7 +1306,8 @@ jobs:
   # step images, .mise.toml and the pipeline that installs the same OpenTofu,
   # the four places pnpm is pinned. Dependabot moves the copies it can read and
   # never the others, so without this a green Dependabot PR leaves the local
-  # image, CI and the deploy on different releases.
+  # image, CI and the deploy on different releases. The Redis the backend tests
+  # start is held to the release Memorystore runs in the same way.
   #
   # Every PR, whatever it touches: a few seconds, no dependencies installed, and
   # a drift that started in an earlier PR still surfaces on the next one.

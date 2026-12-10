@@ -48,7 +48,8 @@ class ReplayRedisIntegrationTest {
 
     /**
      * The Redis release Memorystore runs ({@code redis_version} in {@code
-     * infrastructure/modules/redis/main.tf}), pinned by digest.
+     * infrastructure/modules/redis/main.tf}), pinned by digest. {@code check_pins.py} fails a PR in
+     * which the two differ, and {@code pinned-versions.yml} reports a newer patch of this release.
      */
     private static final String REDIS_IMAGE =
             "redis:7.2.17-alpine@sha256:2f66de68111e64c3927859f158f8e666066dae2b97d9f82770a6f37a5aa1c335";

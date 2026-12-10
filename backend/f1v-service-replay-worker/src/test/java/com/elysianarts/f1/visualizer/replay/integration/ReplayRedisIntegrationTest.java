@@ -122,16 +122,30 @@ class ReplayRedisIntegrationTest {
         assertNull(play.percentage());
     }
 
-    /** The stream is a command channel, not a log to keep: it stays bounded. */
+    /**
+     * The stream is a command channel, not a log to keep: once it holds more than {@link
+     * ReplayCommandStream#MAX_LENGTH} commands, the oldest are dropped.
+     *
+     * <p>The trim is approximate ({@code XTRIM MAXLEN ~}): Redis drops only whole nodes of the
+     * stream, so the length can stay somewhat above the limit. Publishing 200 past the limit allows
+     * for that. The stream ends shorter than the number of commands published only if {@code
+     * publish} trims it.
+     */
     @Test
     void theStreamIsTrimmed() {
-        for (int i = 0; i < 20; i++) {
-            commandStream.publish(ReplayCommand.seek(i));
+        long published = ReplayCommandStream.MAX_LENGTH + 200;
+        for (long i = 0; i < published; i++) {
+            commandStream.publish(ReplayCommand.seek((int) (i % 100)));
         }
 
-        // longValue(): size() returns a Long, and assertEquals(int, Long) would
-        // compare an Integer to a Long through the Object overload and never pass.
-        assertEquals(20L, redis.opsForStream().size(ReplayCommandStream.KEY).longValue());
+        long length = redis.opsForStream().size(ReplayCommandStream.KEY);
+
+        assertTrue(
+                length < published,
+                "all " + published + " commands are still on the stream: it was never trimmed");
+        assertTrue(
+                length >= ReplayCommandStream.MAX_LENGTH,
+                "the stream was trimmed to " + length + ", below its limit");
     }
 
     /**

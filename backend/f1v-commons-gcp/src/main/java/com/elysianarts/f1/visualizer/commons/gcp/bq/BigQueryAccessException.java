@@ -1,5 +1,7 @@
 package com.elysianarts.f1.visualizer.commons.gcp.bq;
 
+import java.io.Serial;
+
 /**
  * A BigQuery read that did not succeed (R5).
  *
@@ -8,6 +10,8 @@ package com.elysianarts.f1.visualizer.commons.gcp.bq;
  * exactly like a finished simulation.
  */
 public class BigQueryAccessException extends RuntimeException {
+
+    @Serial private static final long serialVersionUID = 1L;
 
     public BigQueryAccessException(String message, Throwable cause) {
         super(message, cause);

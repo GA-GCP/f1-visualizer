@@ -1,5 +1,7 @@
 package com.elysianarts.f1.visualizer.commons.api.openf1.client;
 
+import java.io.Serial;
+
 /**
  * An OpenF1 call that did not succeed (R5).
  *
@@ -9,6 +11,8 @@ package com.elysianarts.f1.visualizer.commons.api.openf1.client;
  * reading the logs.
  */
 public class OpenF1Exception extends RuntimeException {
+
+    @Serial private static final long serialVersionUID = 1L;
 
     public OpenF1Exception(String message, Throwable cause) {
         super(message, cause);

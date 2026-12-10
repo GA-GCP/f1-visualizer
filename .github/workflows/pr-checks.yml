@@ -368,6 +368,14 @@ jobs:
       #
       # Scanned from a `docker save` tarball, so the scanner needs no access to
       # the Docker daemon.
+      #
+      # The SBOM the build writes into the jar, META-INF/sbom/application.cdx.json,
+      # is skipped. Trivy reads an SBOM it finds in an image as a second list of
+      # the image's packages: every dependency was listed twice, once from its
+      # jar and once from the SBOM, and Trivy logged four warnings per component
+      # about hash types it does not read, close to a thousand lines a run.
+      # The Maven dependencies are scanned from the POMs above, and the jars
+      # themselves are still read here.
       - name: Trivy image scan
         run: |
           set -euo pipefail
@@ -380,6 +388,7 @@ jobs:
             "$TRIVY_IMAGE" image --input /images/f1v-backend.tar \
               --scanners vuln --severity CRITICAL,HIGH --ignore-unfixed \
               --ignorefile /policy/.trivyignore \
+              --skip-files '**/META-INF/sbom/application.cdx.json' \
               --exit-code 1 --no-progress
 
       # The SBOM the build produced, kept with the run so a later advisory can be

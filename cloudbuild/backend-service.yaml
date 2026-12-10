@@ -91,15 +91,29 @@ steps:
         java -Djarmode=tools -jar /workspace/backend/${_MODULE}/target/*.jar \
           extract --layers --launcher --destination /workspace/staging
 
-  # 4. Trivy filesystem security scan
+  # 4. Trivy scan of the extracted layers
+  #
+  #    `rootfs`, not `filesystem`. Trivy's filesystem mode reads build files
+  #    such as pom.xml and lock files, not built jars: here it found the one
+  #    pom.xml in META-INF/maven, with no versions it could resolve, and none
+  #    of the jars in BOOT-INF/lib, so a dependency with a critical advisory
+  #    would have passed. rootfs reads the jars, as the image scan in PR Checks
+  #    does. It also needs Trivy's Java database, which this step now
+  #    downloads alongside the vulnerability one.
+  #
+  #    The SBOM the build writes into the jar is skipped, as it is in PR
+  #    Checks: rootfs would read it as a second list of the same dependencies,
+  #    and log four warnings per component about hash types it does not read.
   - name: '${_TRIVY_IMAGE}'
     id: 'security-scan'
     args:
-      - 'filesystem'
+      - 'rootfs'
       - '--exit-code'
       - '1'
       - '--severity'
       - 'CRITICAL,HIGH'
+      - '--skip-files'
+      - '**/META-INF/sbom/application.cdx.json'
       - '--no-progress'
       - '/workspace/staging'
 

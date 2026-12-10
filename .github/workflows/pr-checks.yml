@@ -177,8 +177,12 @@ jobs:
       # nothing ever saved an entry every PR could use. setup-java's own `cache`
       # saves from every run, so it is not used.
       #
-      # The wrapper's Maven distribution is cached with the repository, keyed
-      # on the version .mvn/wrapper pins.
+      # The wrapper's Maven distribution is cached with the repository. The key
+      # covers all of backend/.mvn: the version the wrapper pins, and the
+      # settings that decide where files come from. A local repository serves
+      # a file only for the repository it was downloaded from, so an entry
+      # kept across a change to those settings would download the same files
+      # on every run, and an exact hit is never saved over.
       - name: Restore the Maven repository
         id: maven-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -186,7 +190,7 @@ jobs:
           path: |
             ~/.m2/repository
             ~/.m2/wrapper
-          key: maven-${{ runner.os }}-${{ hashFiles('backend/**/pom.xml', 'backend/.mvn/wrapper/maven-wrapper.properties') }}
+          key: maven-${{ runner.os }}-${{ hashFiles('backend/**/pom.xml', 'backend/.mvn/**') }}
           restore-keys: maven-${{ runner.os }}-
 
       # `-am` is a no-op without `-pl`, and `package` stops short of `verify`,

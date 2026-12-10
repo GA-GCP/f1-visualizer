@@ -61,6 +61,25 @@ describe('StatComparisonBar', () => {
         expect(screen.getByText(mockDriverB.stats.wins.toString())).toBeInTheDocument();
         expect(screen.getByText(/wins/i)).toBeInTheDocument();
     });
+
+    it('colours each side in its team colour unless given colours', () => {
+        const props = {
+            label: 'Wins',
+            driverA: mockDriverA,
+            driverB: mockDriverB,
+            metric: 'wins',
+        } as const;
+        const valueA = () => screen.getByText(String(mockDriverA.stats.wins));
+        const valueB = () => screen.getByText(String(mockDriverB.stats.wins));
+
+        const { rerender } = render(<StatComparisonBar {...props} />);
+        expect(valueA()).toHaveStyle({ color: mockDriverA.teamColor });
+        expect(valueB()).toHaveStyle({ color: mockDriverB.teamColor });
+
+        rerender(<StatComparisonBar {...props} colorA="#111111" colorB="#222222" />);
+        expect(valueA()).toHaveStyle({ color: '#111111' });
+        expect(valueB()).toHaveStyle({ color: '#222222' });
+    });
 });
 
 describe('shareOfA', () => {

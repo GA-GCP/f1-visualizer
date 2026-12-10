@@ -2,6 +2,7 @@ import { screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fetchDrivers } from '@/api/referenceApi';
 import type { DriverProfile } from '@/api/schemas';
+import { deferred } from '@/test/deferred';
 import { renderWithProviders } from '@/test/renderWithProviders';
 import { useUser } from '../../context/UserContext';
 import UserSettingsModal from '../layout/UserSettingsModal';
@@ -128,5 +129,35 @@ describe('UserSettingsModal', () => {
                 favoriteDriver: 'LEC',
             });
         });
+    });
+
+    it('clears the saving state when a save fails, and again when one succeeds', async () => {
+        const failing = deferred();
+        mockUpdatePreferences.mockReturnValueOnce(failing.promise).mockResolvedValueOnce(undefined);
+        const onClose = vi.fn();
+        renderWithProviders(<UserSettingsModal open={true} onClose={onClose} />);
+        await waitFor(() => {
+            expect(screen.getByDisplayValue('LEC - Charles Leclerc')).toBeInTheDocument();
+        });
+        const saveButton = screen.getByRole('button', { name: /SAVE SETTINGS/i });
+
+        fireEvent.click(saveButton);
+        expect(saveButton).toHaveTextContent('SAVING...');
+        expect(saveButton).toBeDisabled();
+
+        await act(async () => {
+            failing.reject(new Error('Network Error'));
+        });
+        expect(screen.getByRole('alert')).toHaveTextContent('Failed to save preferences');
+        expect(saveButton).toHaveTextContent('SAVE SETTINGS');
+        expect(saveButton).toBeEnabled();
+        expect(onClose).not.toHaveBeenCalled();
+
+        await act(async () => {
+            fireEvent.click(saveButton);
+        });
+        expect(onClose).toHaveBeenCalledTimes(1);
+        expect(saveButton).toHaveTextContent('SAVE SETTINGS');
+        expect(saveButton).toBeEnabled();
     });
 });

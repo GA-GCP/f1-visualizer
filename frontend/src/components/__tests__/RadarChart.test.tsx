@@ -97,6 +97,14 @@ describe('RadarChart', () => {
         expect(b).toHaveAttribute('stroke-dasharray');
     });
 
+    it('draws each series in its team colour when given no colours', () => {
+        const { getAllByTestId } = render(<RadarChart driverA={driverA} driverB={driverB} />);
+        const [a, b] = getAllByTestId('radar-series').map((g) => g.querySelector('path'));
+
+        expect(a).toHaveAttribute('stroke', driverA.teamColor);
+        expect(b).toHaveAttribute('stroke', driverB.teamColor);
+    });
+
     it('names each data point for pointer users', () => {
         const { container } = render(<RadarChart driverA={driverA} driverB={driverB} />);
         const titles = [...container.querySelectorAll('circle > title')].map((t) => t.textContent);

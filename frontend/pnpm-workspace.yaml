@@ -29,7 +29,6 @@ allowBuilds:
 # listed cannot take 11 as is and get the shim in shims/minimatch-compat
 # instead. Its README says why, and when each entry can go.
 overrides:
-  vite: ^8.4.2
   micromatch>picomatch: ^2.3.2
   eslint-plugin-jsx-a11y>minimatch: file:./shims/minimatch-compat
   eslint-plugin-react>minimatch: file:./shims/minimatch-compat

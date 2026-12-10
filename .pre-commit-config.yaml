@@ -50,11 +50,14 @@ repos:
 
       # Scans the source, which is the fast pass. The one that sees resolved
       # values runs against a plan in cloudbuild/infrastructure.yaml (DLV-4).
+      # Terragrunt's cache is skipped, as in CI: a local plan leaves a copy of
+      # the unit's module in it, which would be scanned again with no inputs.
       - id: terraform_trivy
         files: ^infrastructure/
         args:
           - --args=--severity=CRITICAL,HIGH
           - --args=--ignorefile=__GIT_WORKING_DIR__/infrastructure/.trivyignore
+          - --args=--skip-dirs=**/.terragrunt-cache
 
   - repo: local
     hooks:

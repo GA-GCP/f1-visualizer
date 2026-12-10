@@ -102,6 +102,8 @@ Backend, from `backend/`:
 
 In CI a skipped test fails the backend job. Locally, `ReplayRedisIntegrationTest` skips when Docker is not running, so start Docker to run every test CI runs.
 
+Only the first command checks the coverage floor. The floor is measured across every module, so a build with `-pl` leaves it out, and with `-DskipTests` there is nothing to measure.
+
 Frontend, from `frontend/`:
 
 ```bash

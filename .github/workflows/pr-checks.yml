@@ -73,7 +73,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
-      pull-requests: read
+      pull-requests: read # List the PR's changed files.
     outputs:
       backend: ${{ steps.filter.outputs.backend }}
       frontend: ${{ steps.filter.outputs.frontend }}
@@ -291,7 +291,7 @@ jobs:
       # The vulnerability databases trivy-cache.yml keeps fresh on main, so the
       # two scans below start at once rather than downloading them first.
       - name: Restore the Trivy databases
-        uses: ./.github/actions/trivy-db
+        uses: ./.github/actions/trivy-db # zizmor: ignore[self-repository] (see Workflow Lint)
         with:
           java: 'true'
 
@@ -727,7 +727,7 @@ jobs:
           [ "$STATUS" = 404 ] || { echo "::error::A source map was served with $STATUS"; exit 1; }
 
       - name: Restore the Trivy database
-        uses: ./.github/actions/trivy-db
+        uses: ./.github/actions/trivy-db # zizmor: ignore[self-repository] (see Workflow Lint)
 
       # The flags of step 5b in cloudbuild/frontend.yaml, where a finding blocks
       # the deploy — so here it surfaces while the PR is open instead.
@@ -775,7 +775,7 @@ jobs:
       # cloudbuild/infrastructure.yaml to, so the PR check, the plan and the
       # apply run one toolchain. A version bump is one line in .mise.toml.
       - name: Install OpenTofu and Terragrunt
-        uses: ./.github/actions/setup-iac
+        uses: ./.github/actions/setup-iac # zizmor: ignore[self-repository] (see Workflow Lint)
 
       # `tofu fmt -recursive infrastructure/` fixes whatever this reports.
       - name: Format — OpenTofu
@@ -898,7 +898,7 @@ jobs:
     # (infrastructure-plan-comment, below) that only reads the summaries.
     permissions:
       contents: read
-      id-token: write
+      id-token: write # The OIDC token auth exchanges for the planning identity.
     strategy:
       fail-fast: false
       matrix:
@@ -911,7 +911,7 @@ jobs:
           persist-credentials: false
 
       - name: Install OpenTofu and Terragrunt
-        uses: ./.github/actions/setup-iac
+        uses: ./.github/actions/setup-iac # zizmor: ignore[self-repository] (see Workflow Lint)
 
       - id: auth
         name: Authenticate to Google Cloud
@@ -996,7 +996,7 @@ jobs:
     if: ${{ always() && needs.infrastructure-plan.result != 'skipped' }}
     timeout-minutes: 5
     permissions:
-      pull-requests: write
+      pull-requests: write # Create the plan comment, or update it.
     steps:
       - name: Download the summaries
         continue-on-error: true
@@ -1183,7 +1183,7 @@ jobs:
           github.event.pull_request.head.repo.full_name == github.repository }}
     timeout-minutes: 5
     permissions:
-      pull-requests: write
+      pull-requests: write # Create the findings comment, or update it.
     steps:
       # Absent when the scan itself failed to run; the script says so.
       - name: Download the findings
@@ -1312,6 +1312,22 @@ jobs:
       #
       # The whole repository rather than .github/workflows, so the composite
       # actions under .github/actions and .github/dependabot.yml are audited too.
+      #
+      # The pedantic persona, at every severity. Pedantic adds zizmor's audits
+      # for code smells, and the one this gate wants is undocumented-permissions:
+      # every permission other than `contents: read` carries a comment on its
+      # own line saying why the job holds it, so a new grant has to explain
+      # itself in review. Those findings are low severity, so a minimum
+      # severity would hide them. Not the auditor persona, which adds findings
+      # zizmor itself expects to include false positives.
+      #
+      # The four steps that run an action from .github/actions ignore the
+      # self-repository audit. It asks for GitHub's `uses: $/...` form, which
+      # loads the action from the commit the workflow is running rather than
+      # from whatever the job's checkout left on disk. actionlint 1.7.12, its
+      # newest release, rejects that form, and with `./` it also checks each
+      # step's inputs against the action's action.yml. Switch the four steps,
+      # and drop the ignores, once an actionlint release accepts `$/`.
       - name: zizmor
         env:
           GH_TOKEN: ${{ github.token }}
@@ -1319,7 +1335,7 @@ jobs:
           set -euo pipefail
           docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e GH_TOKEN \
             -v "$PWD:/src:ro" -w /src "$ZIZMOR_IMAGE" \
-            --persona=regular --min-severity=medium --no-progress .
+            --persona=pedantic --no-progress .
 
   # -----------------------------------------
   # Versions pinned in more than one place agree
@@ -1364,7 +1380,7 @@ jobs:
     if: ${{ github.event_name == 'pull_request' }}
     timeout-minutes: 5
     permissions:
-      pull-requests: read
+      pull-requests: read # List the PR's commits.
     steps:
       - name: Check the commit subjects
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0

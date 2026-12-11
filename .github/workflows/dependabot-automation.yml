@@ -44,11 +44,9 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository
     timeout-minutes: 10
     permissions:
-      # Commit the synced file to the PR branch.
-      contents: write
-      # Start PR Checks on that commit (see the last step).
-      actions: write
-      pull-requests: read
+      contents: write # Commit the synced file to the PR branch.
+      actions: write # Start PR Checks on that commit (see the last step).
+      pull-requests: read # fetch-metadata lists the PR's commits.
     steps:
       - id: meta
         name: Read the update's metadata
@@ -125,8 +123,8 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository
     timeout-minutes: 5
     permissions:
-      contents: write
-      pull-requests: write
+      contents: write # gh pr merge --auto needs both of these.
+      pull-requests: write # Also lets fetch-metadata list the PR's commits.
     steps:
       - id: meta
         name: Read the update's metadata

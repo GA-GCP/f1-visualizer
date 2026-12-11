@@ -71,9 +71,8 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
-      issues: write
-      # Dependabot's update jobs are listed as workflow runs.
-      actions: read
+      issues: write # Open the report issue, or update the open one.
+      actions: read # Dependabot's update jobs are listed as workflow runs.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -36,8 +36,7 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
-      # gh cache list / delete.
-      actions: write
+      actions: write # gh cache list and gh cache delete, in the last step.
     steps:
       - name: Download
         run: |

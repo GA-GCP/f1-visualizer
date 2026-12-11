@@ -30,10 +30,8 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
-      # Read the workflow runs some checks score.
-      actions: read
-      # Upload the SARIF to code scanning.
-      security-events: write
+      actions: read # Read the workflow runs some checks score.
+      security-events: write # Upload the SARIF to code scanning.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

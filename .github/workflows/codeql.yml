@@ -47,9 +47,9 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
-      # Upload the results to code scanning. A pull_request run may upload
-      # even when its token is read-only, as it is for Dependabot and forks.
-      security-events: write
+      # A pull_request run may upload even when its token is read-only, as it
+      # is for Dependabot and forks.
+      security-events: write # Upload the results to code scanning.
     strategy:
       # One language failing to analyse is no reason to lose the others.
       fail-fast: false

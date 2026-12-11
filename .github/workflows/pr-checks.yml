@@ -73,7 +73,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
-      pull-requests: read
+      pull-requests: read # List the PR's changed files.
     outputs:
       backend: ${{ steps.filter.outputs.backend }}
       frontend: ${{ steps.filter.outputs.frontend }}
@@ -898,7 +898,7 @@ jobs:
     # (infrastructure-plan-comment, below) that only reads the summaries.
     permissions:
       contents: read
-      id-token: write
+      id-token: write # The OIDC token auth exchanges for the planning identity.
     strategy:
       fail-fast: false
       matrix:
@@ -996,7 +996,7 @@ jobs:
     if: ${{ always() && needs.infrastructure-plan.result != 'skipped' }}
     timeout-minutes: 5
     permissions:
-      pull-requests: write
+      pull-requests: write # Create the plan comment, or update it.
     steps:
       - name: Download the summaries
         continue-on-error: true
@@ -1183,7 +1183,7 @@ jobs:
           github.event.pull_request.head.repo.full_name == github.repository }}
     timeout-minutes: 5
     permissions:
-      pull-requests: write
+      pull-requests: write # Create the findings comment, or update it.
     steps:
       # Absent when the scan itself failed to run; the script says so.
       - name: Download the findings
@@ -1364,7 +1364,7 @@ jobs:
     if: ${{ github.event_name == 'pull_request' }}
     timeout-minutes: 5
     permissions:
-      pull-requests: read
+      pull-requests: read # List the PR's commits.
     steps:
       - name: Check the commit subjects
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0

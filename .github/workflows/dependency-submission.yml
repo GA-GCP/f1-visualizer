@@ -45,16 +45,30 @@ jobs:
           java-version: '25'
           distribution: 'temurin'
 
-      # PR Checks' entry, which its runs on main save: resolving the tree then
-      # downloads nothing that has not changed.
+      # This workflow's own entry, not PR Checks'. PR Checks' entry holds every
+      # file the backend build uses, but not the depgraph plugin the action
+      # below runs, because nothing else runs it. Restored from that entry
+      # alone, every run downloaded the plugin and the libraries it depends on
+      # from Maven Central. Central answers HTTP 429 when it is limiting how
+      # fast requests may come, and a file it kept refusing failed the run,
+      # which left the dependency graph on the tree from before the change.
+      #
+      # A run with no entry of its own to restore starts from PR Checks'
+      # latest: the first run, and any run after GitHub has removed this
+      # workflow's entry, which it does to an entry no run has read for 7
+      # days. Every other run starts from this workflow's last entry, which
+      # has the plugin, and downloads only what the change brings in.
       - name: Restore the Maven repository
+        id: maven-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.m2/repository
             ~/.m2/wrapper
-          key: maven-${{ runner.os }}-${{ hashFiles('backend/**/pom.xml', 'backend/.mvn/**') }}
-          restore-keys: maven-${{ runner.os }}-
+          key: maven-depgraph-${{ runner.os }}-${{ hashFiles('backend/**/pom.xml', 'backend/.mvn/**') }}
+          restore-keys: |
+            maven-depgraph-${{ runner.os }}-
+            maven-${{ runner.os }}-
 
       - name: Submit
         uses: advanced-security/maven-dependency-submission-action@a64327a7329c9939cf675e458452febe1894a70c # v6.0.1
@@ -62,3 +76,14 @@ jobs:
           # An absolute path: the action runs the wrapper from inside this
           # directory, so a relative one would be resolved against itself.
           directory: ${{ github.workspace }}/backend
+
+      # After the submission, so a run that failed saves nothing. A cache
+      # entry cannot be replaced, so an exact hit is not saved again.
+      - name: Save the Maven repository
+        if: ${{ steps.maven-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper
+          key: ${{ steps.maven-cache.outputs.cache-primary-key }}

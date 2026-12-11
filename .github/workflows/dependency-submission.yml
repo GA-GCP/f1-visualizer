@@ -83,6 +83,13 @@ jobs:
           # An absolute path: the action runs the wrapper from inside this
           # directory, so a relative one would be resolved against itself.
           directory: ${{ github.workspace }}/backend
+          # Retry a file Central refuses 8 times, not Maven's default 3. Each
+          # wait is 5 seconds longer than the one before, so the retries span
+          # about 3 minutes, where the default's 30 seconds have not always
+          # been enough. This covers every file the run downloads: whatever
+          # the change brings in, which no cache can hold yet, and the plugin
+          # whenever there is no entry of this workflow's own to restore.
+          maven-args: -Daether.transport.http.retryHandler.count=8
 
       # After the submission, so a run that failed saves nothing. A cache
       # entry cannot be replaced, so an exact hit is not saved again.

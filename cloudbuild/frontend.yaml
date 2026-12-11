@@ -20,10 +20,10 @@ substitutions:
   # Builder images, pinned by digest and declared once rather than repeated
   # across ten steps. Unpinned, `node:26-alpine` tracked every 26.x patch and
   # every Alpine bump, and `gcr.io/cloud-builders/docker` had no tag at all —
-  # so two builds of the same commit could compile the canvas addon against a
-  # different musl and push with a different docker client, with no diff in
-  # this repo to bisect. The --cache-from layer cache also cannot hit when the
-  # base moves underneath it.
+  # so two builds of the same commit could install, test and build on a
+  # different Node and musl and push with a different docker client, with no
+  # diff in this repo to bisect. The --cache-from layer cache also cannot hit
+  # when the base moves underneath it.
   #
   # The tag is kept next to the digest for readability; the digest resolves.
   _NODE_IMAGE: 'node:26.14.0-alpine3.25@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb'
@@ -34,12 +34,10 @@ substitutions:
   # pinned-versions.yml compares it with what `latest` resolves to today.
   _DOCKER_IMAGE: 'gcr.io/cloud-builders/docker@sha256:3aec31447a9396fe31802f3fcc2f12ce5898070fc501bb6a2b91932d6686b8b0'
   # pnpm for the node steps: the release package.json names in packageManager.
-  # The sha512s are those pnpm-lock.yaml records (in hex here; the lockfile has
-  # them in base64) for the `pnpm` package, which carries the node-gyp that
-  # compiles canvas, and for @pnpm/exe.linux-x64-musl, the native program
-  # itself. Install step below.
+  # The sha512 is the one pnpm-lock.yaml records (in hex here; the lockfile has
+  # it in base64) for @pnpm/exe.linux-x64-musl, pnpm's native program. Install
+  # step below.
   _PNPM_VERSION: '12.28.0'
-  _PNPM_PKG_SHA512: '1dbe73bc3b975a92803cb58b5e65e761ac22e60990e6bc5b5d89b73df616eec74aaee5f83290ddd628fec2988fe869fbfb88117f68a2c86c5d125bdab7321369'
   _PNPM_EXE_SHA512: '8e8e468390ef80cb95f2867e69588b674092263798c7e8ea64f56cb5edfe4dff36603ef6413607407203350a5d1f0130b3a77d6361994553b5e7edb7dc923425'
 
 options:
@@ -66,19 +64,16 @@ steps:
         echo "Building version ${_SHORT_SHA} for ${_ENV}"
 
   # 1. Install Dependencies
-  #    canvas (node-canvas) is a native C++ addon used by visual-regression
-  #    tests. Alpine needs Python, a C++ toolchain, and Cairo/Pango libs
-  #    for node-gyp to compile it.
-  #
   #    The node:26 image ships neither pnpm nor corepack, so pnpm itself is
-  #    installed first, from the release package.json names in packageManager.
-  #    pnpm 12 is a native program that runs scripts with the node-gyp shipped
-  #    in its `pnpm` package, and canvas compiles with node-gyp here (it has no
-  #    musl prebuild). So that package is unpacked and the linux-x64-musl
-  #    program put in place of its `pnpm` launcher, which is how pnpm's own
-  #    installer lays it out. Both downloads are checked against the sha512s
-  #    pinned above. frontend/Dockerfile pins the same release, and the PR check
-  #    fails when the pins disagree.
+  #    installed first, from the release package.json names in packageManager:
+  #    its linux-x64-musl program, checked against the sha512 pinned above.
+  #    frontend/Dockerfile installs it the same way and pins the same release,
+  #    and the PR check fails when the pins disagree.
+  #
+  #    Nothing here compiles native code, so there is no C++ toolchain, and no
+  #    `pnpm` package for the node-gyp it carries. A dependency that needs to
+  #    compile has to be allowed in pnpm-workspace.yaml first, and would then
+  #    fail this step until both come back.
   #
   #    Each step is a fresh container and only /workspace carries over, so pnpm
   #    and its store go there and the steps below run pnpm by path.
@@ -89,16 +84,10 @@ steps:
       - '-c'
       - |
         set -eu
-        apk add --no-cache python3 make g++ pkgconf \
-          cairo-dev pango-dev libjpeg-turbo-dev giflib-dev librsvg-dev
-        wget -qO /tmp/pnpm.tgz \
-          https://registry.npmjs.org/pnpm/-/pnpm-${_PNPM_VERSION}.tgz
-        echo "${_PNPM_PKG_SHA512}  /tmp/pnpm.tgz" | sha512sum -c -
         wget -qO /tmp/pnpm-exe.tgz \
           https://registry.npmjs.org/@pnpm/exe.linux-x64-musl/-/exe.linux-x64-musl-${_PNPM_VERSION}.tgz
         echo "${_PNPM_EXE_SHA512}  /tmp/pnpm-exe.tgz" | sha512sum -c -
         mkdir -p /workspace/.pnpm
-        tar -xzf /tmp/pnpm.tgz -C /workspace/.pnpm --strip-components=1
         tar -xzf /tmp/pnpm-exe.tgz -C /tmp package/pnpm
         install -m 0755 /tmp/package/pnpm /workspace/.pnpm/pnpm
         /workspace/.pnpm/pnpm install --frozen-lockfile --store-dir /workspace/.pnpm-store
@@ -112,16 +101,13 @@ steps:
     dir: 'frontend'
 
   # 3. Unit Tests
-  #    canvas runtime libs needed for visual-regression tests (the compiled
-  #    .node addon from step 1 links against cairo/pango shared libs).
+  #    The visual-regression tests among them. @napi-rs/canvas, which they draw
+  #    with, carries Skia in its prebuilt binary and links only against libc, so
+  #    the image needs no graphics libraries.
   - name: '${_NODE_IMAGE}'
     id: 'test'
-    entrypoint: 'sh'
-    args:
-      - '-c'
-      - |
-        apk add --no-cache cairo pango libjpeg-turbo giflib librsvg \
-        && /workspace/.pnpm/pnpm test:ci
+    entrypoint: '/workspace/.pnpm/pnpm'
+    args: ['test:ci']
     dir: 'frontend'
     # Without CI set, jest-image-snapshot silently WRITES a missing baseline
     # and passes, so a visual regression could never fail this pipeline.

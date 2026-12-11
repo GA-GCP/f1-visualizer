@@ -182,17 +182,16 @@ def check_pnpm() -> None:
 
     lock = read("frontend/pnpm-lock.yaml")
 
-    def locked(pkg: str | None) -> str | None:
-        # pkg None is the `pnpm` package; otherwise an @pnpm/exe build.
-        name = "pnpm" if pkg is None else f"'@pnpm/exe.{pkg}"
-        quote = "" if pkg is None else "'"
+    def locked(pkg: str) -> str | None:
+        # The @pnpm/exe build for one platform.
+        name = f"@pnpm/exe.{pkg}"
         m = re.search(
-            rf"^  {re.escape(name)}@{re.escape(version)}{quote}:\n\s+resolution: \{{integrity: sha512-([A-Za-z0-9+/=]+)\}}",
+            rf"^  '{re.escape(name)}@{re.escape(version)}':\n\s+resolution: \{{integrity: sha512-([A-Za-z0-9+/=]+)\}}",
             lock,
             re.M,
         )
         if not m:
-            error(f"pnpm-lock.yaml records no {name.strip(quote)}@{version}", "frontend/pnpm-lock.yaml")
+            error(f"pnpm-lock.yaml records no {name}@{version}", "frontend/pnpm-lock.yaml")
             return None
         return base64.b64decode(m.group(1)).hex()
 
@@ -213,8 +212,6 @@ def check_pnpm() -> None:
 
     if pin("_PNPM_VERSION") != version:
         error(f"_PNPM_VERSION is {pin('_PNPM_VERSION')}, package.json says {version}", "cloudbuild/frontend.yaml")
-    if pin("_PNPM_PKG_SHA512") != locked(None):
-        error("_PNPM_PKG_SHA512 does not match pnpm-lock.yaml's pnpm", "cloudbuild/frontend.yaml")
     if pin("_PNPM_EXE_SHA512") != locked("linux-x64-musl"):
         error("_PNPM_EXE_SHA512 does not match pnpm-lock.yaml's linux-x64-musl", "cloudbuild/frontend.yaml")
 

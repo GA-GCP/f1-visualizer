@@ -1313,6 +1313,14 @@ jobs:
       # The whole repository rather than .github/workflows, so the composite
       # actions under .github/actions and .github/dependabot.yml are audited too.
       #
+      # The pedantic persona, at every severity. Pedantic adds zizmor's audits
+      # for code smells, and the one this gate wants is undocumented-permissions:
+      # every permission other than `contents: read` carries a comment on its
+      # own line saying why the job holds it, so a new grant has to explain
+      # itself in review. Those findings are low severity, so a minimum
+      # severity would hide them. Not the auditor persona, which adds findings
+      # zizmor itself expects to include false positives.
+      #
       # The four steps that run an action from .github/actions ignore the
       # self-repository audit. It asks for GitHub's `uses: $/...` form, which
       # loads the action from the commit the workflow is running rather than
@@ -1327,7 +1335,7 @@ jobs:
           set -euo pipefail
           docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e GH_TOKEN \
             -v "$PWD:/src:ro" -w /src "$ZIZMOR_IMAGE" \
-            --persona=regular --min-severity=medium --no-progress .
+            --persona=pedantic --no-progress .
 
   # -----------------------------------------
   # Versions pinned in more than one place agree

@@ -291,7 +291,7 @@ jobs:
       # The vulnerability databases trivy-cache.yml keeps fresh on main, so the
       # two scans below start at once rather than downloading them first.
       - name: Restore the Trivy databases
-        uses: ./.github/actions/trivy-db
+        uses: ./.github/actions/trivy-db # zizmor: ignore[self-repository] (see Workflow Lint)
         with:
           java: 'true'
 
@@ -727,7 +727,7 @@ jobs:
           [ "$STATUS" = 404 ] || { echo "::error::A source map was served with $STATUS"; exit 1; }
 
       - name: Restore the Trivy database
-        uses: ./.github/actions/trivy-db
+        uses: ./.github/actions/trivy-db # zizmor: ignore[self-repository] (see Workflow Lint)
 
       # The flags of step 5b in cloudbuild/frontend.yaml, where a finding blocks
       # the deploy — so here it surfaces while the PR is open instead.
@@ -775,7 +775,7 @@ jobs:
       # cloudbuild/infrastructure.yaml to, so the PR check, the plan and the
       # apply run one toolchain. A version bump is one line in .mise.toml.
       - name: Install OpenTofu and Terragrunt
-        uses: ./.github/actions/setup-iac
+        uses: ./.github/actions/setup-iac # zizmor: ignore[self-repository] (see Workflow Lint)
 
       # `tofu fmt -recursive infrastructure/` fixes whatever this reports.
       - name: Format — OpenTofu
@@ -911,7 +911,7 @@ jobs:
           persist-credentials: false
 
       - name: Install OpenTofu and Terragrunt
-        uses: ./.github/actions/setup-iac
+        uses: ./.github/actions/setup-iac # zizmor: ignore[self-repository] (see Workflow Lint)
 
       - id: auth
         name: Authenticate to Google Cloud
@@ -1312,6 +1312,14 @@ jobs:
       #
       # The whole repository rather than .github/workflows, so the composite
       # actions under .github/actions and .github/dependabot.yml are audited too.
+      #
+      # The four steps that run an action from .github/actions ignore the
+      # self-repository audit. It asks for GitHub's `uses: $/...` form, which
+      # loads the action from the commit the workflow is running rather than
+      # from whatever the job's checkout left on disk. actionlint 1.7.12, its
+      # newest release, rejects that form, and with `./` it also checks each
+      # step's inputs against the action's action.yml. Switch the four steps,
+      # and drop the ignores, once an actionlint release accepts `$/`.
       - name: zizmor
         env:
           GH_TOKEN: ${{ github.token }}

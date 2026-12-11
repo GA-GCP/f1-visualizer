@@ -3,9 +3,8 @@
 # ==========================================
 # `node:26-alpine` tracked every 26.x patch and every Alpine bump, and
 # `nginx-unprivileged:alpine` carried no nginx version at all — so two builds of
-# the same commit could produce a different nginx binary and, because canvas is
-# compiled from source, a different native addon against whatever musl and cairo
-# Alpine shipped that day. A digest makes the base image part of the commit.
+# the same commit could build on a different Node and Alpine and produce a
+# different nginx binary. A digest makes the base image part of the commit.
 #
 # The tag is kept alongside the digest for readability; the digest is what
 # actually resolves. Dockerfile.ci pins the same nginx image and
@@ -58,13 +57,8 @@ RUN set -eu; \
 
 # 1. Install dependencies
 #
-# --ignore-scripts skips node-gyp, and with it the `canvas` native addon. canvas
-# exists only for the visual-regression tests, has no musl prebuilt, and needs a
-# C++ toolchain plus Cairo and Pango headers that this stage never installs —
-# which cloudbuild/frontend.yaml documents and installs for its own test step.
-# So the documented local image build was either failing here or spending
-# minutes compiling Cairo bindings for an image that never runs a test.
-# vite and tsc need no install scripts.
+# --ignore-scripts, because vite and tsc need no install scripts, and this stage
+# builds the bundle and runs no tests.
 #
 # shims/ comes along because the overrides in pnpm-workspace.yaml install a
 # package from it (file:./shims/...), and the install fails without it.

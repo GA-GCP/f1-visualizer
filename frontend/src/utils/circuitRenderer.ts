@@ -6,7 +6,7 @@ export type DriverHistory = Record<number, { x: number; y: number }[]>;
 /**
  * A 2D context, narrowed to what the trace actually uses.
  *
- * Declared structurally so node-canvas can satisfy it in the visual-regression
+ * Declared structurally so @napi-rs/canvas can satisfy it in the visual-regression
  * test without a cast: the point of this module is that the test and the
  * component execute the *same* drawing code.
  */

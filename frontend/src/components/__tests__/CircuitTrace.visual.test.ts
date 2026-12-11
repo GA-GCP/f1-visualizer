@@ -1,4 +1,4 @@
-import { createCanvas } from 'canvas';
+import { createCanvas } from '@napi-rs/canvas';
 import { toMatchImageSnapshot } from 'jest-image-snapshot';
 import { describe, it, expect } from 'vitest';
 import { computeBounds } from '../../utils/circuitProjection';
@@ -11,7 +11,7 @@ expect.extend({ toMatchImageSnapshot });
  * Visual regression tests for CircuitTrace rendering logic.
  *
  * These call `drawFullTrace` — the same function CircuitTrace.tsx uses for its
- * full redraws — against node-canvas, then compare the PNG to a stored
+ * full redraws — against @napi-rs/canvas, then compare the PNG to a stored
  * baseline. The drawing code used to be duplicated here, so the suite verified
  * a second implementation the application never executed.
  *
@@ -50,7 +50,7 @@ function createOvalCircuitHistory(): Record<number, { x: number; y: number }[]> 
 }
 
 /**
- * Renders the circuit trace to a node-canvas using the same logic
+ * Renders the circuit trace to an @napi-rs/canvas canvas using the same logic
  * as the CircuitTrace component's animation loop.
  */
 function renderCircuitToCanvas(

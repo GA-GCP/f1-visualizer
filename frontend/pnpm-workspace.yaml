@@ -6,15 +6,16 @@
 # told about, and fails the install on any it finds that this list does not
 # mention, so a new script in a dependency update is a decision, not a surprise.
 #
-# - canvas: builds its native addon (or fetches the prebuilt one) for the
-#   visual-regression tests. Without it every snapshot test fails to load.
 # - browser-tabs-lock (through @auth0/auth0-spa-js): prints a thank-you banner.
 # - unrs-resolver (through eslint-import-resolver-typescript): repairs a
 #   missing native binding. pnpm installs the right binding as an optional
 #   dependency, so there is nothing to repair.
+#
+# @napi-rs/canvas, which the visual-regression tests draw with and jsdom uses
+# for a canvas's 2D context, needs no entry: it has no install script, and pnpm
+# installs its prebuilt binary for the platform as an optional dependency.
 allowBuilds:
   browser-tabs-lock: false
-  canvas: true
   unrs-resolver: false
 
 # `parent>child` pins `child` only where `parent` depends on it.

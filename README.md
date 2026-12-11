@@ -907,7 +907,7 @@ The frontend pipeline extends this with lint and test gates, and deploys behind 
 ```
 1. Verify Version           the SHA in the checkout is the one the trigger was fired for
          |
-2. Install Dependencies     pnpm install --frozen-lockfile (Node 26 Alpine + native canvas deps)
+2. Install Dependencies     pnpm install --frozen-lockfile (Node 26 Alpine)
          |
 3. ESLint Check             pnpm lint
          |
@@ -1016,7 +1016,7 @@ cd backend && ./mvnw -B clean verify -pl f1v-service-data-analysis -am
 | Category | Framework / Tool | Description |
 |----------|-----------------|-------------|
 | **Component Tests** | React Testing Library | Renders React components with `render()` and asserts on DOM output, user interactions (`fireEvent`), and async state updates (`waitFor`, `act`). Spans 25 component test files including `CircuitTrace`, `LapTimeChart`, `RadarChart`, `RaceSimulator`, `SessionControlPanel`, and `VersusMode`. |
-| **Visual Regression Tests** | jest-image-snapshot + node-canvas | Renders the `CircuitTrace` component to a Node.js Canvas and compares pixel-level output against stored PNG baseline snapshots with a failure threshold of 0.01%. Baselines stored in `src/components/__tests__/__image_snapshots__/`. |
+| **Visual Regression Tests** | jest-image-snapshot + @napi-rs/canvas | Renders the `CircuitTrace` component's drawing code to an `@napi-rs/canvas` canvas and compares pixel-level output against stored PNG baseline snapshots with a failure threshold of 0.01%. Baselines stored in `src/components/__tests__/__image_snapshots__/`. |
 | **Hook Tests** | `renderHook()` from React Testing Library | Tests custom React hooks (`useTelemetry`, `useLocation`) in isolation, validating STOMP subscription lifecycle, message buffering, and callback invocation patterns. |
 | **Utility Tests** | Vitest | Pure function tests for D3 scale factories (`chartScales`), world-to-canvas coordinate projection (`circuitProjection`), and radar chart geometry calculations (`radarGeometry`). |
 | **Property-Based Tests** | fast-check | Generates STOMP message bodies (any string, any JSON, valid packets mixed with broken ones, packets with undeclared fields) and checks that `parsePacketBatch` returns only schema-valid packets, keeps the valid ones in order, reports every entry it drops, and throws nothing but a `SyntaxError`. |
@@ -1088,7 +1088,7 @@ Tests execute at two stages in the delivery pipeline:
    - Workflow lint: actionlint and zizmor over the workflows, the composite actions and `dependabot.yml`
    - Pinned versions agree, commit messages and dependency review
 
-2. **Deployment Pipeline (Cloud Build)** — Tests re-run as part of each service's build-scan-deploy pipeline on environment branches (`dev`, `uat`, `prod`). The frontend pipeline additionally installs native C++ dependencies (Cairo, Pango, Python, g++) on Alpine Linux to support the `canvas` package required by the visual regression test suite.
+2. **Deployment Pipeline (Cloud Build)** — Tests re-run as part of each service's build-scan-deploy pipeline on environment branches (`dev`, `uat`, `prod`).
 
 ---
 

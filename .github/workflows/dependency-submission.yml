@@ -58,6 +58,13 @@ jobs:
       # workflow's entry, which it does to an entry no run has read for 7
       # days. Every other run starts from this workflow's last entry, which
       # has the plugin, and downloads only what the change brings in.
+      #
+      # This file is in the key as well as the POMs and backend/.mvn. The
+      # action sets which version of the plugin it runs, so a newer action
+      # can need a newer plugin. Without this file in the key, the run that
+      # moves the action would restore its entry exactly, and an exact hit
+      # is not saved: the new plugin would be downloaded again on every run
+      # until a POM or backend/.mvn changed.
       - name: Restore the Maven repository
         id: maven-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -65,7 +72,7 @@ jobs:
           path: |
             ~/.m2/repository
             ~/.m2/wrapper
-          key: maven-depgraph-${{ runner.os }}-${{ hashFiles('backend/**/pom.xml', 'backend/.mvn/**') }}
+          key: maven-depgraph-${{ runner.os }}-${{ hashFiles('backend/**/pom.xml', 'backend/.mvn/**', '.github/workflows/dependency-submission.yml') }}
           restore-keys: |
             maven-depgraph-${{ runner.os }}-
             maven-${{ runner.os }}-

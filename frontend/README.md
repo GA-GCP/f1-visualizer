@@ -247,11 +247,12 @@ the seed that reproduces it.
 `pnpm test:coverage` runs the same suite instrumented and fails below 89% statements, 76% branches,
 77% functions and 89% lines — the thresholds in `vite.config.ts`, which the PR check enforces.
 
-**Visual regression.** `CircuitTrace` is rendered to a Node canvas via `node-canvas` and compared
-against five stored PNG baselines in `src/components/__tests__/__image_snapshots__/`, using
-`jest-image-snapshot` with a 0.01% pixel-difference threshold. This is why `canvas` is a
-dependency and why the CI image installs Cairo, Pango and a C++ toolchain — the addon is compiled
-natively rather than shipped prebuilt.
+**Visual regression.** `CircuitTrace`'s drawing code is run against a canvas from
+`@napi-rs/canvas` and compared against five stored PNG baselines in
+`src/components/__tests__/__image_snapshots__/`, using `jest-image-snapshot` with a 0.01%
+pixel-difference threshold. `@napi-rs/canvas` draws with Skia and is published prebuilt for each
+platform, Alpine's musl included, so nothing compiles on install and no image needs Cairo or a C++
+toolchain. jsdom uses the same package for a `<canvas>`'s 2D context in the rest of the unit tests.
 
 If a baseline needs to change because the rendering intentionally changed, delete the affected
 PNG and re-run the suite to regenerate it. Review the regenerated image before committing; an

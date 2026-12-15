@@ -39,4 +39,8 @@ ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=70 -XX:+ExitOnOutOfMemoryError -XX:+
 
 EXPOSE 8080
 
+# The user the :nonroot base already sets, stated here as well so that the image
+# still does not run as root if the FROM line ever moves to another variant.
+USER 65532
+
 ENTRYPOINT ["java", "org.springframework.boot.loader.launch.JarLauncher"]

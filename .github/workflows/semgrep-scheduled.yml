@@ -12,6 +12,9 @@
 # single regenerated issue could not do. Alerts are visible to maintainers,
 # which is where untriaged findings belong in a public repository.
 #
+# A finding accepted in the source, with a `nosemgrep` comment and the reason
+# beside it, is already triaged. It is listed in the job log and not uploaded.
+#
 # It also catches drift in the community rulesets, which are fetched from the
 # registry at run time and are the one unpinned input in this pipeline.
 name: Semgrep full scan
@@ -26,7 +29,7 @@ permissions: {}
 
 # The image the PR job runs, digest for digest; check_pins.py keeps them equal.
 env:
-  SEMGREP_IMAGE: semgrep/semgrep:1.188.0@sha256:6b9720fe4840fd9469f9189ce61a8cfa5ff6200c786e7ef5a822c3ec58f880c8
+  SEMGREP_IMAGE: semgrep/semgrep:1.189.0@sha256:2408c330d17e5454690bb878ecbe48161ca20dca131c763128f0dc4b01e27d40
 
 concurrency:
   group: semgrep-full
@@ -82,11 +85,28 @@ jobs:
             --sarif-output=semgrep-full.sarif \
             --json-output=semgrep-full.json
 
+      # Semgrep keeps a finding that a `nosemgrep` comment accepts in the SARIF,
+      # marked as suppressed. Code scanning does not read that mark and opens an
+      # alert for it, so those results come out before the upload. The log names
+      # each one, so what has been accepted stays visible.
+      - name: Leave out findings accepted in the source
+        run: |
+          set -euo pipefail
+          accepted='def accepted: any(.suppressions[]?; (.state // "accepted") == "accepted");'
+          echo "Accepted in the source, not uploaded:"
+          jq -r "$accepted"'
+            .runs[].results[] | select(accepted)
+            | "  \(.locations[0].physicalLocation | "\(.artifactLocation.uri):\(.region.startLine)")  \(.ruleId)"
+          ' semgrep-full.sarif
+          jq "$accepted"'
+            .runs[].results |= map(select(accepted | not))
+          ' semgrep-full.sarif > semgrep-upload.sarif
+
       # A category of its own, so these alerts never replace CodeQL's.
       - name: Upload to code scanning
         uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
-          sarif_file: semgrep-full.sarif
+          sarif_file: semgrep-upload.sarif
           category: semgrep
 
       - name: Upload the full report

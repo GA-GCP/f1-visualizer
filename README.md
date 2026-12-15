@@ -149,7 +149,7 @@ from the desktop and Pixel 7 Live Console captures by the same run
 
 ### Prerequisites
 
-- **JDK 25** (Temurin recommended); Maven comes from the wrapper (`./mvnw`, 3.10.2) and resolves from Maven Central alone: `backend/.mvn/settings.xml` mirrors every repository that dependencies' POMs declare to it. A mirror in your own `~/.m2/settings.xml` still takes precedence
+- **JDK 25** (Temurin recommended); Maven comes from the wrapper (`./mvnw`, 3.10.3) and resolves from Maven Central alone: `backend/.mvn/settings.xml` mirrors every repository that dependencies' POMs declare to it. A mirror in your own `~/.m2/settings.xml` still takes precedence
 - **Node.js 26** with **pnpm 12**, the release `frontend/package.json` pins in `packageManager`
 - **Redis** on `localhost:6379` for the live path (telemetry and replay worker); the `local` profile connects without TLS
 - **GCP credentials** configured via `gcloud auth application-default login` (for BigQuery/Firestore access)
@@ -347,7 +347,7 @@ The real-time pipeline is the core of the platform — a four-hop event-driven c
 | | Trivy | 0.77 | Dependency, image and IaC scanning — one pinned image in PR Checks and every pipeline (replaced tfsec, retired upstream) |
 | | Conftest / OPA | 0.71 | Policy checks against the rendered plan |
 | | CodeQL | 2.27 | Java (compiled with the Maven wrapper), TypeScript and the workflows, security-extended queries, on every PR, every push to `main` and weekly, into code scanning |
-| | Semgrep | 1.188 | Project-specific rules for Java, TypeScript and Terraform, tested against their own fixtures, plus the community rulesets; a weekly full scan feeds code scanning |
+| | Semgrep | 1.189 | Project-specific rules for Java, TypeScript and Terraform, tested against their own fixtures, plus the community rulesets; a weekly full scan feeds code scanning |
 | | tflint | 0.66 | Terraform linting with the Google ruleset (0.41) |
 | | OpenSSF Scorecard | 2.6 | Weekly scoring of the repository's own practices, into code scanning |
 | **Container** | Distroless | Java 25, Debian 13 | Minimal backend runtime (no shell, no package manager) |
@@ -408,7 +408,7 @@ f1-visualizer/
 |
 +-- backend/                                    # Maven Multi-Module Spring Boot Microservices
 |   +-- pom.xml                                 # The single parent and aggregator: Boot 4.2.0, plugins, enforcer
-|   +-- mvnw                                    # Maven wrapper (3.10.2)
+|   +-- mvnw                                    # Maven wrapper (3.10.3)
 |   +-- .mvn/settings.xml / maven.config        # Every repository mirrored to Maven Central, as global settings
 |   +-- Dockerfile / Dockerfile.ci              # Multi-stage local build; lean CI image (layers -> distroless)
 |   +-- spotbugs-exclude.xml                    # SpotBugs exclusions, each with its reason

@@ -68,7 +68,7 @@
         <!-- BigQuery and Firestore request different versions of this; without a
              pin the resolved one is below what Firestore asked for. Annotations
              only, so the choice is safe — it just has to be stated. -->
-        <error-prone-annotations.version>2.53.0</error-prone-annotations.version>
+        <error-prone-annotations.version>2.54.0</error-prone-annotations.version>
         <!--
           Guava's newest release, ahead of spring-cloud-gcp. 8.4.0 (libraries-bom
           26.95.0) manages 33.7.2-jre, which is outside CVE-2026-102554 (HIGH,

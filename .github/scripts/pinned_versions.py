@@ -199,10 +199,10 @@ def npm_latest(package: str) -> dict:
 def check_npm_aliases() -> None:
     """Dependabot's npm ecosystem skips a dependency declared as `npm:<package>@<range>`.
 
-    TypeScript is installed that way twice. TypeScript 7.0 has no JavaScript
-    API, so `tsc` comes from `@typescript/native` (TypeScript 7) while
-    `typescript`, the name typescript-eslint loads, is TypeScript 6.0's API
-    through `@typescript/typescript6`.
+    TypeScript is installed that way twice. typescript-eslint cannot load
+    TypeScript 7 yet, so `tsc` comes from `@typescript/native` (TypeScript 7)
+    while `typescript`, the name typescript-eslint loads, is TypeScript 6.0's
+    API through `@typescript/typescript6`.
     """
     manifest = json.loads(read("frontend/package.json"))
     aliases: dict[str, tuple[str, str]] = {}

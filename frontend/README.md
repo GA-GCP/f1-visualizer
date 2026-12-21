@@ -14,7 +14,7 @@ the infrastructure, see the [root README](../README.md).
 | Concern             | Choice                                   | Version     |
 | ------------------- | ---------------------------------------- | ----------- |
 | UI framework        | React, compiled by the React Compiler    | 19.3        |
-| Language            | TypeScript                               | 7.0         |
+| Language            | TypeScript                               | 7.1         |
 | Build tooling       | Vite (Rolldown)                          | 8.4         |
 | Routing             | React Router                             | 7.18        |
 | Server state        | TanStack Query                           | 5.108       |
@@ -29,10 +29,10 @@ the infrastructure, see the [root README](../README.md).
 | Property tests      | fast-check, under Vitest                 | 4.11        |
 | End-to-end tests    | Selenium WebDriver + axe, under Vitest   | 4.54        |
 
-`tsc` is TypeScript 7, installed as `@typescript/native`. TypeScript 7.0 has no JavaScript API and
-`typescript-eslint` accepts `<6.1`, so `typescript`, the name `typescript-eslint` loads, is TypeScript
-6.0's API through `@typescript/typescript6`: the side-by-side setup the TypeScript team describes for
-7.0. Dependabot skips `npm:` aliases, so the weekly pinned-versions report watches both and says when
+`tsc` is TypeScript 7.1, installed as `@typescript/native`. `typescript-eslint` accepts `<6.1`, so
+`typescript`, the name `typescript-eslint` loads, is TypeScript 6.0's API through
+`@typescript/typescript6`: the side-by-side setup the TypeScript team describes for 7.0. Dependabot
+skips `npm:` aliases, so the weekly pinned-versions report watches both and says when
 `typescript-eslint` accepts 7; `typescript` then moves to 7 and `@typescript/native` goes.
 
 Node 26 and pnpm 12 (`packageManager` in `package.json` pins the release). The CI image and the

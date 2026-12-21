@@ -65,7 +65,7 @@ updates:
     open-pull-requests-limit: 5
     # This ecosystem skips a dependency declared as an `npm:` alias, which
     # TypeScript is: @typescript/native is TypeScript 7 for tsc, and typescript
-    # is TypeScript 6.0's API for typescript-eslint, which cannot load 7.0.
+    # is TypeScript 6.0's API for typescript-eslint, which cannot load 7.
     # pinned_versions.py reports both when they move.
     groups:
       frontend-dev:

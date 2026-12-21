@@ -15,14 +15,14 @@ timeout: 3600s
 substitutions:
   _ENV: 'dev'
   _SHORT_SHA: 'manual-build'
-  _TOFU_VERSION: '1.13.11'
+  _TOFU_VERSION: '1.13.12'
   _TERRAGRUNT_VERSION: '1.2.4'
   # DLV-2: step images pinned by digest, the way cloudbuild/frontend.yaml has
   # pinned its four since 28c004b. `alpine:3.24` and `aquasec/trivy:0.74.0` were
   # tag-pinned only, so a moved tag would execute under the most privileged
   # identity in the project and two runs of the same commit could differ.
   # The tag is kept beside the digest for readability; the digest resolves.
-  _ALPINE_IMAGE: 'alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc'
+  _ALPINE_IMAGE: 'alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e'
   _TRIVY_IMAGE: 'aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36'
   # conftest was the one step image still tag-pinned, and at v0.60.0 it had
   # fallen nine releases behind because nothing watched it: Dependabot does not

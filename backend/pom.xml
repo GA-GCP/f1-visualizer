@@ -62,9 +62,9 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 
         <!-- Not managed by the Boot parent. -->
-        <spring-cloud-gcp.version>8.4.0</spring-cloud-gcp.version>
+        <spring-cloud-gcp.version>8.4.1</spring-cloud-gcp.version>
         <testcontainers.version>2.0.5</testcontainers.version>
-        <springdoc.version>3.2.1</springdoc.version>
+        <springdoc.version>3.3.0</springdoc.version>
         <!-- BigQuery and Firestore request different versions of this; without a
              pin the resolved one is below what Firestore asked for. Annotations
              only, so the choice is safe — it just has to be stated. -->
@@ -90,7 +90,7 @@
           newest release. Drop it once Boot manages this version or later.
         -->
         <jackson-bom.version>3.3.0</jackson-bom.version>
-        <jackson2-bom.version>2.23.0</jackson2-bom.version>
+        <jackson2-bom.version>2.23.1</jackson2-bom.version>
 
         <eclipse-paho-mqtt3-client.version>1.2.5</eclipse-paho-mqtt3-client.version>
         <mockwebserver.version>5.5.1</mockwebserver.version>

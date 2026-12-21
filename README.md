@@ -10,7 +10,7 @@
 <p align="center">
   <!-- Frontend -->
   <img src="https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=white" alt="React 19" />
-  <img src="https://img.shields.io/badge/TypeScript-7.0-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript 7.0" />
+  <img src="https://img.shields.io/badge/TypeScript-7.1-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript 7.1" />
   <img src="https://img.shields.io/badge/Vite-8.4-646CFF?style=for-the-badge&logo=vite&logoColor=white" alt="Vite 8.4" />
   <img src="https://img.shields.io/badge/D3.js-7-F9A03C?style=for-the-badge&logo=d3dotjs&logoColor=white" alt="D3.js" />
   <img src="https://img.shields.io/badge/MUI-9.6-007FFF?style=for-the-badge&logo=mui&logoColor=white" alt="MUI" />
@@ -303,7 +303,7 @@ The real-time pipeline is the core of the platform — a four-hop event-driven c
 | Layer | Technology | Version | Purpose |
 |-------|-----------|---------|---------|
 | **Frontend** | React | 19.3 | Component-based UI framework, compiled by the React Compiler |
-| | TypeScript | 7.0 | Static type safety across the codebase; `tsc` is TypeScript 7, and `typescript-eslint` loads the 6.0 API installed beside it until it accepts 7 |
+| | TypeScript | 7.1 | Static type safety across the codebase; `tsc` is TypeScript 7, and `typescript-eslint` loads the 6.0 API installed beside it until it accepts 7 |
 | | Vite | 8.4 | Rolldown-based build tooling with HMR, environment modes and manual vendor chunking |
 | | React Router | 7.18 | Client routing with lazy route chunks behind the auth guard |
 | | TanStack Query | 5.108 | Server-state cache: request de-duplication, staleness, splash-time prefetch |
@@ -337,7 +337,7 @@ The real-time pipeline is the core of the platform — a four-hop event-driven c
 | | VPC | — | Private networking for Cloud Run to Redis, via direct VPC egress |
 | | Cloud Monitoring | — | Uptime checks, alert policies and a per-environment budget |
 | | Artifact Registry | — | Docker image repository with layer caching |
-| **IaC** | OpenTofu | 1.13.11 | Infrastructure as Code (Terraform-compatible, open-source) |
+| **IaC** | OpenTofu | 1.13.12 | Infrastructure as Code (Terraform-compatible, open-source) |
 | | Terragrunt | 1.2.4 | DRY configuration wrapper with dependency orchestration |
 | | Google provider | 8.12 | Lock-file pinned in every module |
 | **CI/CD** | Cloud Build | — | 7 path-filtered triggers over 3 pipeline definitions (build, scan, deploy) |
@@ -347,7 +347,7 @@ The real-time pipeline is the core of the platform — a four-hop event-driven c
 | | Trivy | 0.77 | Dependency, image and IaC scanning — one pinned image in PR Checks and every pipeline (replaced tfsec, retired upstream) |
 | | Conftest / OPA | 0.71 | Policy checks against the rendered plan |
 | | CodeQL | 2.27 | Java (compiled with the Maven wrapper), TypeScript and the workflows, security-extended queries, on every PR, every push to `main` and weekly, into code scanning |
-| | Semgrep | 1.189 | Project-specific rules for Java, TypeScript and Terraform, tested against their own fixtures, plus the community rulesets; a weekly full scan feeds code scanning |
+| | Semgrep | 1.190 | Project-specific rules for Java, TypeScript and Terraform, tested against their own fixtures, plus the community rulesets; a weekly full scan feeds code scanning |
 | | tflint | 0.66 | Terraform linting with the Google ruleset (0.41) |
 | | OpenSSF Scorecard | 2.6 | Weekly scoring of the repository's own practices, into code scanning |
 | **Container** | Distroless | Java 25, Debian 13 | Minimal backend runtime (no shell, no package manager) |
@@ -934,7 +934,7 @@ A backend deploy is a plain `gcloud run services update --image=<sha>` and is re
 The infrastructure pipeline plans to a file and applies that file:
 
 ```
-1. Install Tools            OpenTofu 1.13.11 + Terragrunt 1.2.4, each verified
+1. Install Tools            OpenTofu 1.13.12 + Terragrunt 1.2.4, each verified
          |                  against the SHA256SUMS published with its release
 2. Trivy IaC Scan           trivy config over infrastructure/ (fast first pass)
          |

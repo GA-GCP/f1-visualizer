@@ -23,7 +23,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.2.0</version>
+        <version>4.2.1</version>
         <relativePath/>
     </parent>
 
@@ -86,7 +86,7 @@
           left and had silently drifted.
 
           jackson-bom (Jackson 3): springdoc 3.2.1 moved to swagger-core 3.0.0,
-          which asks for 3.2.3; Boot 4.2.0 manages 3.1.8. Held at Jackson's
+          which asks for 3.2.3; Boot 4.2.1 manages 3.1.9. Held at Jackson's
           newest release. Drop it once Boot manages this version or later.
         -->
         <jackson-bom.version>3.3.0</jackson-bom.version>
@@ -130,7 +130,7 @@
               manage an artifact wins. spring-cloud-gcp 8.4.0 pins
               opentelemetry-api to 1.62.0 on its own, while Boot imports the
               rest of OpenTelemetry at ${opentelemetry.version} (1.68.0 in Boot
-              4.2.0), and requireUpperBoundDeps rejects the mix. Importing the
+              4.2.1), and requireUpperBoundDeps rejects the mix. Importing the
               BOM here at Boot's version keeps every OpenTelemetry artifact on
               one release. Drop it once spring-cloud-gcp stops pinning
               opentelemetry-api below Boot.

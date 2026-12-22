@@ -317,7 +317,7 @@ The real-time pipeline is the core of the platform — a four-hop event-driven c
 | | Emotion | 11.14 | CSS-in-JS styling engine powering MUI's theme layer |
 | | Auth0 React SDK | 2.31 | OAuth2/OIDC authentication flow with PKCE |
 | **Backend** | Java | 25 | Language runtime (Temurin distribution, newest LTS); virtual threads on every blocking path |
-| | Spring Boot | 4.2.0 | Microservice framework |
+| | Spring Boot | 4.2.1 | Microservice framework |
 | | Spring Security | 7.2 | OAuth2 Resource Server with JWT validation |
 | | Spring Web MVC + RestClient | — | REST controllers; blocking `RestClient` for OpenF1, served by virtual threads |
 | | Spring WebSocket | — | STOMP simple broker over a native WebSocket (a SockJS endpoint stays registered, unused) |
@@ -407,7 +407,7 @@ f1-visualizer/
 |   +-- eslint.config.js / .prettierrc.json     # Flat ESLint config; Prettier
 |
 +-- backend/                                    # Maven Multi-Module Spring Boot Microservices
-|   +-- pom.xml                                 # The single parent and aggregator: Boot 4.2.0, plugins, enforcer
+|   +-- pom.xml                                 # The single parent and aggregator: Boot 4.2.1, plugins, enforcer
 |   +-- mvnw                                    # Maven wrapper (3.10.3)
 |   +-- .mvn/settings.xml / maven.config        # Every repository mirrored to Maven Central, as global settings
 |   +-- Dockerfile / Dockerfile.ci              # Multi-stage local build; lean CI image (layers -> distroless)
@@ -978,7 +978,7 @@ The project maintains a comprehensive multi-layered testing strategy spanning un
 
 ### Backend Test Suite
 
-**Framework:** JUnit 6 (Jupiter 6.1.3, as managed by Boot 4.2.0) with Mockito 5.24, Spring Boot Test 4.2.0, ArchUnit 1.5 and Testcontainers 2.0
+**Framework:** JUnit 6 (Jupiter 6.1.3, as managed by Boot 4.2.1) with Mockito 5.24, Spring Boot Test 4.2.1, ArchUnit 1.5 and Testcontainers 2.0
 
 All backend dependencies are managed by the single `f1v-parent` POM, which inherits Spring Boot's and imports the Spring Cloud GCP BOM; `maven-enforcer-plugin` fails the build if a transitive version resolves below what something asked for. Each service has its own `src/test/java/` and `src/test/resources/` trees with a `test` profile.
 

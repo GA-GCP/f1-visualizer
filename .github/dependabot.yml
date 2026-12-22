@@ -133,6 +133,11 @@ updates:
   # is what keeps those SHAs from freezing at whatever they were on the day they
   # were pinned. Dependabot rewrites the SHA and the trailing version comment
   # together.
+  #
+  # Each path of one action is a dependency of its own to Dependabot, so
+  # codeql-action's init and analyze arrived as two PRs. Neither could pass:
+  # analyze refuses a configuration that another version's init wrote. The
+  # group moves every codeql-action step in one PR.
   - package-ecosystem: github-actions
     directory: /
     schedule:
@@ -143,6 +148,9 @@ updates:
     cooldown:
       default-days: 7
     open-pull-requests-limit: 3
+    groups:
+      codeql-action:
+        patterns: ['github/codeql-action*']
     commit-message:
       prefix: ci
       include: scope

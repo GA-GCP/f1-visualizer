@@ -9,8 +9,16 @@
 # copy of that pin in cloudbuild/*.yaml (_NODE_IMAGE beside frontend/Dockerfile,
 # _JDK_IMAGE beside backend/Dockerfile), because it does not parse Cloud Build
 # files. check_pins.py fails the PR until the two agree. This job runs the
-# check_pins.py from main with --fix-cloudbuild against the PR's files, commits
-# what it changed to the PR branch, and starts PR Checks on the new commit.
+# check_pins.py from main with --fix-cloudbuild against the PR's files and
+# commits what it changed to the PR branch.
+#
+# A synced PR then needs one click: "Approve workflows to run", in its merge
+# box. GitHub holds the pull_request runs of a commit made with a workflow's
+# own token until someone with write access approves them, and until then the
+# PR shows no checks at all. Starting PR Checks with workflow_dispatch does not
+# help: its checks pass on the commit, but GitHub does not show them on the PR
+# or count them towards the required one.
+#
 # Once someone other than Dependabot has pushed to a PR, Dependabot stops
 # rebasing it; if main moves on, use "Update branch" or comment
 # `@dependabot recreate`.
@@ -45,7 +53,6 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write # Commit the synced file to the PR branch.
-      actions: write # Start PR Checks on that commit (see the last step).
       pull-requests: read # fetch-metadata lists the PR's commits.
     steps:
       - id: meta
@@ -90,12 +97,9 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
       # Through the contents API rather than `git push`, so no credential is ever
-      # written into the checkout, and the commit is signed by GitHub.
-      #
-      # A commit made with this job's token starts no workflow, so PR Checks is
-      # started on the branch explicitly. Its checks report against the new
-      # head commit, which is what the branch ruleset reads.
-      - name: Commit and re-run PR Checks
+      # written into the checkout, and the commit is signed by GitHub. Its
+      # checks wait for approval (see the top of this file).
+      - name: Commit the synced pins
         if: ${{ steps.fix.outputs.files != '' }}
         env:
           GH_TOKEN: ${{ github.token }}
@@ -113,7 +117,7 @@ jobs:
               -f sha="$blob" \
               --jq '"Committed \(.commit.sha[0:7]) \(.content.path)"'
           done <<< "$FILES"
-          gh workflow run pr-checks.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
+          echo "::notice::Approve this PR's workflow runs in its merge box to start its checks."
 
   auto-merge:
     name: Enable auto-merge

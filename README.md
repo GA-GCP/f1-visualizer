@@ -342,7 +342,7 @@ The real-time pipeline is the core of the platform — a four-hop event-driven c
 | | Google provider | 8.12 | Lock-file pinned in every module |
 | **CI/CD** | Cloud Build | — | 7 path-filtered triggers over 3 pipeline definitions (build, scan, deploy) |
 | | GitHub Actions | — | PR Checks on every PR, every push to `main` and weekly: 12 jobs behind one required check (lint, test, e2e, image build, validate, plan, Semgrep, workflow lint, pin agreement, commit messages, dependency review) |
-| | Dependabot | — | Weekly updates after a 7-day cooldown across npm, Maven, Docker (×2), GitHub Actions, OpenTofu providers and pre-commit hooks; security updates grouped |
+| | Dependabot | — | Weekly updates after a 3-day cooldown (7 days for npm and Maven majors) across npm, Maven, Docker (×2), GitHub Actions, OpenTofu providers and pre-commit hooks; security updates grouped |
 | | Cloud Build Docker builder | — | Layer-cached image builds (replaced Kaniko, archived upstream) |
 | | Trivy | 0.77 | Dependency, image and IaC scanning — one pinned image in PR Checks and every pipeline (replaced tfsec, retired upstream) |
 | | Conftest / OPA | 0.71 | Policy checks against the rendered plan |
@@ -481,7 +481,8 @@ f1-visualizer/
 |   |   +-- scorecard.yml                       # Weekly: OpenSSF Scorecard, to code scanning
 |   |   +-- codeql.yml                          # PRs, main and weekly: CodeQL, with the backend compiled, to code scanning
 |   +-- actionlint.yaml                         # The ubuntu-26.04 runner label, for actionlint
-|   +-- dependabot.yml                          # 7 ecosystems, weekly, 7-day cooldown
+|   +-- dependabot.yml                          # 7 ecosystems, weekly, 3-day cooldown (majors 7)
+|   +-- zizmor.yml                              # The shortest Dependabot cooldown zizmor accepts
 |   +-- CODEOWNERS / pull_request_template.md
 |
 +-- .semgrep/                                   # Project-specific Semgrep rules, each with a fixture it must flag
@@ -975,7 +976,7 @@ what has no variable in it. In prod, step 7 waits for manual approval.
 
 - **Apply the Plan That Was Reviewed** — The infrastructure pipeline writes each unit's plan to a file and applies that file, rather than running `apply -auto-approve`, which re-plans. The apply cannot differ from the plan in the log, and in prod it waits for manual approval first.
 
-- **Pinned, and Watched** — Step images are pinned by digest, tool downloads are verified against the checksums published with their release, and every action is pinned to a commit. Dependabot covers npm, Maven, both Docker directories, GitHub Actions, OpenTofu providers and pre-commit hooks weekly, each after a seven-day cooldown, and `dependabot-automation.yml` moves the Cloud Build copy of a Dockerfile's base image along with it. `pinned-versions.yml` opens an issue on Monday for what Dependabot cannot see — the OpenTofu, Terragrunt, tflint, Google-ruleset, actionlint, pnpm and Maven pins, the npm packages installed under an alias (TypeScript 7 and the 6.0 API beside it), any pinned image with a newer release or a re-pushed digest, and the runner image — and `check_pins.py` fails any PR in which two copies of one pin disagree.
+- **Pinned, and Watched** — Step images are pinned by digest, tool downloads are verified against the checksums published with their release, and every action is pinned to a commit. Dependabot covers npm, Maven, both Docker directories, GitHub Actions, OpenTofu providers and pre-commit hooks weekly, each after a three-day cooldown (seven for npm and Maven majors), and `dependabot-automation.yml` moves the Cloud Build copy of a Dockerfile's base image along with it. `pinned-versions.yml` opens an issue on Monday for what Dependabot cannot see — the OpenTofu, Terragrunt, tflint, Google-ruleset, actionlint, pnpm and Maven pins, the npm packages installed under an alias (TypeScript 7 and the 6.0 API beside it), any pinned image with a newer release or a re-pushed digest, and the runner image — and `check_pins.py` fails any PR in which two copies of one pin disagree.
 
 ---
 

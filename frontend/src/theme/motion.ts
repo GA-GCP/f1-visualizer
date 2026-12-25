@@ -88,9 +88,7 @@ export const SPRING = {
 export const ms = (seconds: number) => `${Math.round(seconds * 1000)}ms`;
 
 /** `cubic-bezier(...)` string for CSS and MUI, from the same array. */
-export function cssEase(
-    ease: readonly [number, number, number, number] | readonly number[],
-): string {
+export function cssEase(ease: readonly [number, number, number, number]): string {
     return `cubic-bezier(${ease.join(', ')})`;
 }
 

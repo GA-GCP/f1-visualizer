@@ -1,13 +1,15 @@
 import { Box, Paper, Typography } from '@mui/material';
-import { AnimatePresence, m } from 'framer-motion';
+import { AnimatePresence, m, useReducedMotion } from 'framer-motion';
 import React, { memo, useRef, useEffect, useLayoutEffect, useState } from 'react';
 import { createLogger } from '../lib/logger';
 import { DUR, EASE } from '../theme/motion';
 import { CANVAS_BG, FONT_FAMILY, PAPER_BG, TEXT_DISABLED } from '../theme/tokens';
 import {
-    areBoundsValid,
-    computeBounds,
     createProjection,
+    easeBounds,
+    emptyBounds,
+    extendBounds,
+    isFramed,
     CIRCUIT_ASPECT_RATIO,
     type Bounds,
 } from '../utils/circuitProjection';
@@ -60,12 +62,29 @@ const HISTORY_TRIM_SLACK = 512;
 /** Capped: past 2x the fill cost stops buying visible sharpness. */
 const MAX_DPR = 2;
 
-const emptyBounds = (): Bounds => ({
-    minX: Infinity,
-    maxX: -Infinity,
-    minY: Infinity,
-    maxY: -Infinity,
-});
+/** How fast the camera follows: 95% of a move in DUR.base. */
+const CAMERA_TIME_CONSTANT_MS = (DUR.base * 1000) / 3;
+
+/** Where a driver has been this session, which outlives a seek and a trim. */
+interface DriverExtent {
+    bounds: Bounds;
+    points: number;
+}
+
+/**
+ * The bounds the camera should show: the selected driver's or, while theirs say
+ * nothing about the circuit (a car in the garage, or retired), those of the
+ * first driver whose do. Null while nobody's do.
+ */
+function cameraTarget(
+    extents: Record<number, DriverExtent>,
+    selectedId: number | undefined,
+): Bounds | null {
+    const selected = selectedId === undefined ? undefined : extents[selectedId];
+    if (selected && isFramed(selected.bounds, selected.points)) return selected.bounds;
+    const other = Object.values(extents).find((e) => isFramed(e.bounds, e.points));
+    return other?.bounds ?? null;
+}
 
 const CircuitTrace: React.FC<CircuitTraceProps> = ({
     locationQueueRef,
@@ -88,7 +107,18 @@ const CircuitTrace: React.FC<CircuitTraceProps> = ({
     // Map to store position history for ALL drivers
     const historyRef = useRef<DriverHistory>({});
 
-    const boundsRef = useRef<Bounds>(emptyBounds());
+    const extentsRef = useRef<Record<number, DriverExtent>>({});
+
+    /** The bounds on screen, easing towards `cameraTarget`. Null until framed. */
+    const cameraRef = useRef<Bounds | null>(null);
+    /** Whether the camera is framed, for the overlay. Written by the loop. */
+    const [isCameraFramed, setIsCameraFramed] = useState(false);
+
+    const reduceMotion = useReducedMotion();
+    const reduceMotionRef = useRef(reduceMotion);
+    useEffect(() => {
+        reduceMotionRef.current = reduceMotion;
+    }, [reduceMotion]);
 
     /**
      * Offscreen layer holding the polylines already drawn.
@@ -107,15 +137,12 @@ const CircuitTrace: React.FC<CircuitTraceProps> = ({
 
     /** Set whenever something that affects the picture changes. */
     const needsPaintRef = useRef(true);
-    /** Bumped on every history trim, to invalidate the cached layer. */
-    const trimGenerationRef = useRef(0);
+    /** Bumped whenever points leave the history, on a trim or a reset: the cached
+     *  layer still shows them, and the camera alone no longer says so. */
+    const historyGenerationRef = useRef(0);
 
-    // Diagnostic counters (visible in the canvas overlay)
-    const diagRef = useRef({
-        totalPackets: 0,
-        driversSeenSet: new Set<number>(),
-        lastDrainSize: 0,
-    });
+    /** Packets drawn since the last reset, for the development log. */
+    const packetCountRef = useRef(0);
 
     // Keep selectedDriver and sessionKey available to the animation loop via refs
     const selectedDriverRef = useRef(selectedDriver);
@@ -141,26 +168,30 @@ const CircuitTrace: React.FC<CircuitTraceProps> = ({
     // so it can detect when a new reset is pending.
     const lastProcessedResetKeyRef = useRef(resetKey);
 
-    // ── Clear ALL accumulated state when the session or resetKey changes ──
+    // A new session may be another circuit, so the camera starts over. A seek
+    // stays on the same one and keeps it: the trace restarts in place.
+    useEffect(() => {
+        extentsRef.current = {};
+        cameraRef.current = null;
+        needsPaintRef.current = true;
+    }, [sessionKey]);
+
+    // ── Clear the trace when the session or resetKey changes ──
     useEffect(() => {
         historyRef.current = {};
-        boundsRef.current = emptyBounds();
-        diagRef.current = { totalPackets: 0, driversSeenSet: new Set(), lastDrainSize: 0 };
+        historyGenerationRef.current++;
+        packetCountRef.current = 0;
         needsPaintRef.current = true;
         if (import.meta.env.DEV && sessionKey !== null) {
             log.debug(
-                `[CircuitTrace] Reset (session=${sessionKey}, resetKey=${resetKey}) — cleared all history and bounds`,
+                `[CircuitTrace] Reset (session=${sessionKey}, resetKey=${resetKey}) — cleared the trace`,
             );
         }
     }, [sessionKey, resetKey]);
 
-    // Recompute the camera from what has already been recorded for the newly
-    // selected driver.  Resetting to an empty box instead meant the projection
-    // domain was a tiny, expanding rectangle for the next full lap, so the whole
-    // circuit was drawn far outside the canvas and visibly 'zoomed out' as the
-    // driver went round.  computeBounds does it in one pass over existing data.
+    // The camera follows the selection: every driver's extent is already
+    // recorded, so the loop eases to the new one from the next frame.
     useEffect(() => {
-        boundsRef.current = computeBounds(historyRef.current, selectedDriver?.id);
         needsPaintRef.current = true;
     }, [selectedDriver?.id]);
 
@@ -231,6 +262,7 @@ const CircuitTrace: React.FC<CircuitTraceProps> = ({
         }
 
         let animationFrameId: number;
+        let lastFrameAt = performance.now();
 
         /** Cached-layer canvas, created lazily and resized with the main one. */
         const ensureLayer = (width: number, height: number, dpr: number) => {
@@ -251,6 +283,9 @@ const CircuitTrace: React.FC<CircuitTraceProps> = ({
         const render = () => {
             const driver = selectedDriverRef.current;
             const activeSessionKey = sessionKeyRef.current;
+            const now = performance.now();
+            const elapsed = now - lastFrameAt;
+            lastFrameAt = now;
 
             // ── 0. Synchronous reset check ──
             // React's useEffect for resetKey is deferred until after render,
@@ -260,8 +295,8 @@ const CircuitTrace: React.FC<CircuitTraceProps> = ({
             // packets, closing the race window entirely.
             if (resetKeyRef.current !== lastProcessedResetKeyRef.current) {
                 historyRef.current = {};
-                boundsRef.current = emptyBounds();
-                diagRef.current = { totalPackets: 0, driversSeenSet: new Set(), lastDrainSize: 0 };
+                historyGenerationRef.current++;
+                packetCountRef.current = 0;
                 locationQueueRef.current.length = 0;
                 lastProcessedResetKeyRef.current = resetKeyRef.current;
                 needsPaintRef.current = true;
@@ -271,7 +306,6 @@ const CircuitTrace: React.FC<CircuitTraceProps> = ({
             const queue = locationQueueRef.current;
             if (queue.length > 0) {
                 const drainSize = queue.length;
-                diagRef.current.lastDrainSize = drainSize;
 
                 for (const packet of queue) {
                     const { driver_number, x, y, session_key } = packet;
@@ -297,20 +331,17 @@ const CircuitTrace: React.FC<CircuitTraceProps> = ({
                     // Ring-buffer the history, trimming in blocks.
                     if (points.length > HISTORY_CAP + HISTORY_TRIM_SLACK) {
                         points.splice(0, points.length - HISTORY_CAP);
-                        trimGenerationRef.current++;
+                        historyGenerationRef.current++;
                     }
 
-                    diagRef.current.totalPackets++;
-                    diagRef.current.driversSeenSet.add(driver_number);
+                    packetCountRef.current++;
 
-                    // Update auto-scale bounds only for the SELECTED driver
-                    if (driver_number === driver?.id) {
-                        const b = boundsRef.current;
-                        b.minX = Math.min(b.minX, x);
-                        b.maxX = Math.max(b.maxX, x);
-                        b.minY = Math.min(b.minY, y);
-                        b.maxY = Math.max(b.maxY, y);
-                    }
+                    const extent = (extentsRef.current[driver_number] ??= {
+                        bounds: emptyBounds(),
+                        points: 0,
+                    });
+                    extent.bounds = extendBounds(extent.bounds, x, y);
+                    extent.points++;
                     needsPaintRef.current = true;
                 }
                 // Clear the queue in-place so the ref stays the same object
@@ -319,15 +350,14 @@ const CircuitTrace: React.FC<CircuitTraceProps> = ({
                 // Log first drain and then periodically
                 if (
                     import.meta.env.DEV &&
-                    (diagRef.current.totalPackets <= drainSize ||
-                        diagRef.current.totalPackets % 2000 < drainSize)
+                    (packetCountRef.current <= drainSize ||
+                        packetCountRef.current % 2000 < drainSize)
                 ) {
-                    const b = boundsRef.current;
                     log.debug(
-                        `[CircuitTrace] Drained ${drainSize} packets | total=${diagRef.current.totalPackets} | ` +
-                            `drivers=${diagRef.current.driversSeenSet.size} | ` +
+                        `[CircuitTrace] Drained ${drainSize} packets | total=${packetCountRef.current} | ` +
+                            `drivers=${Object.keys(extentsRef.current).length} | ` +
                             `selected=${driver?.id ?? 'none'} | ` +
-                            `boundsValid=${areBoundsValid(b)} (${areBoundsValid(b) ? `${b.minX.toFixed(0)}..${b.maxX.toFixed(0)}, ${b.minY.toFixed(0)}..${b.maxY.toFixed(0)}` : 'Infinity'})`,
+                            `framed=${cameraRef.current !== null}`,
                     );
                 }
             }
@@ -343,12 +373,25 @@ const CircuitTrace: React.FC<CircuitTraceProps> = ({
             needsPaintRef.current = false;
 
             const { width, height } = sizeRef.current;
-            const b = boundsRef.current;
             const historyMap = historyRef.current;
+
+            // The first frame of a circuit is a cut, under the overlay; from
+            // then on the camera eases, painting every frame until it arrives.
+            const target = cameraTarget(extentsRef.current, driver?.id);
+            if (target) {
+                const camera = cameraRef.current;
+                cameraRef.current =
+                    camera && !reduceMotionRef.current
+                        ? easeBounds(camera, target, elapsed, CAMERA_TIME_CONSTANT_MS)
+                        : target;
+                needsPaintRef.current = cameraRef.current !== target;
+            }
+            const b = cameraRef.current;
+            setIsCameraFramed(b !== null);
 
             ctx.clearRect(0, 0, width, height);
 
-            if (areBoundsValid(b)) {
+            if (b) {
                 const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
                 const projection = createProjection(b, width, height);
                 const layer = ensureLayer(width, height, dpr);
@@ -358,7 +401,7 @@ const CircuitTrace: React.FC<CircuitTraceProps> = ({
                 // lap, at which point the layer becomes purely incremental.
                 const key =
                     `${width}x${height}|${b.minX},${b.maxX},${b.minY},${b.maxY}` +
-                    `|${driver?.id ?? 'none'}|${driver?.teamColor ?? ''}|${trimGenerationRef.current}`;
+                    `|${driver?.id ?? 'none'}|${driver?.teamColor ?? ''}|${historyGenerationRef.current}`;
 
                 if (layer && layer.key !== key) {
                     layer.ctx.clearRect(0, 0, width, height);
@@ -412,21 +455,7 @@ const CircuitTrace: React.FC<CircuitTraceProps> = ({
         return () => cancelAnimationFrame(animationFrameId);
     }, [locationQueueRef, isSessionActive]);
 
-    // Diagnostics, out of the canvas and off the render loop.  Painting them
-    // into pixels put them beyond reach of assistive technology and forced a
-    // text repaint every frame; at 1 Hz they are still perfectly readable.
-    const [diagnostics, setDiagnostics] = useState('');
-    useEffect(() => {
-        if (!isSessionActive) return;
-        const id = setInterval(() => {
-            const diag = diagRef.current;
-            setDiagnostics(
-                `PKT: ${diag.totalPackets}  DRV: ${diag.driversSeenSet.size}  ` +
-                    `BOUNDS: ${areBoundsValid(boundsRef.current) ? 'OK' : 'WAITING'}`,
-            );
-        }, 1000);
-        return () => clearInterval(id);
-    }, [isSessionActive]);
+    const isLoading = isSessionActive && (isInitializing || !isCameraFramed);
 
     return (
         <Paper
@@ -447,11 +476,16 @@ const CircuitTrace: React.FC<CircuitTraceProps> = ({
                     alignSelf: 'flex-start',
                 }}
             >
-                <Typography id="circuit-trace-title" variant="h6" component="h2" color="primary">
+                <Typography
+                    id="circuit-trace-title"
+                    variant="h6"
+                    component="h2"
+                    sx={{ color: 'primary.light' }}
+                >
                     CIRCUIT TRACE
                 </Typography>
                 <AnimatePresence>
-                    {isSessionActive && !isInitializing && sessionMeta && (
+                    {isSessionActive && !isLoading && sessionMeta && (
                         <m.div
                             key="race-info"
                             initial={{ opacity: 0, x: -10 }}
@@ -510,7 +544,7 @@ const CircuitTrace: React.FC<CircuitTraceProps> = ({
                         because the parent sets the meta before flipping
                         isInitializing — an ordering nothing enforced, and a
                         crash if it ever changed. */}
-                    {isSessionActive && isInitializing && sessionMeta && (
+                    {isLoading && sessionMeta && (
                         <CircuitTraceLoadingOverlay
                             key="loading"
                             year={sessionMeta.year}
@@ -528,21 +562,6 @@ const CircuitTrace: React.FC<CircuitTraceProps> = ({
             >
                 Live Plotting (Tracking Driver: {selectedDriver?.code || 'None'})
             </Typography>
-            {isSessionActive && diagnostics && (
-                <Typography
-                    component="p"
-                    variant="caption"
-                    aria-live="polite"
-                    sx={{
-                        alignSelf: 'flex-start',
-                        mt: 0.5,
-                        fontFamily: 'monospace',
-                        color: 'text.disabled',
-                    }}
-                >
-                    {diagnostics}
-                </Typography>
-            )}
         </Paper>
     );
 };

@@ -10,17 +10,6 @@ import type { LapDataRecord } from '../types/telemetry';
  */
 export const SLOW_LAP_FACTOR = 1.07;
 
-/** 92.4 → "1:32.4" (axis); with `precise`, "1:32.400" (tooltip, table). */
-export function formatLapTime(seconds: number, precise = false): string {
-    const digits = precise ? 3 : 1;
-    // Round once, on the whole value, so 59.96 s becomes "1:00.0" and never "0:60.0".
-    const factor = 10 ** digits;
-    const total = Math.round(seconds * factor) / factor;
-    const minutes = Math.floor(total / 60);
-    const rest = (total - minutes * 60).toFixed(digits).padStart(digits + 3, '0');
-    return `${minutes}:${rest}`;
-}
-
 /** "+0.412" / "−1.050": the gap to the fastest driver on a lap. */
 export function formatDelta(seconds: number): string {
     return `${seconds < 0 ? '−' : '+'}${Math.abs(seconds).toFixed(3)}`;

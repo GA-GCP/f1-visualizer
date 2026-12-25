@@ -39,11 +39,11 @@ import { getDriverColor } from '../utils/chartScales';
 import {
     buildLapSeries,
     formatDelta,
-    formatLapTime,
     lapTimeDomain,
     nearestLapNumber,
     slowLapThreshold,
 } from '../utils/lapChart';
+import { formatLapTime } from '../utils/lapTime';
 import type { LapDataRecord } from '../types/telemetry';
 
 interface LapTimeChartProps {

@@ -139,10 +139,12 @@ jobs:
         name: Read the update's metadata
         uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
 
-      # An empty update-type is a digest-only update: the same tag, rebuilt.
+      # npm_and_yarn is fetch-metadata's name for npm: it reads the ecosystem from
+      # the branch name, not from dependabot.yml. An empty update-type is a
+      # digest-only update: the same tag, rebuilt.
       - name: Enable auto-merge
         if: >-
-          ${{ ((steps.meta.outputs.package-ecosystem == 'npm' ||
+          ${{ ((steps.meta.outputs.package-ecosystem == 'npm_and_yarn' ||
                 steps.meta.outputs.package-ecosystem == 'maven') &&
                (steps.meta.outputs.update-type == 'version-update:semver-minor' ||
                 steps.meta.outputs.update-type == 'version-update:semver-patch')) ||

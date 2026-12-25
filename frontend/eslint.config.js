@@ -182,15 +182,7 @@ export default defineConfig([
     // Design tokens are only worth centralising if they stay centralised.
     // src/theme/ is where the values are allowed to be written literally.
     files: ['src/**/*.{ts,tsx}'],
-    ignores: [
-      'src/theme/**',
-      'src/**/__tests__/**',
-      // The full-panel loaders, with a look of their own.
-      'src/components/{HeadToHeadLoader,DataVaultLoader}.tsx',
-      'src/components/CircuitTraceLoadingOverlay.tsx',
-      'src/components/splash/SplashProgress.tsx',
-      'src/components/ui/{CyclingStatusLabel,ShimmerBar}.tsx',
-    ],
+    ignores: ['src/theme/**', 'src/**/__tests__/**'],
     rules: {
       'no-restricted-syntax': [
         'error',
@@ -206,7 +198,16 @@ export default defineConfig([
             selector: selector.replace('PATTERN', '/Titillium Web/'),
             message: 'Use FONT_FAMILY from theme/tokens, or let the theme supply it.',
           },
+          {
+            // A CSS time: 150ms, 0.2s.
+            selector: selector.replace('PATTERN', String.raw`/(^|[\s(])[0-9.]+m?s($|[\s,)])/`),
+            message: 'Use a duration from theme/motion, through its `ms` in CSS.',
+          },
         ]),
+        ...['duration', 'delay', 'delayChildren', 'staggerChildren', 'repeatDelay'].map((name) => ({
+          selector: `Property[key.name="${name}"] Literal[raw=/[0-9]/]`,
+          message: 'Use a duration from theme/motion.',
+        })),
         {
           selector: 'JSXAttribute[name.name="color"] Literal[value=/^[a-z]+\\.[a-z]+$/i]',
           message:

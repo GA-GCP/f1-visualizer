@@ -91,8 +91,8 @@ export const COMPOUND_COLOURS: Record<TyreCompound, string> = {
     WET: '#2196f3',
 };
 
-/** Unknown compounds fall back to the wet blue rather than to nothing. */
-export const COMPOUND_FALLBACK = COMPOUND_COLOURS.WET;
+/** A compound that was not recorded: a grey no tyre has. */
+export const COMPOUND_FALLBACK = '#8a8a8a';
 
 /** The colour timing screens use for a session's fastest lap; 5:1 or more on every surface. */
 export const FASTEST_LAP_PURPLE = '#cc80ff';

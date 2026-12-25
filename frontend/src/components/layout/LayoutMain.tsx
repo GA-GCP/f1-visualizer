@@ -51,8 +51,29 @@ const visuallyHiddenBelow = (from: Breakpoint): SxProps<Theme> => ({
     whiteSpace: 'nowrap',
 });
 
+/** The screens that show the session in `?session=` (see useSelectedSession). */
+const SESSION_SCREENS = ['/dashboard', '/historical'];
+
+/**
+ * The address of a screen that shows a session, with the one last chosen, so
+ * the choice made on one is there on the other. A screen with none of its own
+ * leaves it as it was.
+ */
+function useSessionLink(): (path: string) => string {
+    const { pathname, search } = useLocation();
+    const [lastSearch, setLastSearch] = useState('');
+
+    const session = new URLSearchParams(search).get('session');
+    const current = session ? `?${new URLSearchParams({ session }).toString()}` : '';
+    const showsSession = SESSION_SCREENS.includes(pathname);
+    if (showsSession && current !== lastSearch) setLastSearch(current);
+
+    return (path) => path + (showsSession ? current : lastSearch);
+}
+
 const LayoutMain: React.FC = () => {
     const location = useLocation();
+    const sessionLink = useSessionLink();
     const { logout } = useAuth0();
     const [isSettingsOpen, setIsSettingsOpen] = useState(false);
 
@@ -137,13 +158,13 @@ const LayoutMain: React.FC = () => {
                             which one was current. */}
                         <Box component="nav" aria-label="Primary" sx={{ display: 'flex' }}>
                             <NavButton
-                                to="/dashboard"
+                                to={sessionLink('/dashboard')}
                                 label="Live console"
                                 icon={<SpeedIcon />}
                                 currentPath={location.pathname}
                             />
                             <NavButton
-                                to="/historical"
+                                to={sessionLink('/historical')}
                                 label="Data vault"
                                 icon={<StorageIcon />}
                                 currentPath={location.pathname}
@@ -254,7 +275,7 @@ const NavButton = ({
     icon: React.ReactNode;
     currentPath: string;
 }) => {
-    const isActive = currentPath === to;
+    const isActive = currentPath === to.split('?')[0];
     return (
         <Button
             component={RouterLink}

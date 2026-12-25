@@ -10,8 +10,6 @@ vi.mock('../../api/referenceApi', () => ({
     fetchSessionDrivers: vi.fn(),
     fetchSessionLaps: vi.fn(),
     fetchDrivers: vi.fn(),
-    fetchYears: vi.fn(),
-    fetchSessionsByYear: vi.fn(),
     fetchDriverStats: vi.fn(),
 }));
 
@@ -111,6 +109,8 @@ describe('HistoricalData Page', () => {
             expect(fetchSessionLaps).toHaveBeenCalledWith(9222, expect.any(AbortSignal));
         });
         expect(fetchSessionLaps).not.toHaveBeenCalledWith(9165, expect.anything());
+        expect(screen.getByLabelText('Season')).toHaveValue('2023');
+        expect(screen.getByLabelText('Session')).toHaveValue('Suzuka Grand Prix, Race');
     });
 
     it('says so when a session has no lap data, instead of showing a blank chart', async () => {

@@ -15,7 +15,7 @@ import { expect, type Page, test } from './fixtures';
  * in useRouteScroll; these are the regressions to keep out.
  */
 
-const nav = (page: Page, href: string) => page.locator(`nav a[href="${href}"]`);
+const nav = (page: Page, href: string) => page.locator(`nav a[href^="${href}"]`);
 
 /** True once no `::view-transition` animation is running. */
 const settled = (page: Page) =>
@@ -90,7 +90,7 @@ describe('page transitions', () => {
         // so the checks below cannot pass on an intermediate page.
         await page.driver.executeAsyncScript(String.raw`
             const done = arguments[arguments.length - 1];
-            const go = (href) => document.querySelector('nav a[href="' + href + '"]').click();
+            const go = (href) => document.querySelector('nav a[href^="' + href + '"]').click();
             go('/historical');
             setTimeout(() => go('/versus'), 60);
             setTimeout(() => { go('/historical'); done(); }, 120);

@@ -1070,7 +1070,7 @@ cd frontend && pnpm vitest
 | Layer | Test Files | Test Framework | Test Types |
 |-------|-----------|---------------|------------|
 | **Backend** | 45 files, 257 tests | JUnit 6, Mockito, Spring Boot Test, ArchUnit, Testcontainers | Unit, controller, contract, security, HTTP mock, serialization, parameterized, integration, architecture |
-| **Frontend** | 59 files, 406 tests + 28 e2e | Vitest, React Testing Library, fast-check, Selenium WebDriver | Component, visual regression, hook, utility, property-based, API client, auth, end-to-end |
+| **Frontend** | 60 files, 418 tests + 36 e2e | Vitest, React Testing Library, fast-check, Selenium WebDriver | Component, visual regression, hook, utility, property-based, API client, auth, end-to-end |
 | **Infrastructure** | 11 modules, 46 units | Trivy, Conftest, tflint, OpenTofu, Terragrunt | Plan-based security scanning, policy checks, linting, module and input validation |
 
 ### CI Test Integration

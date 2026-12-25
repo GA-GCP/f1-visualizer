@@ -7,18 +7,9 @@ import { CIRCUIT_BOX, CIRCUIT_PATH } from './circuitPath';
 
 interface SplashCircuitProps {
     timing: CircuitTiming;
-    /**
-     * The tallest the drawing may be, as a CSS length (`100dvh - 400px`, say).
-     * Its height follows its width, so the cap narrows it. Without one it is
-     * 60% of its container's width, up to 500px wide, whatever the height.
-     */
-    maxHeight?: string;
 }
 
-/** The drawing's width over its height. */
-const ASPECT = CIRCUIT_BOX.width / CIRCUIT_BOX.height;
-
-const SplashCircuit: React.FC<SplashCircuitProps> = ({ timing, maxHeight }) => {
+const SplashCircuit: React.FC<SplashCircuitProps> = ({ timing }) => {
     const measureRef = useRef<SVGPathElement>(null);
     const pathRef = useRef<SVGPathElement>(null);
     const [pathLength, setPathLength] = useState(0);
@@ -42,8 +33,7 @@ const SplashCircuit: React.FC<SplashCircuitProps> = ({ timing, maxHeight }) => {
     useEffect(() => {
         if (pathLength === 0) return;
         // A dot that orbits forever is precisely the kind of motion the
-        // preference exists to stop, and this one runs for the life of the
-        // landing page. It stays visible, parked at the start of the lap.
+        // preference exists to stop. It stays visible, parked at the start of the lap.
         if (prefersReducedMotion) return;
 
         let controls: ReturnType<typeof animate> | null = null;
@@ -85,7 +75,7 @@ const SplashCircuit: React.FC<SplashCircuitProps> = ({ timing, maxHeight }) => {
             sx={{
                 position: 'relative',
                 width: '60%',
-                maxWidth: maxHeight ? `min(500px, calc((${maxHeight}) * ${ASPECT}))` : 500,
+                maxWidth: 500,
                 mx: 'auto',
             }}
         >

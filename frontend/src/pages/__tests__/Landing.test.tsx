@@ -17,10 +17,6 @@ vi.mock('../../components/splash/SplashBackground', () => ({
     default: () => <div data-testid="splash-background" />,
 }));
 
-vi.mock('../../components/splash/SplashCircuit', () => ({
-    default: () => <div data-testid="splash-circuit" />,
-}));
-
 describe('Landing', () => {
     beforeEach(() => {
         vi.clearAllMocks();
@@ -43,9 +39,7 @@ describe('Landing', () => {
     it('renders the tagline', () => {
         renderWithProviders(<Landing />);
 
-        expect(
-            screen.getByText('Real-time telemetry, historical analysis and driver comparison'),
-        ).toBeInTheDocument();
+        expect(screen.getByText('Follow Formula 1 sessions, lap by lap.')).toBeInTheDocument();
     });
 
     it('renders the sign-in button', () => {
@@ -98,10 +92,32 @@ describe('Landing', () => {
         expect(screen.getByText(FOOTER_NOTE)).toBeInTheDocument();
     });
 
-    it('renders SplashBackground and SplashCircuit sub-components', () => {
+    it('shows the console, described, with room kept for it before it loads', () => {
+        renderWithProviders(<Landing />);
+
+        const image = screen.getByRole('img', { name: /live console/i });
+        const phone = image.closest('picture')?.querySelector('source');
+        expect(image.getAttribute('src')).toMatch(/console\.webp$/);
+        expect(phone?.getAttribute('srcset')).toMatch(/console-phone\.webp$/);
+        for (const sized of [image, phone]) {
+            expect(Number(sized?.getAttribute('width'))).toBeGreaterThan(0);
+            expect(Number(sized?.getAttribute('height'))).toBeGreaterThan(0);
+        }
+    });
+
+    it('puts the button ahead of the picture', () => {
+        renderWithProviders(<Landing />);
+
+        const button = screen.getByRole('button', { name: 'Sign in' });
+        expect(
+            button.compareDocumentPosition(screen.getByRole('img')) &
+                Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
+    });
+
+    it('renders the splash background', () => {
         renderWithProviders(<Landing />);
 
         expect(screen.getByTestId('splash-background')).toBeInTheDocument();
-        expect(screen.getByTestId('splash-circuit')).toBeInTheDocument();
     });
 });

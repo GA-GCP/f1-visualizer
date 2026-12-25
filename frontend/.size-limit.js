@@ -33,13 +33,17 @@ export default [
     //                smaller, so the total below moves +2.7 kB. The minor
     //                and patch bumps before it add 0.3 kB to the entry
     //                chunk. 265.1 kB locally.
+    // 270 -> 275 kB  @auth0/auth0-react 2.31.0 -> 2.32.0; the auth0 chunk is a
+    //                first-load chunk, so the +4.3 kB gz recorded under the
+    //                total budget below lands here too. framer-motion 15.0.3
+    //                takes 1.2 kB back out (271.7 kB in CI, 271.2 locally).
     name: 'first load — public landing route',
     path: firstLoadChunks(),
-    limit: '270 kB',
+    limit: '275 kB',
     gzip: true,
   },
   {
-    // Raised six times, each time for a named and measured trade rather than to
+    // Raised seven times, each time for a named and measured trade rather than to
     // make a failing gate pass. This budget exists to catch a stray
     // dependency, not to absorb one, so each raise records its reason:
     //
@@ -82,6 +86,17 @@ export default [
     //                  14.7.1 +1.1 (eager motion chunks +0.8, the lazy feature
     //                  chunk +0.3). react-query and react-router-dom are ~0.
     //                  The total landed at 429.4 kB in CI (428.4 locally).
+    //   435 -> 440 kB  the frontend-prod Dependabot group (#313). +4.8 kB
+    //                  gz, measured one bump at a time: @auth0/auth0-react
+    //                  2.31.0 -> 2.32.0 +4.3, all in the auth0 chunk, and
+    //                  framer-motion 15.0.2 -> 15.0.3 +0.5. react-query is
+    //                  ~0. auth0-react ships as one bundled file with its
+    //                  own copy of auth0-spa-js inside, and the growth is
+    //                  in that client, which nothing here can split or
+    //                  tree-shake. The total landed at 436.9 kB in CI
+    //                  (436.0 locally). The frontend-dev group (#312) takes
+    //                  1.9 kB back, 1.4 of it on first load, which would
+    //                  leave both a few hundred bytes over the old limits.
     //
     // This is the total across *all* chunks, most of which are lazy route
     // chunks behind the login. The number a first-time visitor actually
@@ -91,7 +106,7 @@ export default [
     // 14.7 kB measured when it was added.
     name: 'total JS shipped (all chunks)',
     path: 'dist/assets/*.js',
-    limit: '435 kB',
+    limit: '440 kB',
     gzip: true,
   },
 ];

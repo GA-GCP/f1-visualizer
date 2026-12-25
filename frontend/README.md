@@ -24,7 +24,7 @@ the infrastructure, see the [root README](../README.md).
 | Charting            | D3.js                                    | 7.9         |
 | Real-time transport | `@stomp/stompjs` over a native WebSocket | 7.5         |
 | HTTP                | Axios                                    | 1.22        |
-| Auth                | Auth0 React SDK (OAuth2 + PKCE)          | 2.31        |
+| Auth                | Auth0 React SDK (OAuth2 + PKCE)          | 2.32        |
 | Unit tests          | Vitest + React Testing Library + jsdom   | 5.1 / 31    |
 | Property tests      | fast-check, under Vitest                 | 4.11        |
 | End-to-end tests    | Selenium WebDriver + axe, under Vitest   | 4.54        |
@@ -341,7 +341,7 @@ after any change to how the console looks, and commit the pictures with the chan
 lead image; `pnpm screenshots:compose` runs that step alone.
 
 **Bundle budget.** `pnpm size` measures the gzipped first load of the public landing route
-(270 kB) and the total across all chunks (435 kB). Each raise of a limit is recorded in
+(275 kB) and the total across all chunks (440 kB). Each raise of a limit is recorded in
 `.size-limit.js` with the measurement behind it.
 
 ---

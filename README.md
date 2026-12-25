@@ -315,7 +315,7 @@ The real-time pipeline is the core of the platform — a four-hop event-driven c
 | | @stomp/stompjs | 7.5 | STOMP client over a native WebSocket, exponential reconnect with a circuit breaker |
 | | Axios | 1.22 | HTTP client with JWT interceptor and jittered, idempotent-only retry on 429/5xx |
 | | Emotion | 11.14 | CSS-in-JS styling engine powering MUI's theme layer |
-| | Auth0 React SDK | 2.31 | OAuth2/OIDC authentication flow with PKCE |
+| | Auth0 React SDK | 2.32 | OAuth2/OIDC authentication flow with PKCE |
 | **Backend** | Java | 25 | Language runtime (Temurin distribution, newest LTS); virtual threads on every blocking path |
 | | Spring Boot | 4.2.1 | Microservice framework |
 | | Spring Security | 7.2 | OAuth2 Resource Server with JWT validation |

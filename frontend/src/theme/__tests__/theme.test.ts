@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { broadcastTheme } from '../theme';
+import { OVERLAY_BG, PAPER_BG } from '../tokens';
 
 describe('broadcastTheme', () => {
     it('opts in to the MUI focus ring', () => {
@@ -33,5 +34,43 @@ describe('broadcastTheme', () => {
             { body?: Record<string, unknown> } | undefined;
         expect(body?.body).not.toHaveProperty('backgroundAttachment');
         expect(body?.body).toHaveProperty('&::before');
+    });
+
+    it('gives Paper an opaque surface, the same one at every elevation', () => {
+        // Popups are Papers too: at 60% a dropdown let the button under it show
+        // through its options. MUI's dark mode also lays a white gradient over
+        // an elevated Paper, which made a panel a different grey from its token.
+        expect(broadcastTheme.palette.background.paper).toBe(PAPER_BG);
+        expect(PAPER_BG).toMatch(/^#[0-9a-f]{6}$/i);
+        const paperRoot = broadcastTheme.components?.MuiPaper?.styleOverrides?.root;
+        expect(paperRoot).not.toHaveProperty('backgroundColor');
+        expect(paperRoot).toHaveProperty('backgroundImage', 'none');
+    });
+
+    it('puts every popup on the opaque overlay surface', () => {
+        expect(OVERLAY_BG).toMatch(/^#[0-9a-f]{6}$/i);
+        const components = broadcastTheme.components;
+        for (const surface of [
+            components?.MuiAutocomplete?.styleOverrides?.paper,
+            components?.MuiDialog?.styleOverrides?.paper,
+            components?.MuiMenu?.styleOverrides?.paper,
+            components?.MuiPopover?.styleOverrides?.paper,
+            components?.MuiTooltip?.styleOverrides?.tooltip,
+        ]) {
+            expect(surface).toHaveProperty('backgroundColor', OVERLAY_BG);
+        }
+    });
+
+    it('draws the scrollbar track instead of reserving an empty strip', () => {
+        // The app bar cannot paint into a reserved gutter, so its red rule
+        // stopped short of the window's edge with nothing beside it.
+        const html = (
+            broadcastTheme.components?.MuiCssBaseline?.styleOverrides as {
+                html?: Record<string, unknown>;
+            }
+        ).html;
+        expect(html).toHaveProperty('overflowY', 'scroll');
+        expect(html).toHaveProperty('scrollbarColor');
+        expect(html).not.toHaveProperty('scrollbarGutter');
     });
 });

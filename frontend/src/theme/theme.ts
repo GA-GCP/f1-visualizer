@@ -1,6 +1,25 @@
 import { createTheme } from '@mui/material';
 import { cssEase, DUR, EASE } from './motion';
-import { APP_BG, BRAND_RED, BRAND_RED_LIGHT, FONT_FAMILY, TEXT_DISABLED } from './tokens';
+import {
+    APP_BG,
+    BORDER_SUBTLE,
+    BRAND_RED,
+    BRAND_RED_LIGHT,
+    FONT_FAMILY,
+    OVERLAY_BG,
+    PAPER_BG,
+    SCROLLBAR_THUMB,
+    TEXT_DISABLED,
+} from './tokens';
+
+/**
+ * What every menu, popup and dialog sits on. Opaque, because a popup opens over
+ * other controls and must not show them through its own.
+ */
+const overlaySurface = {
+    backgroundColor: OVERLAY_BG,
+    border: `1px solid ${BORDER_SUBTLE}`,
+} as const;
 
 /**
  * The broadcast theme.
@@ -19,15 +38,15 @@ export const broadcastTheme = createTheme({
         mode: 'dark',
         primary: {
             main: BRAND_RED,
-            // #e10600 is only 3.8:1 on the dark surfaces, which is fine for
-            // large headings but not for body-sized text. Use `primary.light`
-            // wherever brand red carries small copy.
+            // #e10600 is only 3.8:1 on the page and 3.4:1 on a panel, which is
+            // fine for large headings but not for body-sized text, nor for a
+            // panel's 20px h6. Use `primary.light` wherever red carries those.
             light: BRAND_RED_LIGHT,
         },
         secondary: { main: '#ffffff' },
         background: {
             default: APP_BG,
-            paper: 'rgba(20, 20, 20, 0.6)',
+            paper: PAPER_BG,
         },
         text: {
             primary: '#ffffff',
@@ -80,11 +99,15 @@ export const broadcastTheme = createTheme({
         MuiCssBaseline: {
             styleOverrides: {
                 html: {
-                    // Reserve the scrollbar gutter permanently. /dashboard forces
-                    // 100vh and the other routes do not, so the scrollbar
-                    // appeared and disappeared mid-navigation and shifted the
-                    // whole page horizontally as it did.
-                    scrollbarGutter: 'stable',
+                    // The scrollbar's track is drawn on every page, long or
+                    // short, so navigating between them never shifts the page
+                    // sideways. Drawn rather than reserved with
+                    // `scrollbar-gutter`: the app bar cannot paint into a
+                    // reserved strip, and its red rule stopped short of the
+                    // window's edge beside nothing. Overlaid scrollbars take no
+                    // room and are unaffected.
+                    overflowY: 'scroll',
+                    scrollbarColor: `${SCROLLBAR_THUMB} ${PAPER_BG}`,
                 },
                 body: {
                     minHeight: '100vh',
@@ -108,15 +131,27 @@ export const broadcastTheme = createTheme({
         MuiPaper: {
             styleOverrides: {
                 root: {
-                    // No backdropFilter: every Paper in the app overrides this
-                    // colour with an opaque one, so the blurred backdrop was
-                    // computed on all 15 of them and then covered up entirely.
-                    backgroundColor: 'rgba(30, 30, 30, 0.6)',
+                    // The colour is palette.background.paper, opaque, so no
+                    // backdropFilter either: there is nothing to see through.
+                    // MUI's dark mode lays a white gradient over an elevated
+                    // Paper; without it a panel is the grey its token names.
+                    backgroundImage: 'none',
                     border: `1px solid rgba(255, 255, 255, 0.1)`,
                     boxShadow: '0 8px 32px 0 rgba(0, 0, 0, 0.37)',
                 },
             },
         },
+        MuiAutocomplete: { styleOverrides: { paper: overlaySurface } },
+        MuiDialog: {
+            styleOverrides: {
+                paper: overlaySurface,
+                // Edge to edge on a phone, where a border would frame the screen.
+                paperFullScreen: { border: 0 },
+            },
+        },
+        MuiMenu: { styleOverrides: { paper: overlaySurface } },
+        MuiPopover: { styleOverrides: { paper: overlaySurface } },
+        MuiTooltip: { styleOverrides: { tooltip: overlaySurface } },
         MuiAppBar: {
             styleOverrides: {
                 root: {

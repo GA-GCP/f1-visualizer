@@ -150,17 +150,18 @@ src/
 +-- components/
 |   +-- RaceSimulator.tsx           Live console: arranges the setup, trace, readouts and timeline
 |   +-- CircuitTrace.tsx            Canvas track render, 60fps
-|   +-- LapTimeChart.tsx            D3 SVG multi-driver lap times
+|   +-- LapTimeChart.tsx            D3 SVG multi-driver lap times, with their tyres under them
 |   +-- LapTimeChartPlaceholder.tsx The same panel while its laps load
 |   +-- lapChartLayout.ts           The measures those two share
 |   +-- MediaController.tsx         Replay timeline: play / pause / seek, the selected driver's lap
 |   +-- ErrorBoundary.tsx           Auto-retry boundary
 |   +-- AuthErrorScreen.tsx, ConfigErrorScreen.tsx
+|   +-- charts/                     What charts share: axis text, key, tooltip, and the tyre strip
 |   +-- layout/                     App shell, user settings modal
 |   +-- selectors/                  Driver picker, season and session picker, session summary
 |   +-- splash/                     Intro after sign-in, startup prefetch, once-per-device record
 |   +-- ui/                         Empty and error states, route fallback, the loading placeholder
-|   +-- versus/                     Radar chart, stat bars, their placeholder and shared measures
+|   +-- versus/                     Attribute dot plot, career figures, their placeholder and shared measures
 +-- config/env.ts         API base URL and the WebSocket URL derived from it
 +-- context/UserContext.tsx   Profile and preferences, app-wide
 +-- features/live/        Live telemetry panel, finished laps, lap correlation, the race-session hook
@@ -173,7 +174,7 @@ src/
 +-- realtime/             Connection-status store and hook (connecting / reconnecting / open)
 +-- theme/                MUI theme, design tokens, motion variants
 +-- types/                Shared telemetry and user types
-+-- utils/                Pure helpers — chart scales, circuit projection, radar geometry
++-- utils/                Pure helpers — chart scales, circuit projection, tyre stints
 +-- test/                 Vitest setup and matcher augmentations
 e2e/                      Browser tests, their Selenium harness, and the Auth0 / API / STOMP stand-ins
 ```
@@ -193,12 +194,12 @@ change size when its data comes, which `e2e/flow-and-loading.spec.ts` checks.
 
 ## Routes
 
-| Path          | Screen                                     | Access        |
-| ------------- | ------------------------------------------ | ------------- |
-| `/`           | Landing — public login page                | Public        |
-| `/dashboard`  | Live Console (`RaceSimulator`)             | Authenticated |
-| `/historical` | Data Vault — session search and lap charts | Authenticated |
-| `/versus`     | Head-to-Head — radar and stat comparison   | Authenticated |
+| Path          | Screen                                           | Access        |
+| ------------- | ------------------------------------------------ | ------------- |
+| `/`           | Landing — public login page                      | Public        |
+| `/dashboard`  | Live Console (`RaceSimulator`)                   | Authenticated |
+| `/historical` | Data Vault — session search, lap times and tyres | Authenticated |
+| `/versus`     | Head-to-Head — attributes and career stats       | Authenticated |
 
 Authenticated routes are nested inside a `RequiredAuth` guard and the `LayoutMain` shell, so the
 navigation chrome renders once and survives route transitions. Each page is a lazy chunk behind a
@@ -306,8 +307,11 @@ both started within the first screen of the phone, and the timeline docked. It a
 console and the data vault share a session, and that a link carrying one opens on it.
 `e2e/flow-and-loading.spec.ts` holds the stand-ins' answers back to check that panels keep their
 size from placeholder to data, that the intro ends in time and plays once, that nothing on a loaded
-page animates endlessly, and that with reduced motion nothing does more than fade. This is the only
-layer that exercises the redirect, real STOMP frames, a real canvas resize and a laid-out page.
+page animates endlessly, and that with reduced motion nothing does more than fade.
+`e2e/charts.spec.ts` checks what the charts draw: straight lines between laps, tyres shown without a
+pointer, each score at its place on the axis, no bar for a rank, and no text under 12 pixels on the
+screen. This is the only layer that exercises the redirect, real STOMP frames, a real canvas resize
+and a laid-out page.
 
 Nothing is intercepted inside the browser. `e2e/servers.ts` starts, once for the run, `vite
 preview` on `127.0.0.1:4173`, with the REST API and a STOMP broker answered on the same origin

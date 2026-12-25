@@ -120,9 +120,9 @@ The project enforces enterprise-grade practices throughout: Zero-Trust security 
 
 - **Live Race Console** — Connects to active F1 session data over a STOMP WebSocket, rendering a dynamic, low-latency circuit trace on the HTML5 Canvas API at 60fps. Telemetry packets (speed, RPM, gear, throttle, brake, DRS) stream through a Redis Pub/Sub broker and display in real-time data panels with team-color-coded driver indicators. The same console replays any past session: a media controller (play/pause/seek) drives an always-on replay worker that re-broadcasts historical telemetry at its original timing. While a session runs, the speed and the whole circuit stay on a desktop's first screen, with the timeline docked beneath them.
 
-- **Historical Data Vault** — Query any past Grand Prix session through a session catalog, shared with the live console and backed by BigQuery, with D3.js line charts of lap time progression across all drivers.
+- **Historical Data Vault** — Query any past Grand Prix session through a session catalog, shared with the live console and backed by BigQuery, with D3.js line charts of lap time progression across all drivers and, under them, the tyres each driver was on, lap by lap.
 
-- **Head-to-Head Comparison** — A split-screen analytical dashboard using D3.js radar charts (speed, consistency, aggression, tire management, experience) and animated Framer Motion stat bars (wins, podiums) to compare driver performance profiles side-by-side.
+- **Head-to-Head Comparison** — Two drivers side by side: five attributes (speed, consistency, aggression, tyre management, experience) as a dot plot on one axis from 0 to 100, and their career figures as large numbers, with animated Framer Motion bars under the totals.
 
 - **Race Engineer Aesthetic** — A dark-mode glassmorphism UI built with Material UI and the Titillium Web typeface (the official F1 broadcast font family), using real team hex colors, driver numbers, and a radial gradient canvas that evokes an authentic pit wall data console. A short intro after the first sign-in on a device, with Framer Motion letter-stagger reveals, layered gradients and a circuit trace, plays while reference data prefetches in the background.
 
@@ -308,7 +308,7 @@ The real-time pipeline is the core of the platform — a four-hop event-driven c
 | | React Router | 7.18 | Client routing with lazy route chunks behind the auth guard |
 | | TanStack Query | 5.108 | Server-state cache: request de-duplication, staleness, splash-time prefetch |
 | | Zod | 4.6 | Runtime validation of every data-bearing API response at the boundary |
-| | D3.js | 7.9 | Canvas and SVG data visualizations (circuit trace, line charts, radar charts) |
+| | D3.js | 7.9 | Canvas and SVG data visualizations (circuit trace, lap times, tyre stints) |
 | | HTML5 Canvas | — | High-performance 60fps circuit trace rendering |
 | | Material UI | 9.6 | Component library with dark-mode glassmorphism theme |
 | | Framer Motion | 15.0 | Page transitions, letter-stagger reveals, spring-physics nav indicators, stat bars |
@@ -382,11 +382,12 @@ f1-visualizer/
 |   |   |   +-- LapTimeChartPlaceholder.tsx     #   The same panel while its laps load
 |   |   |   +-- MediaController.tsx             #   Replay timeline: play/pause/seek, current lap
 |   |   |   +-- ErrorBoundary.tsx               #   Auto-retry error boundary (3 attempts, 2s delay)
+|   |   |   +-- charts/                         #   Axis text, key, tooltip and tyre strip charts share
 |   |   |   +-- layout/                         #   App shell, navigation, user settings modal
 |   |   |   +-- selectors/                      #   Driver and session pickers, session summary
 |   |   |   +-- splash/                         #   Intro after sign-in, startup prefetch, once per device
 |   |   |   +-- ui/                             #   Empty/error states, loading placeholders
-|   |   |   +-- versus/                         #   Radar chart, stat comparison bars, their placeholder
+|   |   |   +-- versus/                         #   Attribute dot plot, career figures, their placeholder
 |   |   +-- config/env.ts                       # API and WebSocket origins per build mode
 |   |   +-- context/UserContext.tsx             # Global user profile + preferences state
 |   |   +-- features/live/                      # Live telemetry panel, finished laps, race-session hook
@@ -398,7 +399,7 @@ f1-visualizer/
 |   |   +-- pages/                              # Landing, Home (Live Console), HistoricalData, VersusMode
 |   |   +-- realtime/                           # Connection-status store and hook
 |   |   +-- theme/                              # MUI theme, tokens, motion variants
-|   |   +-- types/ + utils/                     # Shared types; D3 scales, projection, radar geometry
+|   |   +-- types/ + utils/                     # Shared types; D3 scales, projection, tyre stints
 |   |   +-- App.tsx / main.tsx                  # Auth0 provider, lazy routes, splash; Vite entry point
 |   +-- e2e/                                    # Selenium: Auth0 redirect, live trace, axe checks
 |   +-- nginx.conf                              # SPA-aware nginx config with security headers
@@ -561,8 +562,8 @@ layering is asserted by `CommonsLayeringTest` rather than left as a convention.
 |-------|------|---------------|-------------|
 | `/` | Landing | Animated title (letter stagger), pulsing login button, circuit animation | Auth0 (login redirect) |
 | `/dashboard` | Live Console | RaceSimulator, CircuitTrace (Canvas), MediaController, SessionControlPanel | STOMP WebSocket |
-| `/historical` | Data Vault | Session search (Autocomplete), LapTimeChart (D3.js SVG), LapTimeChartPlaceholder | REST API + BigQuery |
-| `/versus` | Head-to-Head | DriverSelector (x2), RadarChart (D3.js SVG), StatComparisonBar (Framer Motion) | REST API + BigQuery |
+| `/historical` | Data Vault | Session search (Autocomplete), LapTimeChart and StintStrip (D3.js SVG), LapTimeChartPlaceholder | REST API + BigQuery |
+| `/versus` | Head-to-Head | DriverSelector (x2), AttributeDotPlot and StatComparisonBar (Framer Motion) | REST API + BigQuery |
 
 All authenticated routes are wrapped by a `RequiredAuth` guard and rendered inside the `LayoutMain` shell; each page is a lazy chunk behind a `Suspense` fallback. On the first sign-in on a device, a short intro (layered gradient background, circuit animation, title reveal) plays while reference data (drivers, sessions) and the route chunks are prefetched in the background. It ends after 1.2 seconds if the prefetch has completed, as soon as it has from then on, and after 1.5 seconds regardless; it is not shown again on that browser (`f1v:skip-splash` in `localStorage`). Later sign-ins go straight to the page, and the prefetch runs just the same.
 
@@ -599,9 +600,11 @@ Telemetry panels (React state)  CircuitTrace (Canvas 2D, via ref)
 
 - **CircuitTrace** — A `<canvas>` element using `CanvasRenderingContext2D` with D3 linear scales to map world coordinates (x, y, z) to screen space. The selected driver's trace renders in their team color with a shadow glow effect; all other drivers render as ghosted semi-transparent paths. A `ResizeObserver` maintains a 1.6:1 aspect ratio on window resize.
 
-- **LapTimeChart** — An SVG line chart built with `d3.line()`, `d3.scaleLinear()`, and `d3.axisBottom/Left`. Each driver gets a colored series line. An overlay captures mouse events to display a tooltip with the driver, lap number and exact lap time at the hovered lap.
+- **LapTimeChart** — An SVG line chart built with `d3.line()` and `d3.scaleLinear()`. Each driver gets a coloured line, straight from lap to lap, with a point for every lap. A pointer, or the arrow keys, moves a crosshair whose tooltip gives each driver's exact time and tyre on that lap; the same laps are there as a table. Under the plot, `StintStrip` shows each driver's tyres on the same lap axis, coloured and lettered by compound.
 
-- **RadarChart** — A five-axis spider chart comparing driver attributes on a 0–100 scale. Concentric grid rings provide reference points. Each driver's polygon is filled with their team color at reduced opacity.
+- **AttributeDotPlot** — A row for each of five driver attributes, with both scores as numbers and as marks on an axis from 0 to 100 that every row shares. The first driver's mark is a dot and the second's a ring, in the plot and beside every figure, so the two are told apart without their colours.
+
+- **StatComparisonBar** — A career total for each driver, and a bar split by their shares of it. Only totals have a bar: the best championship finish is a rank, and is shown as one (P1, P2).
 
 ### Security & Auth
 
@@ -632,7 +635,7 @@ Authentication flows through Auth0 with two parallel paths:
 - **Glassmorphism Theme** — A dark-mode-only broadcast aesthetic using MUI's theme system with `backdrop-filter: blur()` on Paper/AppBar surfaces, semi-transparent rgba backgrounds, and 1px rgba borders for frosted-glass depth.
 - **Typography** — Titillium Web (the official F1 broadcast typeface family) with bold italic headings in uppercase letter-spacing and 1.1rem body text.
 - **Team Colors** — Real Formula 1 team hex codes throughout visualizations, with automatic teammate color lightening for multi-driver charts.
-- **Motion Design** — Page transitions use the browser's View Transitions API through React's `<ViewTransition>`: a short fade-through between pages, with the app bar held still and the active nav indicator sliding between tabs as a shared element. Scroll position starts at the top on a new page and is restored on back/forward. Framer Motion handles in-page motion (the radar morph, the console's setup folding away, staggered reveals on the landing page and the intro). Menus, dialogs and tooltips share one entrance, set in the theme, and another session on the data vault fades in. Every duration comes from `theme/motion.ts`, which `pnpm lint` enforces. Everything honours `prefers-reduced-motion`: what moves by default fades instead, or does nothing.
+- **Motion Design** — Page transitions use the browser's View Transitions API through React's `<ViewTransition>`: a short fade-through between pages, with the app bar held still and the active nav indicator sliding between tabs as a shared element. Scroll position starts at the top on a new page and is restored on back/forward. Framer Motion handles in-page motion (the comparison's marks and bars, the console's setup folding away, staggered reveals on the landing page and the intro). Menus, dialogs and tooltips share one entrance, set in the theme, and another session on the data vault fades in. Every duration comes from `theme/motion.ts`, which `pnpm lint` enforces. Everything honours `prefers-reduced-motion`: what moves by default fades instead, or does nothing.
 
 ---
 
@@ -1019,10 +1022,10 @@ cd backend && ./mvnw -B clean verify -pl f1v-service-data-analysis -am
 
 | Category | Framework / Tool | Description |
 |----------|-----------------|-------------|
-| **Component Tests** | React Testing Library | Renders React components with `render()` and asserts on DOM output, user interactions (`fireEvent`), and async state updates (`waitFor`, `act`). Spans 25 component test files including `CircuitTrace`, `LapTimeChart`, `RadarChart`, `RaceSimulator`, `SessionControlPanel`, and `VersusMode`. |
+| **Component Tests** | React Testing Library | Renders React components with `render()` and asserts on DOM output, user interactions (`fireEvent`), and async state updates (`waitFor`, `act`). Covers `CircuitTrace`, `LapTimeChart`, `AttributeDotPlot`, `RaceSimulator`, `SessionControlPanel`, and `VersusMode`. |
 | **Visual Regression Tests** | jest-image-snapshot + @napi-rs/canvas | Renders the `CircuitTrace` component's drawing code to an `@napi-rs/canvas` canvas and compares pixel-level output against stored PNG baseline snapshots with a failure threshold of 0.01%. Baselines stored in `src/components/__tests__/__image_snapshots__/`. |
 | **Hook Tests** | `renderHook()` from React Testing Library | Tests custom React hooks (`useTelemetry`, `useLocation`) in isolation, validating STOMP subscription lifecycle, message buffering, and callback invocation patterns. |
-| **Utility Tests** | Vitest | Pure function tests for D3 scale factories (`chartScales`), world-to-canvas coordinate projection (`circuitProjection`), and radar chart geometry calculations (`radarGeometry`). |
+| **Utility Tests** | Vitest | Pure function tests for D3 scale factories (`chartScales`), world-to-canvas coordinate projection (`circuitProjection`), and tyre stints built from laps (`tyres`). |
 | **Property-Based Tests** | fast-check | Generates STOMP message bodies (any string, any JSON, valid packets mixed with broken ones, packets with undeclared fields) and checks that `parsePacketBatch` returns only schema-valid packets, keeps the valid ones in order, reports every entry it drops, and throws nothing but a `SyntaxError`. Generates track shapes too, and checks that `createProjection` scales both axes equally. |
 | **API Client Tests** | Vitest + `vi.stubEnv()` | Validates Axios instance configuration across deployment environments (dev, uat, prod) and STOMP client initialization with JWT authentication headers. |
 | **Auth Tests** | Vitest | Tests the Auth0 Axios interceptor (`AuthHandler`) for Bearer token injection and 401 response handling. |

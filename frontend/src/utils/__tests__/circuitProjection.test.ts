@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, it, expect } from 'vitest';
 import {
     computeBounds,
@@ -98,10 +98,10 @@ describe('createProjection', () => {
         expect(projectPoint(0, 50, projection).sy).toBeCloseTo(70);
     });
 
-    it('keeps the shape of any track: one scale, inside the padding, centred', () => {
+    it('keeps the shape of any track: one scale, inside the padding, centred', async () => {
         const coordinate = fc.double({ min: -20_000, max: 20_000, noNaN: true });
         const span = fc.double({ min: 1, max: 20_000, noNaN: true });
-        fc.assert(
+        await fc.assert(
             fc.property(
                 coordinate,
                 coordinate,

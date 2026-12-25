@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it, vi } from 'vitest';
 import * as z from 'zod/mini';
 import { parsePacketBatch } from '../parseBatch';
@@ -90,8 +90,8 @@ function describePacketBatch<T extends Record<string, unknown>>(
     );
 
     describe(`parsePacketBatch on ${topic} packets`, () => {
-        it('returns only schema-valid packets or throws a SyntaxError, whatever the body', () => {
-            fc.assert(
+        it('returns only schema-valid packets or throws a SyntaxError, whatever the body', async () => {
+            await fc.assert(
                 fc.property(fc.oneof(fc.string(), fc.json()), (body) => {
                     const result = attempt(() => parsePacketBatch(schema, body, () => {}));
                     const packets = result.ok ? result.value : [];
@@ -102,8 +102,8 @@ function describePacketBatch<T extends Record<string, unknown>>(
             );
         });
 
-        it('returns or reports every entry of a batch', () => {
-            fc.assert(
+        it('returns or reports every entry of a batch', async () => {
+            await fc.assert(
                 fc.property(fc.array(fc.jsonValue()), (entries) => {
                     const onInvalid = vi.fn();
                     const packets = parsePacketBatch(schema, JSON.stringify(entries), onInvalid);
@@ -113,14 +113,14 @@ function describePacketBatch<T extends Record<string, unknown>>(
             );
         });
 
-        it('returns exactly the valid packets, in order, whatever is mixed in with them', () => {
+        it('returns exactly the valid packets, in order, whatever is mixed in with them', async () => {
             const entry = fc.oneof(
                 packet.map((value) => ({ valid: true, value })),
                 brokenPacket.map((value) => ({ valid: false, value })),
                 notAnObject.map((value) => ({ valid: false, value })),
             );
 
-            fc.assert(
+            await fc.assert(
                 fc.property(fc.array(entry, { maxLength: 30 }), (entries) => {
                     const onInvalid = vi.fn();
                     const body = JSON.stringify(entries.map((e) => e.value));
@@ -134,8 +134,8 @@ function describePacketBatch<T extends Record<string, unknown>>(
             );
         });
 
-        it('accepts a bare packet as a batch of one', () => {
-            fc.assert(
+        it('accepts a bare packet as a batch of one', async () => {
+            await fc.assert(
                 fc.property(packet, (value) => {
                     expect(parsePacketBatch(schema, JSON.stringify(value), () => {})).toEqual([
                         roundTrip(value),
@@ -144,8 +144,8 @@ function describePacketBatch<T extends Record<string, unknown>>(
             );
         });
 
-        it('keeps only the fields the schema declares', () => {
-            fc.assert(
+        it('keeps only the fields the schema declares', async () => {
+            await fc.assert(
                 fc.property(
                     packet,
                     fc.dictionary(fc.string(), fc.jsonValue(), { maxKeys: 5 }),

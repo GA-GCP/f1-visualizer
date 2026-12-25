@@ -40,10 +40,10 @@ overrides:
 # fixed by changing a version here:
 #
 # - @vitejs/plugin-react declares oxc-transform-react >=0.152.0 <0.157.0, and
-#   0.158.0 is installed. 0.157 fixed a React Compiler cache guard that read a
+#   0.164.0 is installed. 0.157 fixed a React Compiler cache guard that read a
 #   member of nullable state and threw on the first render
 #   (oxc-project/oxc#27070), so going back to 0.156 to quiet the warning would
-#   bring that back. The plugin calls only `transform`, whose options 0.158
+#   bring that back. The plugin calls only `transform`, whose options 0.164
 #   still takes, and the build still emits compiled components. This clears
 #   when the plugin widens its range: vitejs/vite-plugin-react#1437.
 # - eslint-plugin-react and eslint-plugin-jsx-a11y declare eslint up to 9, and

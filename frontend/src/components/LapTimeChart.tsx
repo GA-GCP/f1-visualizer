@@ -19,22 +19,16 @@ import { hasLapDuration, type PlottableLap } from '../api/schemas';
 import { DUR, ms } from '../theme/motion';
 import {
     CHART_GRID,
-    COMPOUND_COLOURS,
-    COMPOUND_FALLBACK,
     CHART_GUIDE,
     FASTEST_LAP_PURPLE,
     FONT_SIZE,
     FONT_WEIGHT,
-    OVERLAY_BG,
-    OVERLAY_SHADOW,
     BORDER_STRONG,
-    BORDER_SUBTLE,
     PAPER_BG,
     TEXT_DISABLED,
     TEXT_PRIMARY,
     WASH,
     WASH_HOVER,
-    type TyreCompound,
 } from '../theme/tokens';
 import { getDriverColor } from '../utils/chartScales';
 import {
@@ -45,6 +39,10 @@ import {
     slowLapThreshold,
 } from '../utils/lapChart';
 import { formatLapTime } from '../utils/lapTime';
+import { buildStints, compoundColour } from '../utils/tyres';
+import AxisText from './charts/AxisText';
+import ChartTooltip from './charts/ChartTooltip';
+import StintStrip from './charts/StintStrip';
 import { chartHeaderSx, legendItemSx, legendRowSx, legendSx, plotHeight } from './lapChartLayout';
 import type { LapDataRecord } from '../types/telemetry';
 
@@ -56,7 +54,9 @@ interface LapTimeChartProps {
 }
 
 const MARGIN = { top: 16, right: 20, bottom: 40, left: 64 };
-const TOOLTIP_WIDTH = 220;
+
+/** A lap's point: smaller where a long race on a phone leaves them no room. */
+const pointRadius = (lapWidth: number) => Math.min(Math.max(lapWidth * 0.25, 1.5), 3.5);
 
 /** Width and height of an element, rounded, committed only when they change. */
 function useElementSize<T extends HTMLElement>() {
@@ -82,11 +82,6 @@ function useElementSize<T extends HTMLElement>() {
         return () => observer.disconnect();
     }, []);
     return [ref, size] as const;
-}
-
-function compoundColour(compound: string | undefined): string {
-    if (!compound) return COMPOUND_FALLBACK;
-    return COMPOUND_COLOURS[compound.toUpperCase() as TyreCompound] ?? COMPOUND_FALLBACK;
 }
 
 /**
@@ -165,9 +160,10 @@ const LapTimeChart: React.FC<LapTimeChartProps> = ({
 
     const scales = useMemo(() => {
         const [first = 0, last = 1] = [lapNumbers[0], lapNumbers[lapNumbers.length - 1]];
+        // Half a lap of room either side, which is where a stint begins and ends.
         const x = d3
             .scaleLinear()
-            .domain(first === last ? [first - 0.5, last + 0.5] : [first, last])
+            .domain([first - 0.5, last + 0.5])
             .range([0, innerWidth]);
         // The domain follows the drivers on show, so hiding the field and
         // keeping two drivers zooms in on their gap.
@@ -187,12 +183,13 @@ const LapTimeChart: React.FC<LapTimeChartProps> = ({
         const { x, y } = scales;
         const yTicks = y.ticks(Math.max(3, Math.floor(innerHeight / 48)));
         const xTicks = x.ticks(Math.max(3, Math.floor(innerWidth / 70))).filter(Number.isInteger);
+        // Straight between laps: a curve would draw times nobody drove.
         const line = d3
             .line<PlottableLap>()
             .defined(isPlotted)
             .x((d) => x(d.lapNumber))
-            .y((d) => y(d.lapDuration))
-            .curve(d3.curveMonotoneX);
+            .y((d) => y(d.lapDuration));
+        const pointSize = 2 * pointRadius(x(1) - x(0));
 
         return (
             <g transform={`translate(${MARGIN.left},${MARGIN.top})`}>
@@ -200,15 +197,9 @@ const LapTimeChart: React.FC<LapTimeChartProps> = ({
                 {yTicks.map((t) => (
                     <g key={t} transform={`translate(0,${y(t)})`}>
                         <line x2={innerWidth} stroke={CHART_GRID} />
-                        <text
-                            x={-8}
-                            dy="0.32em"
-                            textAnchor="end"
-                            fill={TEXT_DISABLED}
-                            fontSize={FONT_SIZE.xs}
-                        >
+                        <AxisText x={-8} dy="0.32em" textAnchor="end">
                             {formatLapTime(t)}
-                        </text>
+                        </AxisText>
                     </g>
                 ))}
                 {/* x axis */}
@@ -222,35 +213,22 @@ const LapTimeChart: React.FC<LapTimeChartProps> = ({
                 {xTicks.map((t) => (
                     <g key={t} transform={`translate(${x(t)},${innerHeight})`}>
                         <line y2={5} stroke={TEXT_DISABLED} strokeOpacity={0.6} />
-                        <text
-                            y={18}
-                            textAnchor="middle"
-                            fill={TEXT_DISABLED}
-                            fontSize={FONT_SIZE.xs}
-                        >
+                        <AxisText y={18} textAnchor="middle">
                             {t}
-                        </text>
+                        </AxisText>
                     </g>
                 ))}
-                <text
-                    x={innerWidth / 2}
-                    y={innerHeight + 36}
-                    textAnchor="middle"
-                    fill={TEXT_DISABLED}
-                    fontSize={FONT_SIZE.xs}
-                >
+                <AxisText x={innerWidth / 2} y={innerHeight + 36} textAnchor="middle">
                     Lap
-                </text>
-                <text
+                </AxisText>
+                <AxisText
                     transform="rotate(-90)"
                     x={-innerHeight / 2}
                     y={-MARGIN.left + 12}
                     textAnchor="middle"
-                    fill={TEXT_DISABLED}
-                    fontSize={FONT_SIZE.xs}
                 >
                     Lap time
-                </text>
+                </AxisText>
 
                 {/* Series */}
                 {visible.map((s) => {
@@ -270,6 +248,19 @@ const LapTimeChart: React.FC<LapTimeChartProps> = ({
                                 stroke={colour}
                                 strokeWidth={highlighted === s.driverNumber ? 3 : 2}
                                 strokeLinejoin="round"
+                                strokeLinecap="round"
+                            />
+                            {/* One path of dots to a driver, not an element to a
+                                lap: a race is over a thousand of them. */}
+                            <path
+                                data-testid="lap-points"
+                                d={s.laps
+                                    .filter(isPlotted)
+                                    .map((l) => `M${x(l.lapNumber)},${y(l.lapDuration)}h0`)
+                                    .join('')}
+                                fill="none"
+                                stroke={colour}
+                                strokeWidth={pointSize}
                                 strokeLinecap="round"
                             />
                             {/* Laps off the scale, marked at the top edge so the
@@ -347,7 +338,12 @@ const LapTimeChart: React.FC<LapTimeChartProps> = ({
         });
 
     const cursorX = cursorLap === null ? null : MARGIN.left + scales.x(cursorLap);
-    const tooltipOnLeft = cursorX !== null && cursorX + 16 + TOOLTIP_WIDTH > width;
+    const leaveCursor = (event: React.PointerEvent) => {
+        if (event.pointerType === 'mouse') setCursorLap(null);
+    };
+
+    const stints = useMemo(() => buildStints(data), [data]);
+    const tyresRecorded = [...stints.values()].flat().some((stint) => stint.compound !== null);
     const announcement =
         cursorLap === null
             ? ''
@@ -508,40 +504,19 @@ const LapTimeChart: React.FC<LapTimeChartProps> = ({
                                     e.currentTarget.ownerSVGElement ?? e.currentTarget,
                                 )
                             }
-                            onPointerLeave={(e) => e.pointerType === 'mouse' && setCursorLap(null)}
+                            onPointerLeave={leaveCursor}
                         />
                     )}
                 </svg>
 
                 {cursorX !== null && rowsAtCursor.length > 0 && (
-                    <Box
+                    <ChartTooltip
                         data-testid="lap-tooltip"
-                        aria-hidden="true"
-                        sx={{
-                            position: 'absolute',
-                            top: MARGIN.top + 4,
-                            left: tooltipOnLeft ? cursorX - 12 : cursorX + 12,
-                            transform: tooltipOnLeft ? 'translateX(-100%)' : 'none',
-                            width: TOOLTIP_WIDTH,
-                            pointerEvents: 'none',
-                            bgcolor: OVERLAY_BG,
-                            border: `1px solid ${BORDER_SUBTLE}`,
-                            borderRadius: 1,
-                            boxShadow: OVERLAY_SHADOW,
-                            p: 1,
-                            fontSize: FONT_SIZE.xs,
-                            fontVariantNumeric: 'tabular-nums',
-                        }}
+                        x={cursorX}
+                        top={MARGIN.top + 4}
+                        chartWidth={width}
+                        title={`Lap ${cursorLap}`}
                     >
-                        <Box
-                            sx={{
-                                color: 'text.secondary',
-                                fontWeight: FONT_WEIGHT.label,
-                                mb: 0.5,
-                            }}
-                        >
-                            Lap {cursorLap}
-                        </Box>
                         {rowsAtCursor.slice(0, 10).map((r, i) => (
                             <Box
                                 key={r.driverNumber}
@@ -618,12 +593,29 @@ const LapTimeChart: React.FC<LapTimeChartProps> = ({
                                 +{rowsAtCursor.length - 10} more
                             </Box>
                         )}
-                    </Box>
+                    </ChartTooltip>
                 )}
                 <Box aria-live="polite" sx={visuallyHidden}>
                     {announcement}
                 </Box>
             </Box>
+
+            {tyresRecorded && (
+                <StintStrip
+                    rows={visible.map(({ driverNumber }) => ({
+                        driverNumber,
+                        label: label(driverNumber),
+                        stints: stints.get(driverNumber) ?? [],
+                    }))}
+                    x={scales.x}
+                    left={MARGIN.left}
+                    width={width}
+                    cursorX={cursorX}
+                    isDimmed={(driver) => highlighted !== null && highlighted !== driver}
+                    onPointer={(e) => moveCursorTo(e.clientX, e.currentTarget)}
+                    onPointerLeave={leaveCursor}
+                />
+            )}
 
             {slowLapCount > 0 && !includeSlow && (
                 <Typography variant="caption" component="p" color="textSecondary" sx={{ mt: 1 }}>

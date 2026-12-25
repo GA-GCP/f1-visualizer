@@ -179,6 +179,8 @@ export const broadcastTheme = createTheme({
                     scrollbarColor: `${SCROLLBAR_THUMB} ${PAPER_BG}`,
                 },
                 body: { minHeight: '100vh', backgroundColor: APP_BG },
+                // A title that wraps breaks into even lines, with no word alone.
+                'h1, h2, h3, h4, h5, h6': { textWrap: 'balance' },
                 '@keyframes f1v-popup-in': { from: { opacity: 0, translate: '0 8px' } },
                 '@keyframes f1v-fade-in': { from: { opacity: 0 } },
             },
@@ -228,6 +230,8 @@ export const broadcastTheme = createTheme({
             defaultProps: { transitionDuration: popupDuration },
             styleOverrides: { paper: overlaySurface },
         },
+        // MUI's own minimum is for phones alone, and lower with a pointer.
+        MuiMenuItem: { styleOverrides: { root: { minHeight: TOUCH_TARGET } } },
         MuiPopover: {
             defaultProps: { transitionDuration: popupDuration },
             styleOverrides: { paper: overlaySurface },

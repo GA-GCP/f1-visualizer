@@ -1,6 +1,8 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { useAuth0 } from '@auth0/auth0-react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { queryClient } from '../../api/queryClient';
 import LayoutMain from '../layout/LayoutMain';
 import { FOOTER_NOTE } from '../ui/footerNote';
 
@@ -14,7 +16,9 @@ vi.mock('@auth0/auth0-react', () => ({
 
 // Mock UserSettingsModal to avoid its internal dependencies
 vi.mock('../layout/UserSettingsModal', () => ({
-    default: () => <div data-testid="mock-settings-modal">Settings Modal</div>,
+    default: ({ open }: { open: boolean }) => (
+        <div data-testid="mock-settings-modal" data-open={open} />
+    ),
 }));
 
 describe('LayoutMain', () => {
@@ -118,5 +122,94 @@ describe('LayoutMain', () => {
         );
 
         expect(screen.getByTestId('mock-settings-modal')).toBeInTheDocument();
+    });
+
+    it('has the account controls in the bar where there is room', () => {
+        render(
+            <MemoryRouter initialEntries={['/dashboard']}>
+                <LayoutMain />
+            </MemoryRouter>,
+        );
+
+        const banner = within(screen.getByRole('banner'));
+        expect(banner.getByRole('navigation', { name: 'Primary' })).toBeInTheDocument();
+        expect(banner.getByRole('button', { name: 'Log out' })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Account' })).not.toBeInTheDocument();
+    });
+
+    describe('on a narrow screen', () => {
+        beforeEach(() => {
+            // Every max-width query matches, as on a phone.
+            vi.spyOn(window, 'matchMedia').mockImplementation(
+                (query) =>
+                    ({
+                        matches: query.includes('max-width'),
+                        media: query,
+                        addEventListener: vi.fn(),
+                        removeEventListener: vi.fn(),
+                    }) as unknown as MediaQueryList,
+            );
+        });
+
+        const renderAt = (address: string) =>
+            render(
+                <MemoryRouter initialEntries={[address]}>
+                    <LayoutMain />
+                </MemoryRouter>,
+            );
+
+        it('has one navigation landmark, after the page and out of the bar', () => {
+            renderAt('/historical?session=8701');
+
+            const nav = screen.getByRole('navigation', { name: 'Primary' });
+            expect(screen.getByRole('banner')).not.toContainElement(nav);
+            expect(
+                screen.getByRole('main').compareDocumentPosition(nav) &
+                    Node.DOCUMENT_POSITION_FOLLOWING,
+            ).toBeTruthy();
+
+            const links = within(nav).getAllByRole('link');
+            expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+                ['Live console', '/dashboard?session=8701'],
+                ['Data vault', '/historical?session=8701'],
+                ['Head-to-head', '/versus'],
+            ]);
+            expect(links.map((link) => link.getAttribute('aria-current'))).toEqual([
+                null,
+                'page',
+                null,
+            ]);
+        });
+
+        it('opens the preferences from the account menu, which closes', async () => {
+            renderAt('/dashboard');
+            expect(screen.queryByRole('button', { name: 'Log out' })).not.toBeInTheDocument();
+            const button = screen.getByRole('button', { name: 'Account' });
+            expect(button).toHaveAttribute('aria-expanded', 'false');
+
+            fireEvent.click(button);
+            expect(button).toHaveAttribute('aria-expanded', 'true');
+            fireEvent.click(screen.getByRole('menuitem', { name: 'User preferences' }));
+
+            expect(screen.getByTestId('mock-settings-modal')).toHaveAttribute('data-open', 'true');
+            await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
+        });
+
+        it('logs out from the account menu, with nothing left in the cache', () => {
+            const logout = vi.fn();
+            vi.mocked(useAuth0).mockReturnValue({ logout } as unknown as ReturnType<
+                typeof useAuth0
+            >);
+            queryClient.setQueryData(['someone'], 'theirs');
+            renderAt('/dashboard');
+
+            fireEvent.click(screen.getByRole('button', { name: 'Account' }));
+            fireEvent.click(screen.getByRole('menuitem', { name: 'Log out' }));
+
+            expect(logout).toHaveBeenCalledWith({
+                logoutParams: { returnTo: window.location.origin },
+            });
+            expect(queryClient.getQueryData(['someone'])).toBeUndefined();
+        });
     });
 });

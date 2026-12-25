@@ -19,8 +19,15 @@ import React, { Suspense, useRef, useState, ViewTransition } from 'react';
 import { Link as RouterLink, Outlet, useLocation } from 'react-router-dom';
 import { queryClient } from '../../api/queryClient';
 import { routeTransitionStyles } from '../../theme/routeTransition';
-import { BRAND_RED } from '../../theme/tokens';
+import {
+    BRAND_RED,
+    FONT_WEIGHT,
+    LETTER_SPACING,
+    WASH_HOVER,
+    WORDMARK_GRADIENT,
+} from '../../theme/tokens';
 import ErrorBoundary from '../ErrorBoundary';
+import { FOOTER_NOTE } from '../ui/footerNote';
 import RouteFallback from '../ui/RouteFallback';
 import { useRouteScroll } from './useRouteScroll';
 import UserSettingsModal from './UserSettingsModal';
@@ -94,7 +101,7 @@ const LayoutMain: React.FC = () => {
             <AppBar position="sticky" sx={{ viewTransitionName: 'app-bar' }}>
                 <Container maxWidth="xl">
                     <Toolbar disableGutters sx={{ height: 64 }}>
-                        <SpeedIcon sx={{ mr: 1, color: 'primary.main', fontSize: 32 }} />
+                        <SpeedIcon sx={{ mr: 1, color: 'primary.main', width: 32, height: 32 }} />
                         {/* Below sm the brand is the icon alone. The bar also
                             holds three 44px nav targets and two icon buttons,
                             which leaves the wordmark 126px on a 412px phone and
@@ -112,10 +119,10 @@ const LayoutMain: React.FC = () => {
                             component="div"
                             sx={{
                                 flexGrow: 1,
-                                fontWeight: 900,
+                                fontWeight: FONT_WEIGHT.strong,
                                 fontStyle: 'italic',
-                                letterSpacing: '-0.02em',
-                                background: 'linear-gradient(45deg, #FFF 30%, #999 90%)',
+                                letterSpacing: LETTER_SPACING.tight,
+                                background: WORDMARK_GRADIENT,
                                 WebkitBackgroundClip: 'text',
                                 WebkitTextFillColor: 'transparent',
                             }}
@@ -131,46 +138,46 @@ const LayoutMain: React.FC = () => {
                         <Box component="nav" aria-label="Primary" sx={{ display: 'flex' }}>
                             <NavButton
                                 to="/dashboard"
-                                label="Live Console"
+                                label="Live console"
                                 icon={<SpeedIcon />}
                                 currentPath={location.pathname}
                             />
                             <NavButton
                                 to="/historical"
-                                label="Data Vault"
+                                label="Data vault"
                                 icon={<StorageIcon />}
                                 currentPath={location.pathname}
                             />
                             <NavButton
                                 to="/versus"
-                                label="Head-to-Head"
+                                label="Head-to-head"
                                 icon={<CompareArrowsIcon />}
                                 currentPath={location.pathname}
                             />
                         </Box>
 
-                        <Tooltip title="User Preferences">
+                        <Tooltip title="User preferences">
                             <IconButton
                                 onClick={() => setIsSettingsOpen(true)}
                                 aria-label="User preferences"
                                 sx={{
                                     ml: { xs: 0, sm: 2 },
                                     color: 'text.secondary',
-                                    '&:hover': { color: 'primary.main' },
+                                    '&:hover': { color: 'text.primary' },
                                 }}
                             >
                                 <SettingsIcon />
                             </IconButton>
                         </Tooltip>
 
-                        <Tooltip title="Secure Logout">
+                        <Tooltip title="Log out">
                             <IconButton
                                 onClick={handleLogout}
                                 aria-label="Log out"
                                 sx={{
                                     ml: { xs: 0, sm: 2 },
                                     color: 'text.secondary',
-                                    '&:hover': { color: 'error.main' },
+                                    '&:hover': { color: 'text.primary' },
                                 }}
                             >
                                 <LogoutIcon />
@@ -227,10 +234,8 @@ const LayoutMain: React.FC = () => {
 
             {/* 3. Footer */}
             <Box component="footer" sx={{ py: 3, textAlign: 'center' }}>
-                {/* The 0.5 opacity wrapper this replaces put the text below the
-                    4.5:1 contrast minimum. */}
-                <Typography variant="caption" color="text.disabled" sx={{ letterSpacing: '0.1em' }}>
-                    UNOFFICIAL TELEMETRY TOOL // F1 23-25
+                <Typography variant="caption" color="textDisabled">
+                    {FOOTER_NOTE}
                 </Typography>
             </Box>
         </Box>
@@ -268,7 +273,7 @@ const NavButton = ({
                 position: 'relative',
                 borderRadius: 0,
                 '&:hover': {
-                    bgcolor: 'rgba(255,255,255,0.05)',
+                    bgcolor: WASH_HOVER,
                     color: 'white',
                 },
             }}

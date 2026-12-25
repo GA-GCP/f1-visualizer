@@ -7,7 +7,7 @@ import { AxiosAuthInterceptor } from './auth/AuthHandler';
 import { safeReturnTo } from './auth/returnTo';
 import AuthErrorScreen from './components/AuthErrorScreen';
 import ErrorBoundary from './components/ErrorBoundary';
-import { isSplashSkipRemembered } from './components/splash/splashPreference';
+import { isSplashSeen } from './components/splash/splashPreference';
 import SplashScreen from './components/splash/SplashScreen';
 import { useStartupPrefetch, type PrefetchTask } from './components/splash/useStartupPrefetch';
 import RouteFallback from './components/ui/RouteFallback';
@@ -92,12 +92,12 @@ const RequiredAuth: React.FC = () => {
     const [showSplash, setShowSplash] = useState(() => {
         if (!sessionStorage.getItem(POST_LOGIN_KEY)) return false;
         sessionStorage.removeItem(POST_LOGIN_KEY);
-        // A user who has skipped the intro once never sees it again.
-        return !isSplashSkipRemembered();
+        // It plays once on each device.
+        return !isSplashSeen();
     });
 
     // Runs whether or not the splash is showing: the work is worth doing either
-    // way, and the splash reads its progress rather than owning it.
+    // way, and the splash waits for it, briefly, rather than owning it.
     const { readiness, failures } = useStartupPrefetch(STARTUP_PREFETCH, isAuthenticated);
 
     if (isLoading) {
@@ -138,7 +138,7 @@ const RequiredAuth: React.FC = () => {
                     <m.div
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
-                        transition={{ duration: 0.4 }}
+                        transition={{ duration: DUR.slow }}
                         // Mounting the app behind the overlay would otherwise put a
                         // whole dashboard in the accessibility tree and the tab order
                         // underneath a splash the user cannot see past. `inert` removes

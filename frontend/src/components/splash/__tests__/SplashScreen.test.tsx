@@ -1,6 +1,6 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { forgetSplashSkip, isSplashSkipRemembered } from '../splashPreference';
+import { forgetSplash, isSplashSeen } from '../splashPreference';
 import SplashScreen from '../SplashScreen';
 
 // Mock sub-components to isolate SplashScreen logic
@@ -9,29 +9,18 @@ vi.mock('../SplashBackground', () => ({
 }));
 
 vi.mock('../SplashCircuit', () => ({
-    default: ({ phase }: { phase: string }) => (
-        <div data-testid="splash-circuit" data-phase={phase} />
-    ),
+    default: () => <div data-testid="splash-circuit" />,
 }));
 
-vi.mock('../SplashProgress', () => ({
-    default: ({ progress }: { progress: number }) => (
-        <div data-testid="splash-progress" data-progress={progress} />
-    ),
-}));
-
-const sequenceOptions = vi.fn();
+const sequence = vi.fn<(onComplete: () => void, options: unknown) => void>();
 vi.mock('../useSplashSequence', () => ({
-    useSplashSequence: (_onComplete: () => void, options: unknown) => {
-        sequenceOptions(options);
-        return { phase: 'circuit', progress: 0.5, elapsed: 2500 };
-    },
+    useSplashSequence: (onComplete: () => void, options: unknown) => sequence(onComplete, options),
 }));
 
 describe('SplashScreen', () => {
     beforeEach(() => {
-        forgetSplashSkip();
-        sequenceOptions.mockClear();
+        forgetSplash();
+        sequence.mockClear();
     });
 
     it('renders the F1 VISUALIZER title letters', () => {
@@ -49,20 +38,10 @@ describe('SplashScreen', () => {
         expect(screen.getByTestId('splash-background')).toBeInTheDocument();
     });
 
-    it('renders SplashCircuit with current phase', () => {
+    it('renders the circuit', () => {
         render(<SplashScreen onComplete={vi.fn()} readiness={0.5} />);
 
-        const circuit = screen.getByTestId('splash-circuit');
-        expect(circuit).toBeInTheDocument();
-        expect(circuit.getAttribute('data-phase')).toBe('circuit');
-    });
-
-    it('renders SplashProgress with current progress', () => {
-        render(<SplashScreen onComplete={vi.fn()} readiness={0.5} />);
-
-        const progress = screen.getByTestId('splash-progress');
-        expect(progress).toBeInTheDocument();
-        expect(progress.getAttribute('data-progress')).toBe('0.5');
+        expect(screen.getByTestId('splash-circuit')).toBeInTheDocument();
     });
 
     it('has role="status" for accessibility', () => {
@@ -71,27 +50,41 @@ describe('SplashScreen', () => {
         expect(screen.getByRole('status')).toBeInTheDocument();
     });
 
-    it('passes readiness through to the sequence, so the bar tracks real work', () => {
+    it('passes readiness through to the sequence, so it can end when the app is ready', () => {
         render(<SplashScreen onComplete={vi.fn()} readiness={0.75} />);
 
-        expect(sequenceOptions).toHaveBeenCalledWith(expect.objectContaining({ readiness: 0.75 }));
+        expect(sequence).toHaveBeenLastCalledWith(
+            expect.any(Function),
+            expect.objectContaining({ readiness: 0.75 }),
+        );
     });
 
-    it('offers a skip control that ends the sequence and is remembered', () => {
+    it('offers a skip control that ends the sequence', () => {
         render(<SplashScreen onComplete={vi.fn()} readiness={0} />);
-
-        expect(isSplashSkipRemembered()).toBe(false);
-        expect(sequenceOptions).toHaveBeenLastCalledWith(
+        expect(sequence).toHaveBeenLastCalledWith(
+            expect.any(Function),
             expect.objectContaining({ skipped: false }),
         );
 
         fireEvent.click(screen.getByRole('button', { name: /skip intro/i }));
 
-        expect(sequenceOptions).toHaveBeenLastCalledWith(
+        expect(sequence).toHaveBeenLastCalledWith(
+            expect.any(Function),
             expect.objectContaining({ skipped: true }),
         );
-        // Remembered, so the next login goes straight to the app.
-        expect(isSplashSkipRemembered()).toBe(true);
+    });
+
+    it('is remembered as seen once it ends, and not before', () => {
+        const onComplete = vi.fn();
+        render(<SplashScreen onComplete={onComplete} readiness={1} />);
+        expect(isSplashSeen()).toBe(false);
+
+        const [end] = sequence.mock.lastCall ?? [];
+        end?.();
+
+        // The next sign-in on this device goes straight to the app.
+        expect(isSplashSeen()).toBe(true);
+        expect(onComplete).toHaveBeenCalled();
     });
 
     it('surfaces prefetch failures instead of swallowing them', () => {

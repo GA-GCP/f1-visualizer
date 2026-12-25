@@ -1,37 +1,12 @@
 import { Box } from '@mui/material';
 import { m, useMotionValue, animate, useMotionValueEvent, useReducedMotion } from 'framer-motion';
 import React, { useRef, useState, useEffect } from 'react';
+import { type CircuitTiming, DUR, EASE, LOOP } from '../../theme/motion';
 import { BRAND_RED, BRAND_TINT_STRONG, TEXT_PRIMARY, WASH } from '../../theme/tokens';
-import type { SplashPhase } from './useSplashSequence';
-
-/**
- * Original fictional circuit layout — NOT based on any real track.
- * A stylised rounded shape with two chicane S-curves on the long straights.
- */
-const CIRCUIT_PATH =
-    'M 150,60 ' +
-    'L 400,60 ' +
-    'Q 520,60 520,140 ' +
-    'L 520,170 ' +
-    'Q 520,210 480,220 ' +
-    'L 460,210 L 440,230 ' +
-    'L 380,240 ' +
-    'Q 340,240 340,210 ' +
-    'L 340,180 ' +
-    'Q 340,150 300,150 ' +
-    'L 220,150 ' +
-    'Q 180,150 180,180 ' +
-    'L 170,210 L 150,200 L 130,220 ' +
-    'L 100,240 ' +
-    'Q 60,240 60,200 ' +
-    'L 60,140 ' +
-    'Q 60,60 150,60 Z';
+import { CIRCUIT_BOX, CIRCUIT_PATH } from './circuitPath';
 
 interface SplashCircuitProps {
-    /** Splash-sequence phase (used by the post-login splash screen). */
-    phase?: SplashPhase;
-    /** When true, animates immediately and perpetually without a phase controller. */
-    continuous?: boolean;
+    timing: CircuitTiming;
     /**
      * The tallest the drawing may be, as a CSS length (`100dvh - 400px`, say).
      * Its height follows its width, so the cap narrows it. Without one it is
@@ -40,10 +15,10 @@ interface SplashCircuitProps {
     maxHeight?: string;
 }
 
-/** The drawing's width over its height, from its viewBox. */
-const ASPECT = 580 / 300;
+/** The drawing's width over its height. */
+const ASPECT = CIRCUIT_BOX.width / CIRCUIT_BOX.height;
 
-const SplashCircuit: React.FC<SplashCircuitProps> = ({ phase, continuous, maxHeight }) => {
+const SplashCircuit: React.FC<SplashCircuitProps> = ({ timing, maxHeight }) => {
     const measureRef = useRef<SVGPathElement>(null);
     const pathRef = useRef<SVGPathElement>(null);
     const [pathLength, setPathLength] = useState(0);
@@ -62,10 +37,10 @@ const SplashCircuit: React.FC<SplashCircuitProps> = ({ phase, continuous, maxHei
         }
     }, []);
 
-    // Start the orbiting dot once the circuit finishes drawing
-    const circuitDrawn = continuous || phase !== 'background';
+    // The dot sets off as the drawing ends: its last tenth eases to a stop.
+    const dotDelay = timing.delay + timing.draw * 0.9;
     useEffect(() => {
-        if (!circuitDrawn || pathLength === 0) return;
+        if (pathLength === 0) return;
         // A dot that orbits forever is precisely the kind of motion the
         // preference exists to stop, and this one runs for the life of the
         // landing page. It stays visible, parked at the start of the lap.
@@ -73,22 +48,19 @@ const SplashCircuit: React.FC<SplashCircuitProps> = ({ phase, continuous, maxHei
 
         let controls: ReturnType<typeof animate> | null = null;
 
-        // Wait for path-draw to mostly finish before starting the dot.
-        // In continuous mode, use a fixed delay after the draw animation.
-        const delay = continuous ? 2200 : phase === 'circuit' ? 1600 : 0;
         const timer = setTimeout(() => {
             controls = animate(dotProgress, 1, {
-                duration: 2.5,
+                duration: LOOP.lap,
                 repeat: Infinity,
                 ease: 'linear',
             });
-        }, delay);
+        }, dotDelay * 1000);
 
         return () => {
             clearTimeout(timer);
             controls?.stop();
         };
-    }, [circuitDrawn, pathLength, phase, continuous, dotProgress, prefersReducedMotion]);
+    }, [dotDelay, pathLength, dotProgress, prefersReducedMotion]);
 
     // Without this the dot sits at (0,0) until the first progress change, which
     // under reduced motion — where there is no progress change — is forever.
@@ -108,8 +80,6 @@ const SplashCircuit: React.FC<SplashCircuitProps> = ({ phase, continuous, maxHei
         }
     });
 
-    const showDot = (continuous || phase !== 'background') && pathLength > 0;
-
     return (
         <Box
             sx={{
@@ -120,7 +90,7 @@ const SplashCircuit: React.FC<SplashCircuitProps> = ({ phase, continuous, maxHei
             }}
         >
             <svg
-                viewBox="0 0 580 300"
+                viewBox={`0 0 ${CIRCUIT_BOX.width} ${CIRCUIT_BOX.height}`}
                 width="100%"
                 style={{ display: 'block', overflow: 'visible' }}
             >
@@ -168,20 +138,20 @@ const SplashCircuit: React.FC<SplashCircuitProps> = ({ phase, continuous, maxHei
                         initial={{ strokeDashoffset: pathLength }}
                         animate={{ strokeDashoffset: 0 }}
                         transition={{
-                            duration: 2,
-                            delay: 0.4,
-                            ease: [0.4, 0, 0.2, 1],
+                            duration: timing.draw,
+                            delay: timing.delay,
+                            ease: EASE.inOut,
                         }}
                         style={{ filter: `drop-shadow(0 0 4px ${BRAND_TINT_STRONG})` }}
                     />
                 )}
 
                 {/* Orbiting racing dot */}
-                {showDot && (
+                {pathLength > 0 && (
                     <m.g
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
-                        transition={{ duration: 0.3, delay: 2.0 }}
+                        transition={{ duration: DUR.base, delay: dotDelay }}
                     >
                         {/* The glow was two chained drop-shadow filters on the
                             moving dot, so the browser recomputed a filter

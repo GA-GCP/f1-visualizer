@@ -18,9 +18,7 @@ vi.mock('../../components/splash/SplashBackground', () => ({
 }));
 
 vi.mock('../../components/splash/SplashCircuit', () => ({
-    default: ({ continuous }: { continuous?: boolean }) => (
-        <div data-testid="splash-circuit" data-continuous={continuous} />
-    ),
+    default: () => <div data-testid="splash-circuit" />,
 }));
 
 describe('Landing', () => {
@@ -104,8 +102,6 @@ describe('Landing', () => {
         renderWithProviders(<Landing />);
 
         expect(screen.getByTestId('splash-background')).toBeInTheDocument();
-        const circuit = screen.getByTestId('splash-circuit');
-        expect(circuit).toBeInTheDocument();
-        expect(circuit.getAttribute('data-continuous')).toBe('true');
+        expect(screen.getByTestId('splash-circuit')).toBeInTheDocument();
     });
 });

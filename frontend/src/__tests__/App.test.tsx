@@ -37,7 +37,7 @@ vi.mock('../pages/VersusMode', () => ({ default: () => <div data-testid="page-ve
 import { queryClient } from '../api/queryClient';
 import { fetchDrivers, fetchSessions } from '../api/referenceApi';
 import { AppRoutes } from '../App';
-import { forgetSplashSkip, rememberSplashSkip } from '../components/splash/splashPreference';
+import { forgetSplash, rememberSplash } from '../components/splash/splashPreference';
 import { broadcastTheme } from '../theme/theme';
 
 interface Auth0State {
@@ -69,7 +69,7 @@ describe('AppRoutes', () => {
     beforeEach(() => {
         vi.clearAllMocks();
         sessionStorage.clear();
-        forgetSplashSkip();
+        forgetSplash();
         // The prefetch warms the module-singleton client, and a cached entry is
         // still fresh in the next test — so prefetchQuery would skip the fetch.
         queryClient.clear();
@@ -235,8 +235,8 @@ describe('AppRoutes', () => {
             expect(appContent).not.toBeNull();
         });
 
-        it('does not show the splash when the user has skipped it before', async () => {
-            rememberSplashSkip();
+        it('does not show the splash twice on one device', async () => {
+            rememberSplash();
             sessionStorage.setItem('f1v:post-login', '1');
             mockAuth0({ isAuthenticated: true });
 

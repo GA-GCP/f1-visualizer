@@ -7,6 +7,9 @@ import { sleep } from './page';
 /** docs/screenshots at the repository root, wherever Vitest is launched from. */
 const OUT = fileURLToPath(new URL('../../docs/screenshots/', import.meta.url));
 
+/** Where the landing page's own pictures of the console are bundled from. */
+const ASSETS = fileURLToPath(new URL('../src/assets/', import.meta.url));
+
 /** The README's desktop captures, and GitHub's social preview, which is 1280x640. */
 const DESKTOP = { width: 1440, height: 1000 };
 const SOCIAL = { width: 1280, height: 640 };
@@ -28,7 +31,7 @@ async function shot(page: Page, name: string, focusOn = ''): Promise<void> {
                 el.textContent?.toLowerCase().includes(focusOn),
             );
             heading?.scrollIntoView({ block: "start" });
-            window.scrollBy(0, -96); // clear the fixed app bar
+            window.scrollBy(0, -96); // clear the sticky app bar
         }
     `,
         focusOn,
@@ -56,24 +59,20 @@ async function streaming(page: Page): Promise<void> {
  * config (vitest.screenshots.config.ts), so `pnpm test:e2e` never runs — or
  * skips — a capture. The desktop's run takes every page; the phone's takes the
  * live console, which e2e/screenshots.compose.ts sets in front of the
- * desktop's.
+ * desktop's. The landing page is not here: it shows the console's pictures
+ * taken here, so e2e/landing.capture.ts takes it from a build made after them.
  *
  *   pnpm screenshots
  */
 describe('screenshots', () => {
-    test.runIf(desktop)('landing page', async ({ page }) => {
-        await page.setViewportSize(DESKTOP);
-        await page.goto('/');
-        await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
-        // The title reveal and the CTA glow finish within about three seconds.
-        await sleep(3_500);
-        await shot(page, 'landing');
-    });
-
     test('live console with a streaming trace', async ({ page }) => {
         if (desktop) await page.setViewportSize(DESKTOP);
         await streaming(page);
         await shot(page, desktop ? 'live-console' : 'live-console-mobile');
+        // The same frame again for the landing page, which gives both files'
+        // sizes (Landing.tsx). The desktop's stops below the timeline.
+        if (desktop) await page.screenshotWebp(`${ASSETS}console.webp`, 822);
+        else await page.screenshotWebp(`${ASSETS}console-phone.webp`);
     });
 
     test.runIf(desktop)('social preview', async ({ page }) => {

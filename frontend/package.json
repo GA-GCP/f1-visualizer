@@ -21,7 +21,9 @@
     "test:e2e:desktop": "F1V_E2E_PLATFORM=desktop vitest run --config vitest.e2e.config.ts",
     "test:e2e:mobile": "F1V_E2E_PLATFORM=mobile vitest run --config vitest.e2e.config.ts",
     "e2e:chrome": "node e2e/chrome.ts",
-    "screenshots": "pnpm build --mode e2e && F1V_E2E_PLATFORM=desktop vitest run --config vitest.screenshots.config.ts && F1V_E2E_PLATFORM=mobile vitest run --config vitest.screenshots.config.ts && pnpm screenshots:compose",
+    "screenshots": "pnpm build --mode e2e && pnpm screenshots:desktop screenshots && pnpm screenshots:mobile && pnpm screenshots:compose && pnpm build --mode e2e && pnpm screenshots:desktop landing",
+    "screenshots:desktop": "F1V_E2E_PLATFORM=desktop vitest run --config vitest.screenshots.config.ts",
+    "screenshots:mobile": "F1V_E2E_PLATFORM=mobile vitest run --config vitest.screenshots.config.ts screenshots",
     "screenshots:compose": "node e2e/screenshots.compose.ts",
     "size": "size-limit"
   },

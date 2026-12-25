@@ -150,6 +150,8 @@ const GRID_LAPS = GRID_DRIVERS.flatMap(({ driverNumber }) =>
         driverNumber,
         lapNumber: i + 1,
         lapDuration: 82 + driverNumber * 0.1 + Math.sin(i) * 0.4 + (i === 20 ? 21 : 0),
+        compound: i > 20 ? 'HARD' : driverNumber % 3 === 0 ? 'SOFT' : 'MEDIUM',
+        isPitOutLap: i === 21,
         dateStart: new Date(Date.UTC(2025, 2, 16, 4, i)).toISOString(),
     })),
 );

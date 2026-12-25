@@ -27,7 +27,11 @@
 # Checks run is the whole review: npm and Maven minor and patch releases, and
 # patch or digest updates of the two runtime base images. GitHub merges the PR
 # only once every required check has passed; a major release, a new base image
-# tag, a GitHub Actions update and anything else waits for a person. A merge
+# tag, a GitHub Actions update and anything else waits for a person. Only
+# Dependabot's own pushes are considered: fetch-metadata describes a PR by its
+# first commit, and merging another update's branch into a PR can put that
+# update's commit first, so a major release would be read as a minor one. A PR
+# that already has auto-merge on keeps it when someone pushes a fix. A merge
 # made this way does not start PR Checks' push run on main (GitHub starts no
 # workflow from an event its own token caused); the next merge or the weekly
 # run covers it.
@@ -124,6 +128,7 @@ jobs:
     runs-on: ubuntu-26.04
     if: >-
       github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.event.sender.login == 'dependabot[bot]' &&
       github.event.pull_request.head.repo.full_name == github.repository
     timeout-minutes: 5
     permissions:

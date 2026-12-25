@@ -79,7 +79,7 @@ describe('HistoricalData Page', () => {
     it('fetches sessions on mount and requests lap data for the default session', async () => {
         renderAt('/');
 
-        expect(screen.getByText('Historical Analysis Engine')).toBeInTheDocument();
+        expect(screen.getByText('Lap times from past sessions')).toBeInTheDocument();
 
         // Verify it fetches the master session list
         await waitFor(() => {

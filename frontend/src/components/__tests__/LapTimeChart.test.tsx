@@ -24,13 +24,13 @@ function renderChart(props: Partial<React.ComponentProps<typeof LapTimeChart>> =
 
 describe('LapTimeChart', () => {
     it('names the chart by its title', () => {
-        renderChart({ title: 'LAP TIMES // 2024 Miami' });
-        expect(screen.getByRole('img', { name: 'LAP TIMES // 2024 Miami' })).toBeInTheDocument();
+        renderChart({ title: 'Lap times, 2024 Miami' });
+        expect(screen.getByRole('img', { name: 'Lap times, 2024 Miami' })).toBeInTheDocument();
     });
 
     it('falls back to a default title', () => {
         renderChart();
-        expect(screen.getByRole('heading', { name: 'LAP TIME PROGRESSION' })).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'Lap times' })).toBeInTheDocument();
     });
 
     it('draws one series per driver in its colour, with m:ss axis labels', () => {
@@ -94,7 +94,7 @@ describe('LapTimeChart', () => {
 
     it('steps through laps from the keyboard and announces each', () => {
         renderChart();
-        const plot = screen.getByRole('group', { name: 'LAP TIME PROGRESSION' });
+        const plot = screen.getByRole('group', { name: 'Lap times' });
 
         fireEvent.keyDown(plot, { key: 'ArrowRight' });
         expect(screen.getByTestId('crosshair')).toBeInTheDocument();
@@ -103,7 +103,7 @@ describe('LapTimeChart', () => {
         fireEvent.keyDown(plot, { key: 'End' });
         const tooltip = screen.getByTestId('lap-tooltip');
         // Sorted fastest first, with the gap and the pit-out flag.
-        expect(within(tooltip).getByText('LAP 4')).toBeInTheDocument();
+        expect(within(tooltip).getByText('Lap 4')).toBeInTheDocument();
         expect(within(tooltip).getByText('+25.600')).toBeInTheDocument();
         expect(within(tooltip).getByText('pit out')).toBeInTheDocument();
 
@@ -121,7 +121,7 @@ describe('LapTimeChart', () => {
 
     it('renders an empty chart without failing', () => {
         renderChart({ data: [] });
-        expect(screen.getByRole('heading', { name: 'LAP TIME PROGRESSION' })).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'Lap times' })).toBeInTheDocument();
         expect(screen.queryByRole('table')).not.toBeInTheDocument();
     });
 });

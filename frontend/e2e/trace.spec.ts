@@ -1,5 +1,5 @@
 import { describe } from 'vitest';
-import { signIn } from './checks';
+import { signIn, startSimulation } from './checks';
 import { expect, type Page, test } from './fixtures';
 
 /**
@@ -46,9 +46,7 @@ describe('the live trace', () => {
         // simulation starts mean something.
         expect(await paintedPixels(page)).toBe(0);
 
-        await page.getByLabel(/select grand prix/i).click();
-        await page.getByRole('option').first().click();
-        await page.getByRole('button', { name: /start simulation/i }).click();
+        await startSimulation(page);
 
         // The STOMP stand-in replays a closed oval at ~40 Hz once the client
         // subscribes to /topic/race-location, so the trace accumulates. This

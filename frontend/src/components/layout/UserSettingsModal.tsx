@@ -1,4 +1,3 @@
-import SettingsIcon from '@mui/icons-material/Settings';
 import {
     Dialog,
     DialogTitle,
@@ -17,6 +16,7 @@ import React, { useState } from 'react';
 import { queries } from '../../api/queries';
 import { useUser } from '../../context/UserContext';
 import { createLogger } from '../../lib/logger';
+import { BORDER_SUBTLE } from '../../theme/tokens';
 import DriverSelector from '../selectors/DriverSelector';
 import type { DriverProfile } from '../../api/referenceApi';
 
@@ -69,22 +69,14 @@ const UserSettingsModal: React.FC<UserSettingsModalProps> = ({ open, onClose }) 
         <Dialog
             open={open}
             onClose={onClose}
-            // minWidth: 400 overflowed a 375px viewport horizontally. Full
-            // screen below `sm` is the standard answer and avoids the scroll.
+            // Edge to edge below `sm`, where a centred panel would leave too
+            // little width for a driver's name.
             fullScreen={isSmallScreen}
-            slotProps={{ paper: { sx: { minWidth: { sm: 400 } } } }}
+            fullWidth
+            maxWidth="xs"
         >
-            <DialogTitle
-                sx={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 1,
-                    borderBottom: '1px solid #333',
-                    pb: 2,
-                }}
-            >
-                <SettingsIcon />
-                USER PREFERENCES
+            <DialogTitle sx={{ borderBottom: `1px solid ${BORDER_SUBTLE}`, pb: 2 }}>
+                User preferences
             </DialogTitle>
             <DialogContent sx={{ pt: 3 }}>
                 {errorMsg && (
@@ -105,11 +97,11 @@ const UserSettingsModal: React.FC<UserSettingsModalProps> = ({ open, onClose }) 
                     </Box>
                 ) : (
                     <Box sx={{ mt: 2 }}>
-                        <Typography variant="subtitle2" sx={{ mb: 1, color: 'text.secondary' }}>
-                            DEFAULT DRIVER CHANNEL
+                        <Typography variant="body2" color="textSecondary" sx={{ mb: 2 }}>
+                            The live console opens on this driver.
                         </Typography>
                         <DriverSelector
-                            label="Select Driver"
+                            label="Default driver"
                             options={drivers ?? []}
                             value={selectedDriver}
                             onChange={setChosenDriver}
@@ -117,7 +109,7 @@ const UserSettingsModal: React.FC<UserSettingsModalProps> = ({ open, onClose }) 
                     </Box>
                 )}
             </DialogContent>
-            <DialogActions sx={{ p: 2, borderTop: '1px solid #333' }}>
+            <DialogActions sx={{ borderTop: `1px solid ${BORDER_SUBTLE}` }}>
                 <Button onClick={onClose} color="inherit">
                     Cancel
                 </Button>
@@ -127,7 +119,7 @@ const UserSettingsModal: React.FC<UserSettingsModalProps> = ({ open, onClose }) 
                     color="primary"
                     disabled={isSaving || isLoading}
                 >
-                    {isSaving ? 'SAVING...' : 'SAVE SETTINGS'}
+                    {isSaving ? 'Saving' : 'Save preferences'}
                 </Button>
             </DialogActions>
         </Dialog>

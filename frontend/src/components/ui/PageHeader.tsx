@@ -1,6 +1,6 @@
 import { Box, Typography } from '@mui/material';
 import React from 'react';
-import { BRAND_RED_LIGHT } from '../../theme/tokens';
+import { BRAND_RED_LIGHT, BRAND_TINT, BRAND_TINT_STRONG, FONT_SIZE } from '../../theme/tokens';
 
 interface PageHeaderProps {
     /** Document title prefix; ` · F1 Visualizer` is appended. */
@@ -53,11 +53,11 @@ const PageHeader: React.FC<PageHeaderProps> = ({
                         width: 44,
                         height: 44,
                         flexShrink: 0,
-                        borderRadius: 1.5,
+                        borderRadius: 1,
                         color: BRAND_RED_LIGHT,
-                        bgcolor: 'rgba(225,6,0,0.12)',
-                        border: '1px solid rgba(225,6,0,0.35)',
-                        '& svg': { fontSize: 26 },
+                        bgcolor: BRAND_TINT,
+                        border: `1px solid ${BRAND_TINT_STRONG}`,
+                        '& svg': { width: 26, height: 26 },
                     }}
                 >
                     {icon}
@@ -67,20 +67,16 @@ const PageHeader: React.FC<PageHeaderProps> = ({
                 <Typography
                     variant="h4"
                     component="h1"
-                    sx={{
-                        fontWeight: 800,
-                        letterSpacing: 1,
-                        lineHeight: 1.15,
-                        color: 'common.white',
-                        fontSize: { xs: '1.5rem', sm: '2rem' },
-                    }}
+                    // A step down on a phone, where the longest title would
+                    // otherwise take two lines.
+                    sx={{ fontSize: { xs: FONT_SIZE.lg, sm: FONT_SIZE.xl } }}
                 >
                     {title}
                 </Typography>
                 {subtitle && (
                     // A subtitle, not a section heading: subtitle1 would render
                     // an h6 and break the heading order.
-                    <Typography variant="body2" component="p" color="text.secondary">
+                    <Typography variant="body2" component="p" color="textSecondary">
                         {subtitle}
                     </Typography>
                 )}

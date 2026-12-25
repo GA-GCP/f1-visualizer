@@ -7,7 +7,7 @@ import CyclingStatusLabel from './ui/CyclingStatusLabel';
 /* ── Status messages that cycle during loading ── */
 const STATUS_MESSAGES = [
     'ACCESSING DATA VAULT...',
-    'DECRYPTING TELEMETRY...',
+    'Loading lap times',
     'LOADING LAP RECORDS...',
     'COMPILING DRIVER DATA...',
     'BUILDING VISUALIZATION...',

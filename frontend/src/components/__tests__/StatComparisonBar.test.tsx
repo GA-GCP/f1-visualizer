@@ -62,7 +62,7 @@ describe('StatComparisonBar', () => {
         expect(screen.getByText(/wins/i)).toBeInTheDocument();
     });
 
-    it('colours each side in its team colour unless given colours', () => {
+    it('marks each side in its team colour, and sets the value in white', () => {
         const props = {
             label: 'Wins',
             driverA: mockDriverA,
@@ -71,14 +71,17 @@ describe('StatComparisonBar', () => {
         } as const;
         const valueA = () => screen.getByText(String(mockDriverA.stats.wins));
         const valueB = () => screen.getByText(String(mockDriverB.stats.wins));
+        const markBeside = (value: HTMLElement) => value.querySelector('[aria-hidden="true"]');
 
         const { rerender } = render(<StatComparisonBar {...props} />);
-        expect(valueA()).toHaveStyle({ color: mockDriverA.teamColor });
-        expect(valueB()).toHaveStyle({ color: mockDriverB.teamColor });
+        expect(markBeside(valueA())).toHaveStyle({ backgroundColor: mockDriverA.teamColor });
+        expect(markBeside(valueB())).toHaveStyle({ backgroundColor: mockDriverB.teamColor });
+        // A team's colour can fall below the contrast text needs.
+        expect(valueA()).not.toHaveStyle({ color: mockDriverA.teamColor });
 
         rerender(<StatComparisonBar {...props} colorA="#111111" colorB="#222222" />);
-        expect(valueA()).toHaveStyle({ color: '#111111' });
-        expect(valueB()).toHaveStyle({ color: '#222222' });
+        expect(markBeside(valueA())).toHaveStyle({ backgroundColor: '#111111' });
+        expect(markBeside(valueB())).toHaveStyle({ backgroundColor: '#222222' });
     });
 });
 

@@ -3,7 +3,7 @@ import { AnimatePresence, m, useReducedMotion } from 'framer-motion';
 import React, { memo, useRef, useEffect, useLayoutEffect, useState } from 'react';
 import { createLogger } from '../lib/logger';
 import { DUR, EASE } from '../theme/motion';
-import { CANVAS_BG, FONT_FAMILY, PAPER_BG, TEXT_DISABLED } from '../theme/tokens';
+import { BORDER_SUBTLE, CANVAS_BG } from '../theme/tokens';
 import {
     createProjection,
     easeBounds,
@@ -461,7 +461,6 @@ const CircuitTrace: React.FC<CircuitTraceProps> = ({
         <Paper
             sx={{
                 p: 2,
-                bgcolor: PAPER_BG,
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
@@ -476,13 +475,8 @@ const CircuitTrace: React.FC<CircuitTraceProps> = ({
                     alignSelf: 'flex-start',
                 }}
             >
-                <Typography
-                    id="circuit-trace-title"
-                    variant="h6"
-                    component="h2"
-                    sx={{ color: 'primary.light' }}
-                >
-                    CIRCUIT TRACE
+                <Typography id="circuit-trace-title" variant="h6" component="h2">
+                    Circuit trace
                 </Typography>
                 <AnimatePresence>
                     {isSessionActive && !isLoading && sessionMeta && (
@@ -496,15 +490,8 @@ const CircuitTrace: React.FC<CircuitTraceProps> = ({
                             {/* Was 0.4 opacity on 0.4-alpha text: an effective
                                 0.16 alpha, about 1.6:1 — the session name was
                                 there but could not be read. */}
-                            <Typography
-                                variant="body2"
-                                sx={{
-                                    color: TEXT_DISABLED,
-                                    fontFamily: FONT_FAMILY,
-                                    letterSpacing: '0.1em',
-                                }}
-                            >
-                                {sessionMeta.year} | {sessionMeta.meetingName.toUpperCase()}
+                            <Typography variant="body2" color="textSecondary">
+                                {sessionMeta.year} {sessionMeta.meetingName}
                             </Typography>
                         </m.div>
                     )}
@@ -514,7 +501,7 @@ const CircuitTrace: React.FC<CircuitTraceProps> = ({
                 ref={containerRef}
                 sx={{
                     position: 'relative',
-                    border: '1px solid #333',
+                    border: `1px solid ${BORDER_SUBTLE}`,
                     borderRadius: 1,
                     bgcolor: CANVAS_BG,
                     width: '100%',
@@ -557,10 +544,10 @@ const CircuitTrace: React.FC<CircuitTraceProps> = ({
             <Typography
                 id="circuit-trace-caption"
                 variant="caption"
-                color="text.secondary"
+                color="textSecondary"
                 sx={{ mt: 1 }}
             >
-                Live Plotting (Tracking Driver: {selectedDriver?.code || 'None'})
+                {selectedDriver ? `Following ${selectedDriver.code}` : 'No driver selected'}
             </Typography>
         </Paper>
     );

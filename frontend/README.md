@@ -177,6 +177,10 @@ src/
 e2e/                      Browser tests, their Selenium harness, and the Auth0 / API / STOMP stand-ins
 ```
 
+Colours, font sizes, font weights and the font family come from `src/theme/tokens.ts`, through the
+MUI theme where it has an entry for them. `pnpm lint` rejects literal ones anywhere else in `src/`,
+apart from the unit tests and the full-panel loaders listed in `eslint.config.js`.
+
 `@` is aliased to `src/`, in both `vite.config.ts` and `tsconfig.app.json`, so
 `import { fetchDrivers } from '@/api/referenceApi'` resolves from anywhere.
 
@@ -234,7 +238,7 @@ per frame — React owns the surrounding UI, and the render loop owns the pixels
 pnpm test:ci
 ```
 
-59 test files, 406 tests. The suite covers components with React Testing Library, custom hooks
+60 test files, 418 tests. The suite covers components with React Testing Library, custom hooks
 via `renderHook`, pure utilities, the Axios and STOMP clients, and the Auth0 interceptors.
 
 **Property-based tests.** `parsePacketBatch`, which every STOMP message body passes through, is
@@ -260,15 +264,17 @@ If a baseline needs to change because the rendering intentionally changed, delet
 PNG and re-run the suite to regenerate it. Review the regenerated image before committing; an
 accidentally accepted baseline silently disables the check.
 
-**End-to-end.** `pnpm test:e2e` builds the bundle with `--mode e2e` and runs 14 tests against
+**End-to-end.** `pnpm test:e2e` builds the bundle with `--mode e2e` and runs 18 tests against
 it under Vitest (`vitest.e2e.config.ts`), driving Chrome through Selenium WebDriver: once on a
 desktop and once on a Pixel 7 in Chrome's mobile emulation. They cover the real Auth0 redirect
 handshake, the SPA fallback for a deep link, a sign-in button shown whole and clear of the footer
 on short pages (a phone held sideways among them), a live circuit trace fed by real STOMP frames,
 canvas re-scaling on a viewport change, page transitions, the app bar's fit, the opacity of dialogs
-and menus as Chrome paints them, the scrollbar track, and axe accessibility scans of the landing
-page and the authenticated shell. It is the only layer that exercises the redirect, real STOMP
-frames and a real canvas resize.
+and menus as Chrome paints them, and the scrollbar track. `e2e/screens.spec.ts` opens six screens
+(the landing page, the console idle and streaming, the preferences dialog, the data vault and
+head-to-head) and checks each one with axe, for text contrast, for at most seven font sizes, and
+for less than a third of its letters in capitals. It is the only layer that exercises the redirect,
+real STOMP frames and a real canvas resize.
 
 Nothing is intercepted inside the browser. `e2e/servers.ts` starts, once for the run, `vite
 preview` on `127.0.0.1:4173`, with the REST API and a STOMP broker answered on the same origin

@@ -9,7 +9,6 @@ import { queries } from '@/api/queries';
 import type { RaceSession, RaceEntryRoster } from '@/api/referenceApi';
 import { createLogger } from '../../lib/logger';
 import { DUR, EASE } from '../../theme/motion';
-import { CANVAS_BG } from '../../theme/tokens';
 
 const log = createLogger('session-control');
 
@@ -79,7 +78,7 @@ const SessionControlPanel: React.FC<SessionControlPanelProps> = ({
             onStreamStarted(selectedSession.sessionKey, 'SIMULATION', selectedSession);
         } catch (error) {
             log.error('Failed to start the simulation', error);
-            onError?.('SIMULATION FAILED: Could not start historical replay.');
+            onError?.('The simulation could not be started. Please try again.');
         }
         // Not in a `finally`, which React Compiler cannot compile. The catch
         // handles every failure, so this runs either way.
@@ -88,8 +87,8 @@ const SessionControlPanel: React.FC<SessionControlPanelProps> = ({
 
     return (
         <Box sx={{ p: 2, display: 'flex', flexDirection: 'column', gap: 3 }}>
-            <Typography variant="h6" color="text.secondary">
-                RACE INITIALIZATION
+            <Typography variant="h6" component="h2">
+                Choose a session
             </Typography>
 
             {/* Year Selector */}
@@ -100,41 +99,32 @@ const SessionControlPanel: React.FC<SessionControlPanelProps> = ({
                 value={selectedYear}
                 onChange={(_, newValue) => setChosenYear(newValue)}
                 disableClearable={years.length > 0}
-                renderInput={(params) => (
-                    <TextField
-                        {...params}
-                        label="Select Season..."
-                        variant="outlined"
-                        sx={{ '& .MuiOutlinedInput-root': { bgcolor: CANVAS_BG } }}
-                    />
-                )}
+                renderInput={(params) => <TextField {...params} label="Season" />}
             />
 
-            {/* Grand Prix Selector (populated after year is selected) */}
+            {/* Session selector, filled once a season is chosen. */}
             <Autocomplete
                 options={sessions}
                 loading={isLoadingSessions}
-                getOptionLabel={(option) => `${option.meetingName} - ${option.sessionName}`}
+                getOptionLabel={(option) => `${option.meetingName}, ${option.sessionName}`}
                 isOptionEqualToValue={(option, value) => option.sessionKey === value.sessionKey}
                 value={selectedSession}
                 onChange={(_, newValue) => setChosenSessionKey(newValue?.sessionKey ?? null)}
                 disabled={sessions.length === 0}
+                // Clearing it chose the season's first session again, and the
+                // button took the width the session's name needs.
+                disableClearable={sessions.length > 0}
                 renderOption={(props, option) => (
                     <Box component="li" {...props} key={option.sessionKey}>
-                        <Typography variant="body1">{option.meetingName}</Typography>
-                        <Typography variant="caption" color="text.secondary" sx={{ ml: 1 }}>
-                            [{option.sessionName}]
-                        </Typography>
+                        <Box>
+                            <Typography variant="body1">{option.meetingName}</Typography>
+                            <Typography variant="caption" color="textSecondary">
+                                {option.sessionName}
+                            </Typography>
+                        </Box>
                     </Box>
                 )}
-                renderInput={(params) => (
-                    <TextField
-                        {...params}
-                        label="Select Grand Prix..."
-                        variant="outlined"
-                        sx={{ '& .MuiOutlinedInput-root': { bgcolor: CANVAS_BG } }}
-                    />
-                )}
+                renderInput={(params) => <TextField {...params} label="Session" />}
             />
 
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
@@ -156,9 +146,8 @@ const SessionControlPanel: React.FC<SessionControlPanelProps> = ({
                         }
                         onClick={() => void handleStart()}
                         disabled={isLoading || !selectedSession || isSessionActive}
-                        sx={{ fontWeight: 'bold', py: 1.5 }}
                     >
-                        {isLoading ? 'INITIALIZING...' : 'START SIMULATION'}
+                        {isLoading ? 'Starting' : 'Start simulation'}
                     </Button>
                 </m.div>
                 <AnimatePresence>
@@ -176,14 +165,8 @@ const SessionControlPanel: React.FC<SessionControlPanelProps> = ({
                                 fullWidth
                                 startIcon={<StopIcon />}
                                 onClick={onCancel}
-                                sx={{
-                                    fontWeight: 'bold',
-                                    py: 1.5,
-                                    borderWidth: 2,
-                                    '&:hover': { borderWidth: 2 },
-                                }}
                             >
-                                CANCEL SIMULATION
+                                Cancel simulation
                             </Button>
                         </m.div>
                     )}

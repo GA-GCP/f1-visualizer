@@ -204,7 +204,7 @@ describe('CircuitTrace', () => {
         });
     });
 
-    it('shows "None" when no driver is selected', () => {
+    it('says when no driver is selected', () => {
         const queueRef = makeQueueRef();
         render(
             <CircuitTrace
@@ -216,7 +216,7 @@ describe('CircuitTrace', () => {
             />,
         );
 
-        expect(screen.getByText(/None/)).toBeInTheDocument();
+        expect(screen.getByText('No driver selected')).toBeInTheDocument();
     });
 
     it('handles empty queue gracefully', async () => {
@@ -231,7 +231,7 @@ describe('CircuitTrace', () => {
             />,
         );
 
-        expect(screen.getByText('CIRCUIT TRACE')).toBeInTheDocument();
+        expect(screen.getByText('Circuit trace')).toBeInTheDocument();
         expect(screen.getByText(/VER/)).toBeInTheDocument();
 
         await waitFor(() => {
@@ -312,7 +312,7 @@ describe('CircuitTrace', () => {
             />,
         );
 
-        expect(await screen.findByText('2024 | BAHRAIN GRAND PRIX')).toBeInTheDocument();
+        expect(await screen.findByText('2024 Bahrain Grand Prix')).toBeInTheDocument();
     });
 
     describe('camera', () => {

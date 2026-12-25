@@ -4,7 +4,17 @@ import { m, useReducedMotion } from 'framer-motion';
 import React, { useId, useMemo } from 'react';
 import type { DriverProfile } from '@/api/referenceApi';
 import { DUR, EASE } from '../../theme/motion';
-import { FONT_FAMILY, PAPER_BG } from '../../theme/tokens';
+import {
+    BORDER_STRONG,
+    BORDER_SUBTLE,
+    FONT_FAMILY,
+    FONT_SIZE,
+    FONT_WEIGHT,
+    PAPER_BG,
+    TEXT_DISABLED,
+    TEXT_SECONDARY,
+    WASH,
+} from '../../theme/tokens';
 import {
     angleForAxis,
     computeRadarPoints,
@@ -14,11 +24,11 @@ import {
 
 /** The axes the radar plots, as the label a reader would expect. */
 const RADAR_ATTRIBUTES = [
-    { key: 'speed', label: 'Speed', short: 'SPEED' },
-    { key: 'consistency', label: 'Consistency', short: 'CONSISTENCY' },
-    { key: 'aggression', label: 'Aggression', short: 'AGGRESSION' },
-    { key: 'tireMgmt', label: 'Tyre management', short: 'TYRE MGMT' },
-    { key: 'experience', label: 'Experience', short: 'EXPERIENCE' },
+    { key: 'speed', label: 'Speed', short: 'Speed' },
+    { key: 'consistency', label: 'Consistency', short: 'Consistency' },
+    { key: 'aggression', label: 'Aggression', short: 'Aggression' },
+    { key: 'tireMgmt', label: 'Tyre management', short: 'Tyre mgmt' },
+    { key: 'experience', label: 'Experience', short: 'Experience' },
 ] as const;
 
 // Wider than tall: the side labels need the room, the top and bottom do not.
@@ -110,8 +120,8 @@ const RadarChart: React.FC<RadarChartProps> = ({
                             key={value}
                             data-testid="radar-ring"
                             d={polygonPath(computeRadarPoints(uniformStats(value), rScale))}
-                            fill={value === 100 ? 'rgba(255,255,255,0.02)' : 'none'}
-                            stroke={value === 100 ? '#4a4a4a' : '#333'}
+                            fill={value === 100 ? WASH : 'none'}
+                            stroke={value === 100 ? BORDER_STRONG : BORDER_SUBTLE}
                             strokeWidth={1}
                         />
                     ))}
@@ -129,7 +139,7 @@ const RadarChart: React.FC<RadarChartProps> = ({
                                     y1={0}
                                     x2={rScale(100) * cos}
                                     y2={rScale(100) * sin}
-                                    stroke="#444"
+                                    stroke={BORDER_SUBTLE}
                                     strokeWidth={1}
                                 />
                                 <text
@@ -139,10 +149,9 @@ const RadarChart: React.FC<RadarChartProps> = ({
                                         Math.abs(cos) < 0.1 ? 'middle' : cos > 0 ? 'start' : 'end'
                                     }
                                     dy={sin < -0.5 ? '-0.2em' : sin > 0.5 ? '0.9em' : '0.35em'}
-                                    fill="rgba(255,255,255,0.72)"
-                                    fontSize={13}
-                                    fontWeight={600}
-                                    letterSpacing={1}
+                                    fill={TEXT_SECONDARY}
+                                    fontSize={FONT_SIZE.sm}
+                                    fontWeight={FONT_WEIGHT.label}
                                 >
                                     {short}
                                 </text>
@@ -159,8 +168,8 @@ const RadarChart: React.FC<RadarChartProps> = ({
                             x={5}
                             y={-rScale(value)}
                             dy="0.9em"
-                            fill="rgba(255,255,255,0.45)"
-                            fontSize={10}
+                            fill={TEXT_DISABLED}
+                            fontSize={FONT_SIZE.xs}
                         >
                             {value}
                         </text>

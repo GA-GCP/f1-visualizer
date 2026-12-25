@@ -90,7 +90,7 @@ describe('AppRoutes', () => {
 
             renderAt('/');
 
-            expect(screen.getByRole('button', { name: /login or sign up/i })).toBeInTheDocument();
+            expect(screen.getByRole('button', { name: 'Sign in' })).toBeInTheDocument();
         });
 
         it('sends an already-authenticated visitor to the dashboard', async () => {
@@ -110,7 +110,7 @@ describe('AppRoutes', () => {
             renderAt('/dashboard');
 
             expect(screen.queryByTestId('page-home')).not.toBeInTheDocument();
-            expect(screen.getByRole('button', { name: /login or sign up/i })).toBeInTheDocument();
+            expect(screen.getByRole('button', { name: 'Sign in' })).toBeInTheDocument();
         });
 
         it('renders nothing while the session is still resolving', () => {
@@ -157,7 +157,7 @@ describe('AppRoutes', () => {
 
             renderAt('/');
 
-            expect(screen.getByRole('button', { name: /login or sign up/i })).toBeInTheDocument();
+            expect(screen.getByRole('button', { name: 'Sign in' })).toBeInTheDocument();
             expect(screen.queryByTestId('stomp-handler')).not.toBeInTheDocument();
         });
 

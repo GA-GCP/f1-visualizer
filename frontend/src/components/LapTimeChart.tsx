@@ -20,9 +20,19 @@ import {
     CHART_GRID,
     COMPOUND_COLOURS,
     COMPOUND_FALLBACK,
+    CHART_GUIDE,
     FASTEST_LAP_PURPLE,
+    FONT_SIZE,
+    FONT_WEIGHT,
+    OVERLAY_BG,
+    OVERLAY_SHADOW,
+    BORDER_STRONG,
+    BORDER_SUBTLE,
     PAPER_BG,
     TEXT_DISABLED,
+    TEXT_PRIMARY,
+    WASH,
+    WASH_HOVER,
     type TyreCompound,
 } from '../theme/tokens';
 import { getDriverColor } from '../utils/chartScales';
@@ -193,7 +203,7 @@ const LapTimeChart: React.FC<LapTimeChartProps> = ({
                             dy="0.32em"
                             textAnchor="end"
                             fill={TEXT_DISABLED}
-                            fontSize={11}
+                            fontSize={FONT_SIZE.xs}
                         >
                             {formatLapTime(t)}
                         </text>
@@ -210,7 +220,12 @@ const LapTimeChart: React.FC<LapTimeChartProps> = ({
                 {xTicks.map((t) => (
                     <g key={t} transform={`translate(${x(t)},${innerHeight})`}>
                         <line y2={5} stroke={TEXT_DISABLED} strokeOpacity={0.6} />
-                        <text y={18} textAnchor="middle" fill={TEXT_DISABLED} fontSize={11}>
+                        <text
+                            y={18}
+                            textAnchor="middle"
+                            fill={TEXT_DISABLED}
+                            fontSize={FONT_SIZE.xs}
+                        >
                             {t}
                         </text>
                     </g>
@@ -220,10 +235,9 @@ const LapTimeChart: React.FC<LapTimeChartProps> = ({
                     y={innerHeight + 36}
                     textAnchor="middle"
                     fill={TEXT_DISABLED}
-                    fontSize={11}
-                    letterSpacing={1}
+                    fontSize={FONT_SIZE.xs}
                 >
-                    LAP
+                    Lap
                 </text>
                 <text
                     transform="rotate(-90)"
@@ -231,10 +245,9 @@ const LapTimeChart: React.FC<LapTimeChartProps> = ({
                     y={-MARGIN.left + 12}
                     textAnchor="middle"
                     fill={TEXT_DISABLED}
-                    fontSize={11}
-                    letterSpacing={1}
+                    fontSize={FONT_SIZE.xs}
                 >
-                    LAP TIME
+                    Lap time
                 </text>
 
                 {/* Series */}
@@ -341,7 +354,7 @@ const LapTimeChart: React.FC<LapTimeChartProps> = ({
                   .join(', ')}`;
 
     return (
-        <Paper sx={{ p: { xs: 2, md: 3 }, bgcolor: PAPER_BG, color: 'white' }}>
+        <Paper sx={{ p: { xs: 2, md: 3 } }}>
             <Box
                 sx={{
                     display: 'flex',
@@ -352,18 +365,16 @@ const LapTimeChart: React.FC<LapTimeChartProps> = ({
                     mb: 1.5,
                 }}
             >
-                <Typography
-                    id={headingId}
-                    variant="h6"
-                    component="h2"
-                    sx={{ color: 'primary.light' }}
-                >
-                    {title ?? 'LAP TIME PROGRESSION'}
+                <Typography id={headingId} variant="h6" component="h2">
+                    {title ?? 'Lap times'}
                 </Typography>
                 {fastest && (
-                    <Typography variant="body2" color="text.secondary">
+                    <Typography variant="body2" color="textSecondary">
                         Fastest lap{' '}
-                        <Box component="span" sx={{ color: FASTEST_LAP_PURPLE, fontWeight: 700 }}>
+                        <Box
+                            component="span"
+                            sx={{ color: FASTEST_LAP_PURPLE, fontWeight: FONT_WEIGHT.label }}
+                        >
                             {formatLapTime(fastest.lapDuration, true)}
                         </Box>{' '}
                         · {label(fastest.driverNumber)}, lap {fastest.lapNumber}
@@ -413,21 +424,14 @@ const LapTimeChart: React.FC<LapTimeChartProps> = ({
                                         px: 1,
                                         py: 0.5,
                                         borderRadius: 1,
-                                        fontSize: '0.75rem',
-                                        fontWeight: 700,
-                                        letterSpacing: 0.5,
+                                        typography: 'caption',
+                                        fontWeight: FONT_WEIGHT.label,
                                         color: shown ? 'common.white' : 'text.secondary',
                                         border: '1px solid',
-                                        borderColor: shown
-                                            ? 'rgba(255,255,255,0.16)'
-                                            : 'transparent',
-                                        bgcolor: shown ? 'rgba(255,255,255,0.04)' : 'transparent',
+                                        borderColor: shown ? BORDER_STRONG : 'transparent',
+                                        bgcolor: shown ? WASH : 'transparent',
                                         textDecoration: shown ? 'none' : 'line-through',
-                                        '&:hover': { bgcolor: 'rgba(255,255,255,0.08)' },
-                                        '&.Mui-focusVisible': {
-                                            outline: '2px solid',
-                                            outlineColor: 'primary.main',
-                                        },
+                                        '&:hover': { bgcolor: WASH_HOVER },
                                     }}
                                 >
                                     <Box
@@ -449,7 +453,7 @@ const LapTimeChart: React.FC<LapTimeChartProps> = ({
                 </Box>
                 {slowLapCount > 0 && (
                     <FormControlLabel
-                        sx={{ mr: 0, '& .MuiFormControlLabel-label': { fontSize: '0.8rem' } }}
+                        sx={{ mr: 0 }}
                         control={
                             <Switch
                                 size="small"
@@ -472,7 +476,7 @@ const LapTimeChart: React.FC<LapTimeChartProps> = ({
                     height: { xs: 280, sm: 'clamp(320px, 36vw, 460px)' },
                     outline: 'none',
                     borderRadius: 1,
-                    '&:focus-visible': { boxShadow: (t) => `0 0 0 2px ${t.palette.primary.main}` },
+                    '&:focus-visible': { boxShadow: `0 0 0 2px ${TEXT_PRIMARY}` },
                 }}
                 tabIndex={0}
                 role="group"
@@ -499,7 +503,7 @@ const LapTimeChart: React.FC<LapTimeChartProps> = ({
                                 x2={cursorX}
                                 y1={MARGIN.top}
                                 y2={MARGIN.top + innerHeight}
-                                stroke="rgba(255,255,255,0.35)"
+                                stroke={CHART_GUIDE}
                                 strokeDasharray="3 3"
                             />
                             {rowsAtCursor
@@ -553,31 +557,30 @@ const LapTimeChart: React.FC<LapTimeChartProps> = ({
                             transform: tooltipOnLeft ? 'translateX(-100%)' : 'none',
                             width: TOOLTIP_WIDTH,
                             pointerEvents: 'none',
-                            bgcolor: 'rgba(12,12,12,0.94)',
-                            border: '1px solid rgba(255,255,255,0.16)',
+                            bgcolor: OVERLAY_BG,
+                            border: `1px solid ${BORDER_SUBTLE}`,
                             borderRadius: 1,
-                            boxShadow: 6,
+                            boxShadow: OVERLAY_SHADOW,
                             p: 1,
-                            fontSize: '0.75rem',
+                            fontSize: FONT_SIZE.xs,
                             fontVariantNumeric: 'tabular-nums',
                         }}
                     >
                         <Box
                             sx={{
                                 color: 'text.secondary',
-                                fontWeight: 700,
-                                letterSpacing: 1,
+                                fontWeight: FONT_WEIGHT.label,
                                 mb: 0.5,
                             }}
                         >
-                            LAP {cursorLap}
+                            Lap {cursorLap}
                         </Box>
                         {rowsAtCursor.slice(0, 10).map((r, i) => (
                             <Box
                                 key={r.driverNumber}
                                 sx={{
                                     display: 'grid',
-                                    gridTemplateColumns: '10px 1fr auto auto 14px',
+                                    gridTemplateColumns: '10px 1fr auto auto 18px',
                                     alignItems: 'center',
                                     columnGap: 0.75,
                                     lineHeight: 1.7,
@@ -591,7 +594,7 @@ const LapTimeChart: React.FC<LapTimeChartProps> = ({
                                         bgcolor: colours.get(r.driverNumber),
                                     }}
                                 />
-                                <Box sx={{ fontWeight: 700 }}>
+                                <Box sx={{ fontWeight: FONT_WEIGHT.label }}>
                                     {label(r.driverNumber)}
                                     {r.lap.isPitOutLap && (
                                         <Box
@@ -599,7 +602,7 @@ const LapTimeChart: React.FC<LapTimeChartProps> = ({
                                             sx={{
                                                 ml: 0.5,
                                                 color: 'text.secondary',
-                                                fontWeight: 400,
+                                                fontWeight: FONT_WEIGHT.body,
                                             }}
                                         >
                                             pit out
@@ -632,10 +635,11 @@ const LapTimeChart: React.FC<LapTimeChartProps> = ({
                                 <Box
                                     title={r.lap.compound}
                                     sx={{
-                                        fontSize: '0.65rem',
-                                        fontWeight: 800,
+                                        fontWeight: FONT_WEIGHT.label,
                                         textAlign: 'center',
-                                        color: compoundColour(r.lap.compound),
+                                        lineHeight: 1.3,
+                                        borderBottom: '2px solid',
+                                        borderColor: compoundColour(r.lap.compound),
                                     }}
                                 >
                                     {r.lap.compound?.[0] ?? ''}
@@ -655,7 +659,7 @@ const LapTimeChart: React.FC<LapTimeChartProps> = ({
             </Box>
 
             {slowLapCount > 0 && !includeSlow && (
-                <Typography variant="caption" component="p" color="text.secondary" sx={{ mt: 1 }}>
+                <Typography variant="caption" component="p" color="textSecondary" sx={{ mt: 1 }}>
                     {slowLapCount === 1 ? '1 lap' : `${slowLapCount} laps`} more than 7% off the
                     session median (pit stops, safety car) {slowLapCount === 1 ? 'is' : 'are'} off
                     the scale and marked ▲ at the top.
@@ -669,7 +673,7 @@ const LapTimeChart: React.FC<LapTimeChartProps> = ({
                 <Box component="details" sx={{ mt: 2 }}>
                     <Box
                         component="summary"
-                        sx={{ cursor: 'pointer', color: 'text.secondary', fontSize: '0.75rem' }}
+                        sx={{ cursor: 'pointer', color: 'text.secondary', fontSize: FONT_SIZE.xs }}
                     >
                         View lap times as a table
                     </Box>

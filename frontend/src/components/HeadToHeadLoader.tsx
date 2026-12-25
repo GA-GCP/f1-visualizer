@@ -229,7 +229,7 @@ const HeadToHeadLoader: React.FC = () => {
                             <Typography
                                 variant="h6"
                                 component="h2"
-                                color="text.secondary"
+                                color="textSecondary"
                                 gutterBottom
                             >
                                 ATTRIBUTE MAPPING
@@ -377,7 +377,7 @@ const HeadToHeadLoader: React.FC = () => {
                                     background: GHOST_A,
                                 }}
                             />
-                            <Typography color="text.secondary" sx={{ opacity: 0.3 }}>
+                            <Typography color="textSecondary" sx={{ opacity: 0.3 }}>
                                 vs
                             </Typography>
                             <m.div
@@ -417,7 +417,7 @@ const HeadToHeadLoader: React.FC = () => {
                             <Typography
                                 variant="h6"
                                 component="h2"
-                                color="text.secondary"
+                                color="textSecondary"
                                 gutterBottom
                                 sx={{ mb: 4 }}
                             >

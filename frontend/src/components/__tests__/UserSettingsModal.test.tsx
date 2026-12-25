@@ -117,11 +117,11 @@ describe('UserSettingsModal', () => {
 
         // Verify pre-selection logic works
         await waitFor(() => {
-            expect(screen.getByDisplayValue('LEC - Charles Leclerc')).toBeInTheDocument();
+            expect(screen.getByDisplayValue('LEC Charles Leclerc')).toBeInTheDocument();
         });
 
         // Click Save
-        fireEvent.click(screen.getByRole('button', { name: /SAVE SETTINGS/i }));
+        fireEvent.click(screen.getByRole('button', { name: 'Save preferences' }));
 
         // Verify it sent the right data
         await waitFor(() => {
@@ -137,19 +137,19 @@ describe('UserSettingsModal', () => {
         const onClose = vi.fn();
         renderWithProviders(<UserSettingsModal open={true} onClose={onClose} />);
         await waitFor(() => {
-            expect(screen.getByDisplayValue('LEC - Charles Leclerc')).toBeInTheDocument();
+            expect(screen.getByDisplayValue('LEC Charles Leclerc')).toBeInTheDocument();
         });
-        const saveButton = screen.getByRole('button', { name: /SAVE SETTINGS/i });
+        const saveButton = screen.getByRole('button', { name: 'Save preferences' });
 
         fireEvent.click(saveButton);
-        expect(saveButton).toHaveTextContent('SAVING...');
+        expect(saveButton).toHaveTextContent('Saving');
         expect(saveButton).toBeDisabled();
 
         await act(async () => {
             failing.reject(new Error('Network Error'));
         });
         expect(screen.getByRole('alert')).toHaveTextContent('Failed to save preferences');
-        expect(saveButton).toHaveTextContent('SAVE SETTINGS');
+        expect(saveButton).toHaveTextContent('Save preferences');
         expect(saveButton).toBeEnabled();
         expect(onClose).not.toHaveBeenCalled();
 
@@ -157,7 +157,7 @@ describe('UserSettingsModal', () => {
             fireEvent.click(saveButton);
         });
         expect(onClose).toHaveBeenCalledTimes(1);
-        expect(saveButton).toHaveTextContent('SAVE SETTINGS');
+        expect(saveButton).toHaveTextContent('Save preferences');
         expect(saveButton).toBeEnabled();
     });
 
@@ -166,11 +166,11 @@ describe('UserSettingsModal', () => {
         // MUI's paper and left the controls floating on the dimmed page.
         renderWithProviders(<UserSettingsModal open={true} onClose={vi.fn()} />);
 
-        const dialog = screen.getByRole('dialog', { name: 'USER PREFERENCES' });
+        const dialog = screen.getByRole('dialog', { name: 'User preferences' });
         expect(dialog).toHaveClass('MuiPaper-root', 'MuiDialog-paper');
         expect(dialog).not.toHaveAttribute('sx');
-        expect(screen.getByRole('heading', { name: 'USER PREFERENCES' })).toHaveTextContent(
-            /^USER PREFERENCES$/,
+        expect(screen.getByRole('heading', { name: 'User preferences' })).toHaveTextContent(
+            /^User preferences$/,
         );
     });
 });

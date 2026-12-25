@@ -65,7 +65,7 @@ describe('page transitions', () => {
         await nav(page, '/versus').click();
         await arriveAt(page, 'HEAD-TO-HEAD');
         // The comparison is the tallest page; let its data land before measuring.
-        await expect(page.getByText('CAREER STATISTICS')).toBeVisible({ timeout: 10_000 });
+        await expect(page.getByText('Career statistics')).toBeVisible({ timeout: 10_000 });
 
         await page.driver.executeScript('scrollTo(0, document.documentElement.scrollHeight)');
         await expect.poll(() => scrollY(page)).toBeGreaterThan(100);

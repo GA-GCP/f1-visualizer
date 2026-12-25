@@ -60,16 +60,14 @@ describe('SessionControlPanel', () => {
     it('renders the control panel with simulation mode', async () => {
         renderWithProviders(<SessionControlPanel onStreamStarted={mockOnStreamStarted} />);
 
-        expect(screen.getByText('RACE INITIALIZATION')).toBeInTheDocument();
+        expect(screen.getByText('Choose a session')).toBeInTheDocument();
 
         // Wait for the cascading fetch to populate both dropdowns
         await waitFor(() => {
-            expect(screen.getByLabelText(/Select Grand Prix/i)).toHaveValue(
-                'Singapore Grand Prix - Race',
-            );
+            expect(screen.getByLabelText('Session')).toHaveValue('Singapore Grand Prix, Race');
         });
 
-        expect(screen.getByRole('button', { name: /START SIMULATION/i })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Start simulation' })).toBeInTheDocument();
     });
 
     it('clears the session list and selection when the year changes', async () => {
@@ -83,11 +81,11 @@ describe('SessionControlPanel', () => {
 
         renderWithProviders(<SessionControlPanel onStreamStarted={mockOnStreamStarted} />);
 
-        const grandPrix = screen.getByLabelText(/Select Grand Prix/i);
-        await waitFor(() => expect(grandPrix).toHaveValue('Singapore Grand Prix - Race'));
+        const grandPrix = screen.getByLabelText('Session');
+        await waitFor(() => expect(grandPrix).toHaveValue('Singapore Grand Prix, Race'));
 
         // Switch the season to 2022.
-        const season = screen.getByLabelText(/Select Season/i);
+        const season = screen.getByLabelText('Season');
         fireEvent.keyDown(season, { key: 'ArrowDown' });
         fireEvent.click(await screen.findByText('2022'));
 
@@ -102,7 +100,7 @@ describe('SessionControlPanel', () => {
         renderWithProviders(<SessionControlPanel onStreamStarted={mockOnStreamStarted} />);
 
         // Wait for Start button to be enabled (data loaded)
-        const startButton = await screen.findByRole('button', { name: /START SIMULATION/i });
+        const startButton = await screen.findByRole('button', { name: 'Start simulation' });
         await waitFor(() => expect(startButton).toBeEnabled());
 
         fireEvent.click(startButton);
@@ -114,7 +112,7 @@ describe('SessionControlPanel', () => {
         });
 
         // Assert 2: The UI shows the loading state temporarily
-        expect(screen.getByRole('button', { name: /INITIALIZING\.\.\./i })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Starting' })).toBeInTheDocument();
 
         // Assert 3: Wait for the async operation to finish and verify the parent callback was fired
         await waitFor(() => {
@@ -134,7 +132,7 @@ describe('SessionControlPanel', () => {
             <SessionControlPanel onStreamStarted={mockOnStreamStarted} onError={mockOnError} />,
         );
 
-        const startButton = await screen.findByRole('button', { name: /START SIMULATION/i });
+        const startButton = await screen.findByRole('button', { name: 'Start simulation' });
         await waitFor(() => expect(startButton).toBeEnabled());
 
         fireEvent.click(startButton);
@@ -143,7 +141,9 @@ describe('SessionControlPanel', () => {
             // Callback should NEVER be called if the API fails
             expect(mockOnStreamStarted).not.toHaveBeenCalled();
             // 3. Assert that our onError callback was triggered with the correct message
-            expect(mockOnError).toHaveBeenCalledWith(expect.stringContaining('SIMULATION FAILED'));
+            expect(mockOnError).toHaveBeenCalledWith(
+                expect.stringContaining('could not be started'),
+            );
         });
     });
 
@@ -155,24 +155,24 @@ describe('SessionControlPanel', () => {
         renderWithProviders(
             <SessionControlPanel onStreamStarted={mockOnStreamStarted} onError={vi.fn()} />,
         );
-        const startButton = await screen.findByRole('button', { name: /START SIMULATION/i });
+        const startButton = await screen.findByRole('button', { name: 'Start simulation' });
         await waitFor(() => expect(startButton).toBeEnabled());
 
         fireEvent.click(startButton);
-        expect(startButton).toHaveTextContent('INITIALIZING...');
+        expect(startButton).toHaveTextContent('Starting');
         expect(startButton).toBeDisabled();
 
         await act(async () => {
             failing.reject(new Error('Network Error'));
         });
-        expect(startButton).toHaveTextContent('START SIMULATION');
+        expect(startButton).toHaveTextContent('Start simulation');
         expect(startButton).toBeEnabled();
 
         await act(async () => {
             fireEvent.click(startButton);
         });
         expect(mockOnStreamStarted).toHaveBeenCalledTimes(1);
-        expect(startButton).toHaveTextContent('START SIMULATION');
+        expect(startButton).toHaveTextContent('Start simulation');
         expect(startButton).toBeEnabled();
     });
 });

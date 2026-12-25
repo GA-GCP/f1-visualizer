@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import LayoutMain from '../layout/LayoutMain';
+import { FOOTER_NOTE } from '../ui/footerNote';
 
 // Mock useAuth0
 vi.mock('@auth0/auth0-react', () => ({
@@ -21,16 +22,16 @@ describe('LayoutMain', () => {
         vi.clearAllMocks();
     });
 
-    it('renders navigation buttons (Live Console, Data Vault, Head-to-Head)', () => {
+    it('renders navigation buttons (Live console, Data vault, Head-to-head)', () => {
         render(
             <MemoryRouter initialEntries={['/']}>
                 <LayoutMain />
             </MemoryRouter>,
         );
 
-        expect(screen.getByText('Live Console')).toBeInTheDocument();
-        expect(screen.getByText('Data Vault')).toBeInTheDocument();
-        expect(screen.getByText('Head-to-Head')).toBeInTheDocument();
+        expect(screen.getByText('Live console')).toBeInTheDocument();
+        expect(screen.getByText('Data vault')).toBeInTheDocument();
+        expect(screen.getByText('Head-to-head')).toBeInTheDocument();
     });
 
     it('highlights active route', () => {
@@ -41,12 +42,12 @@ describe('LayoutMain', () => {
         );
 
         // The active NavButton gets color: 'white' and a red bottom border
-        // The Data Vault link points to /historical
-        const dataVaultButton = screen.getByText('Data Vault').closest('a');
+        // The Data vault link points to /historical
+        const dataVaultButton = screen.getByText('Data vault').closest('a');
         expect(dataVaultButton).toHaveAttribute('href', '/historical');
 
-        // The Live Console link points to /dashboard
-        const liveConsoleButton = screen.getByText('Live Console').closest('a');
+        // The Live console link points to /dashboard
+        const liveConsoleButton = screen.getByText('Live console').closest('a');
         expect(liveConsoleButton).toHaveAttribute('href', '/dashboard');
     });
 
@@ -57,7 +58,7 @@ describe('LayoutMain', () => {
             </MemoryRouter>,
         );
 
-        expect(screen.getByText('UNOFFICIAL TELEMETRY TOOL // F1 23-25')).toBeInTheDocument();
+        expect(screen.getByText(FOOTER_NOTE)).toBeInTheDocument();
     });
 
     it('renders the app title', () => {

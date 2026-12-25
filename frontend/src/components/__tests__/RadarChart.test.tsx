@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
 import type { DriverProfile } from '@/api/referenceApi';
 import RadarChart from '../versus/RadarChart';
@@ -42,13 +42,11 @@ describe('RadarChart', () => {
     it('is a named image with the axis labels a reader expects', () => {
         render(<RadarChart driverA={driverA} driverB={driverB} />);
 
-        expect(
-            screen.getByRole('img', {
-                name: 'Attribute comparison: Max Verstappen against Charles Leclerc',
-            }),
-        ).toBeInTheDocument();
-        for (const label of ['SPEED', 'CONSISTENCY', 'AGGRESSION', 'TYRE MGMT', 'EXPERIENCE']) {
-            expect(screen.getByText(label)).toBeInTheDocument();
+        const chart = screen.getByRole('img', {
+            name: 'Attribute comparison: Max Verstappen against Charles Leclerc',
+        });
+        for (const label of ['Speed', 'Consistency', 'Aggression', 'Tyre mgmt', 'Experience']) {
+            expect(within(chart).getByText(label)).toBeInTheDocument();
         }
     });
 

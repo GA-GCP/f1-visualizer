@@ -1,14 +1,17 @@
-import { Box, Typography, Paper, Grid, Chip } from '@mui/material';
+import { Box, Typography, Paper, Chip } from '@mui/material';
 import { m } from 'framer-motion';
 import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
+import ColourMark from '../../components/ui/ColourMark';
 import { useTelemetry } from '../../hooks/useTelemetry';
 import { staggerContainer, staggerItem } from '../../theme/motion';
 import {
     BORDER_SUBTLE,
+    BRAKE_RED,
     COMPOUND_COLOURS,
     COMPOUND_FALLBACK,
-    FONT_FAMILY,
-    PAPER_BG,
+    FONT_SIZE,
+    FONT_WEIGHT,
+    LIVE_GREEN,
     TEXT_DISABLED,
     type TyreCompound,
 } from '../../theme/tokens';
@@ -40,9 +43,6 @@ interface LiveTelemetryPanelProps {
     /** Fires once per session when the selected driver's first packet lands. */
     onFirstPacket: () => void;
 }
-
-const THROTTLE_GREEN = '#43b02a';
-const BRAKE_RED = '#ff4444';
 
 /**
  * A pedal trace under the throttle and brake readouts. The digits alone change
@@ -162,100 +162,88 @@ const LiveTelemetryPanel: React.FC<LiveTelemetryPanelProps> = ({
     });
 
     return (
-        <Paper
-            sx={{
-                p: 3,
-                bgcolor: PAPER_BG,
-                color: 'white',
-                minHeight: '200px',
-                borderTop: `4px solid ${selectedDriver?.teamColor || BORDER_SUBTLE}`,
-            }}
-        >
-            <Typography variant="h6" component="h2" color="secondary" sx={{ mb: 2 }}>
-                LIVE TELEMETRY
+        <Paper sx={{ p: 3, minHeight: '200px', position: 'relative', overflow: 'hidden' }}>
+            {/* The team's colour, once there is a car to go with it. Over the
+                panel's edge rather than as its border, so nothing moves when
+                the first packet lands. */}
+            {lastTelemetry && selectedDriver && (
+                <Box
+                    aria-hidden="true"
+                    data-testid="team-edge"
+                    sx={{
+                        position: 'absolute',
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        height: 4,
+                        bgcolor: selectedDriver.teamColor,
+                    }}
+                />
+            )}
+            <Typography variant="h6" component="h2" sx={{ mb: 2 }}>
+                Live telemetry
             </Typography>
             {lastTelemetry ? (
                 <m.div variants={staggerContainer} initial="hidden" animate="visible">
                     {currentLap && (
                         <m.div variants={staggerItem}>
-                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 2 }}>
+                            <Box
+                                sx={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    flexWrap: 'wrap',
+                                    gap: 1,
+                                    mb: 2,
+                                }}
+                            >
                                 <Typography
                                     variant="h6"
                                     component="p"
-                                    sx={{
-                                        fontFamily: FONT_FAMILY,
-                                        fontWeight: 700,
-                                        letterSpacing: '0.05em',
-                                        ...numericSx,
-                                    }}
+                                    sx={{ mr: 0.5, ...numericSx }}
                                 >
-                                    LAP {currentLap.lapNumber}
+                                    Lap {currentLap.lapNumber}
                                     {/* 0.3 alpha was ~2.6:1, below the 4.5:1 floor for copy. */}
-                                    <span style={{ color: TEXT_DISABLED, fontWeight: 400 }}>
+                                    <span
+                                        style={{
+                                            color: TEXT_DISABLED,
+                                            fontWeight: FONT_WEIGHT.body,
+                                        }}
+                                    >
                                         /{currentLap.totalLaps}
                                     </span>
                                 </Typography>
                                 {currentLap.isFormationLap && (
-                                    <Chip
-                                        label="FORMATION LAP"
-                                        size="small"
-                                        sx={{
-                                            bgcolor: '#ff9800',
-                                            color: 'black',
-                                            fontWeight: 700,
-                                            fontSize: '0.75rem',
-                                        }}
-                                    />
+                                    <Chip label="Formation lap" size="small" />
                                 )}
-                                {currentLap.isPitOutLap && (
-                                    <Chip
-                                        label="PIT OUT"
-                                        size="small"
-                                        sx={{
-                                            bgcolor: '#2196f3',
-                                            color: 'white',
-                                            fontWeight: 700,
-                                            fontSize: '0.75rem',
-                                        }}
-                                    />
-                                )}
+                                {currentLap.isPitOutLap && <Chip label="Pit out" size="small" />}
                                 {currentLap.compound &&
                                     currentLap.prevCompound &&
                                     currentLap.compound !== currentLap.prevCompound && (
                                         <Chip
                                             label={`${currentLap.prevCompound} → ${currentLap.compound}`}
                                             size="small"
-                                            sx={{
-                                                bgcolor: 'rgba(255,255,255,0.1)',
-                                                color: 'white',
-                                                fontSize: '0.75rem',
-                                            }}
                                         />
                                     )}
                                 {currentLap.compound && (
                                     <Chip
                                         label={currentLap.compound}
                                         size="small"
-                                        variant="outlined"
-                                        sx={{
-                                            borderColor:
-                                                COMPOUND_COLOURS[
-                                                    currentLap.compound as TyreCompound
-                                                ] ?? COMPOUND_FALLBACK,
-                                            color: 'white',
-                                            fontSize: '0.75rem',
-                                        }}
+                                        icon={
+                                            <ColourMark
+                                                colour={
+                                                    COMPOUND_COLOURS[
+                                                        currentLap.compound as TyreCompound
+                                                    ] ?? COMPOUND_FALLBACK
+                                                }
+                                            />
+                                        }
                                     />
                                 )}
                             </Box>
                         </m.div>
                     )}
                     <m.div variants={staggerItem}>
-                        <Typography
-                            variant="h2"
-                            component="p"
-                            sx={{ fontWeight: 'bold', color: 'white' }}
-                        >
+                        <Typography variant="h2" component="p">
                             <Box
                                 component="span"
                                 sx={{
@@ -267,67 +255,71 @@ const LiveTelemetryPanel: React.FC<LiveTelemetryPanelProps> = ({
                             >
                                 {lastTelemetry.speed}
                             </Box>{' '}
-                            <span style={{ fontSize: '1.5rem', color: TEXT_DISABLED }}>KM/H</span>
+                            <span
+                                style={{
+                                    fontSize: FONT_SIZE.lg,
+                                    fontWeight: FONT_WEIGHT.body,
+                                    color: TEXT_DISABLED,
+                                }}
+                            >
+                                km/h
+                            </span>
                         </Typography>
                     </m.div>
-                    <Grid container component="dl" spacing={2} sx={{ mt: 2, mb: 0 }}>
-                        <Grid size={3}>
-                            <m.div variants={staggerItem}>
-                                <Typography variant="caption" component="dt" color="text.secondary">
-                                    RPM
-                                </Typography>
-                                <Typography variant="h6" component="dd" sx={{ m: 0, ...numericSx }}>
-                                    {lastTelemetry.rpm}
-                                </Typography>
-                            </m.div>
-                        </Grid>
-                        <Grid size={3}>
-                            <m.div variants={staggerItem}>
-                                <Typography variant="caption" component="dt" color="text.secondary">
-                                    GEAR
-                                </Typography>
-                                <Typography variant="h6" component="dd" sx={{ m: 0, ...numericSx }}>
-                                    {lastTelemetry.gear}
-                                </Typography>
-                            </m.div>
-                        </Grid>
-                        <Grid size={3}>
-                            <m.div variants={staggerItem}>
-                                <Typography variant="caption" component="dt" color="text.secondary">
-                                    THROTTLE
-                                </Typography>
-                                <Typography variant="h6" component="dd" sx={{ m: 0, ...numericSx }}>
-                                    {lastTelemetry.throttle}%
-                                </Typography>
-                                <PedalBar value={lastTelemetry.throttle} colour={THROTTLE_GREEN} />
-                            </m.div>
-                        </Grid>
-                        <Grid size={3}>
-                            <m.div variants={staggerItem}>
-                                <Typography variant="caption" component="dt" color="text.secondary">
-                                    BRAKE
-                                </Typography>
-                                <Typography
-                                    variant="h6"
-                                    component="dd"
-                                    sx={{
-                                        m: 0,
-                                        ...numericSx,
-                                        color: lastTelemetry.brake > 0 ? BRAKE_RED : 'white',
-                                    }}
-                                >
-                                    {lastTelemetry.brake}%
-                                </Typography>
+                    {/* One <div> around each pair is all a <dl> allows, so the
+                        animated wrapper is that <div>, and the pedal bars sit
+                        inside their <dd>. */}
+                    <Box
+                        component="dl"
+                        sx={{
+                            display: 'grid',
+                            gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+                            gap: 2,
+                            mt: 2,
+                            mb: 0,
+                        }}
+                    >
+                        <m.div variants={staggerItem}>
+                            <Typography variant="caption" component="dt" color="textSecondary">
+                                RPM
+                            </Typography>
+                            <Typography variant="h6" component="dd" sx={{ m: 0, ...numericSx }}>
+                                {lastTelemetry.rpm}
+                            </Typography>
+                        </m.div>
+                        <m.div variants={staggerItem}>
+                            <Typography variant="caption" component="dt" color="textSecondary">
+                                Gear
+                            </Typography>
+                            <Typography variant="h6" component="dd" sx={{ m: 0, ...numericSx }}>
+                                {lastTelemetry.gear}
+                            </Typography>
+                        </m.div>
+                        <m.div variants={staggerItem}>
+                            <Typography variant="caption" component="dt" color="textSecondary">
+                                Throttle
+                            </Typography>
+                            <Typography variant="h6" component="dd" sx={{ m: 0, ...numericSx }}>
+                                {lastTelemetry.throttle}%
+                                <PedalBar value={lastTelemetry.throttle} colour={LIVE_GREEN} />
+                            </Typography>
+                        </m.div>
+                        <m.div variants={staggerItem}>
+                            <Typography variant="caption" component="dt" color="textSecondary">
+                                Brake
+                            </Typography>
+                            <Typography variant="h6" component="dd" sx={{ m: 0, ...numericSx }}>
+                                {lastTelemetry.brake}%
                                 <PedalBar value={lastTelemetry.brake} colour={BRAKE_RED} />
-                            </m.div>
-                        </Grid>
-                    </Grid>
+                            </Typography>
+                        </m.div>
+                    </Box>
                 </m.div>
             ) : (
-                <Typography color="text.secondary" sx={{ mt: 2, fontStyle: 'italic' }}>
+                <Typography color="textSecondary">
                     {activeSession
-                        ? `Waiting for data from ${selectedDriver?.code}...`
-                        : 'Initialize a session to begin.'}
+                        ? `Waiting for data from ${selectedDriver?.code}`
+                        : 'Start a session to see speed, gear and pedals here.'}
                 </Typography>
             )}
         </Paper>

@@ -1,7 +1,7 @@
+import ErrorOutlineIcon from '@mui/icons-material/ErrorOutlineOutlined';
 import { Box, Button, Typography } from '@mui/material';
 import React from 'react';
 import { createLogger } from '../lib/logger';
-import { BRAND_RED } from '../theme/tokens';
 
 const log = createLogger('auth');
 
@@ -46,7 +46,8 @@ const AuthErrorScreen: React.FC<AuthErrorScreenProps> = ({ error, onRetry }) => 
                 textAlign: 'center',
             }}
         >
-            <Typography variant="h5" component="h1" sx={{ color: BRAND_RED, fontWeight: 700 }}>
+            <ErrorOutlineIcon color="error" fontSize="large" aria-hidden="true" />
+            <Typography variant="h5" component="h1">
                 Sign-in could not be completed
             </Typography>
             <Typography variant="body1" sx={{ maxWidth: 460, color: 'text.secondary' }}>

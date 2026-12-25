@@ -1,7 +1,5 @@
-import CheckCircleIcon from '@mui/icons-material/CheckCircle';
-import ErrorOutlineIcon from '@mui/icons-material/ErrorOutlineOutlined';
 import SensorsRoundedIcon from '@mui/icons-material/SensorsRounded';
-import { Box, Paper, Grid, Chip, Snackbar, Alert, Button, CircularProgress } from '@mui/material';
+import { Box, Paper, Grid, Snackbar, Alert, Button, CircularProgress } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
 import { m, AnimatePresence } from 'framer-motion';
 import React, { useMemo, useState, useRef, useCallback } from 'react';
@@ -14,14 +12,13 @@ import LiveTelemetryPanel from '../features/live/LiveTelemetryPanel';
 import { useRaceSession } from '../features/live/useRaceSession';
 import { useLocation } from '../hooks/useLocation';
 import { createLogger } from '../lib/logger';
-import { describeConnectionStatus } from '../realtime/connectionStatus';
 import { useConnectionStatus } from '../realtime/useConnectionStatus';
 import { DUR, EASE } from '../theme/motion';
-import { PAPER_BG } from '../theme/tokens';
 import CircuitTrace from './CircuitTrace';
 import MediaController from './MediaController';
 import DriverSelector from './selectors/DriverSelector';
 import SessionControlPanel from './selectors/SessionControlPanel';
+import FeedStatus from './ui/FeedStatus';
 import PageHeader from './ui/PageHeader';
 import type { DriverProfile, RaceEntryRoster, RaceSession } from '../api/referenceApi';
 import type { LocationPacket } from '../types/telemetry';
@@ -127,50 +124,22 @@ const RaceSimulator: React.FC = () => {
         // so the edge of the content jumped on every tab switch.
         <Box>
             <PageHeader
-                documentTitle="Live Console"
+                documentTitle="Live console"
                 title="RACE ENGINEER CONSOLE"
                 subtitle="Live and simulated session telemetry"
                 icon={<SensorsRoundedIcon />}
-                actions={
-                    <>
-                        {/* One chip, and it says what is actually happening. Two
-                            chips driven by independent pollers both showed a red
-                            "OFF" for the first seconds of every load — before any
-                            attempt had had the chance to fail — and neither could
-                            tell "connecting" from "the breaker is open".
-                            `role="status"` so a change is announced once, not
-                            once per chip. */}
-                        <Box role="status" aria-live="polite" sx={{ display: 'flex', gap: 1 }}>
-                            <Chip
-                                label={`LIVE FEED: ${describeConnectionStatus(connectionStatus).toUpperCase()}`}
-                                color={
-                                    connectionStatus === 'connected'
-                                        ? 'success'
-                                        : connectionStatus === 'connecting' ||
-                                            connectionStatus === 'reconnecting'
-                                          ? 'warning'
-                                          : connectionStatus === 'idle'
-                                            ? 'default'
-                                            : 'error'
-                                }
-                                icon={
-                                    connectionStatus === 'connected' ? (
-                                        <CheckCircleIcon />
-                                    ) : (
-                                        <ErrorOutlineIcon />
-                                    )
-                                }
-                                variant="filled"
-                            />
-                        </Box>
-                    </>
-                }
+                // One status, and it says what is actually happening. Two chips
+                // driven by independent pollers both showed a red "OFF" for the
+                // first seconds of every load, before any attempt had had the
+                // chance to fail, and neither could tell "connecting" from "the
+                // breaker is open".
+                actions={<FeedStatus status={connectionStatus} />}
             />
 
             <Grid container spacing={3}>
                 <Grid size={{ xs: 12, md: 4 }}>
                     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-                        <Paper sx={{ bgcolor: PAPER_BG, border: '1px solid #333' }}>
+                        <Paper>
                             <SessionControlPanel
                                 onStreamStarted={handleStreamStarted}
                                 onSessionSelected={handleSessionSelected}
@@ -202,14 +171,14 @@ const RaceSimulator: React.FC = () => {
                             )}
                         </AnimatePresence>
 
-                        <Paper sx={{ p: 2, bgcolor: PAPER_BG }}>
+                        <Paper sx={{ p: 2 }}>
                             {isLoadingDrivers ? (
                                 <Box sx={{ display: 'flex', justifyContent: 'center', py: 2 }}>
                                     <CircularProgress size={28} />
                                 </Box>
                             ) : (
                                 <DriverSelector
-                                    label="SELECT DRIVER CHANNEL"
+                                    label="Driver"
                                     options={displayDrivers}
                                     value={selectedDriver}
                                     onChange={setChosenDriver}
@@ -250,23 +219,23 @@ const RaceSimulator: React.FC = () => {
                 <Alert
                     severity={connectionStatus === 'reconnecting' ? 'warning' : 'error'}
                     variant="filled"
-                    sx={{ width: '100%', fontWeight: 'bold', fontSize: '1.1rem' }}
+                    sx={{ width: '100%' }}
                     action={
                         connectionStatus === 'circuit-open' || connectionStatus === 'offline' ? (
                             <Button color="inherit" size="small" onClick={retryStompConnection}>
-                                RETRY
+                                Retry
                             </Button>
                         ) : undefined
                     }
                 >
                     {connectionStatus === 'reconnecting' &&
-                        'LIVE FEED INTERRUPTED — RECONNECTING...'}
+                        'The live feed was interrupted. Reconnecting.'}
                     {connectionStatus === 'circuit-open' &&
-                        'LIVE FEED UNAVAILABLE AFTER REPEATED FAILURES.'}
+                        'The live feed is unavailable after repeated failures.'}
                     {connectionStatus === 'offline' &&
-                        'YOU ARE OFFLINE. THE FEED WILL RESUME WHEN THE NETWORK RETURNS.'}
+                        'You are offline. The feed will resume when the network returns.'}
                     {connectionStatus === 'auth-rejected' &&
-                        'SESSION EXPIRED. SIGN IN AGAIN TO RESUME THE FEED.'}
+                        'Your sign-in has expired. Sign in again to resume the feed.'}
                 </Alert>
             </Snackbar>
 
@@ -280,7 +249,7 @@ const RaceSimulator: React.FC = () => {
                     severity="error"
                     variant="filled"
                     onClose={dismissStreamError}
-                    sx={{ width: '100%', fontWeight: 'bold' }}
+                    sx={{ width: '100%' }}
                 >
                     {streamError}
                 </Alert>

@@ -48,6 +48,6 @@ describe('DriverSelector', () => {
             />,
         );
         // Autocomplete input value should match the format in getOptionLabel
-        expect(screen.getByDisplayValue('VER - Max Verstappen')).toBeInTheDocument();
+        expect(screen.getByDisplayValue('VER Max Verstappen')).toBeInTheDocument();
     });
 });

@@ -19,7 +19,7 @@ describe('MediaController', () => {
     it('renders successfully and defaults to playing state', () => {
         render(<MediaController />);
 
-        expect(screen.getByText('SIMULATION TIMELINE')).toBeInTheDocument();
+        expect(screen.getByText('Simulation timeline')).toBeInTheDocument();
 
         // The accessible name is the contract. The MUI icon's data-testid is an
         // implementation detail MUI does not guarantee, and the assertion below

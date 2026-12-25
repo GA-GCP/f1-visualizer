@@ -6,8 +6,8 @@ describe('CircuitTraceIdleOverlay', () => {
     it('renders the instructional text', () => {
         render(<CircuitTraceIdleOverlay />);
 
-        expect(screen.getByText('SELECT A RACE AND START A SIMULATION')).toBeInTheDocument();
-        expect(screen.getByText('CIRCUIT TRACE WILL APPEAR HERE')).toBeInTheDocument();
+        expect(screen.getByText('Choose a session and start a simulation')).toBeInTheDocument();
+        expect(screen.getByText(/positions are drawn here/)).toBeInTheDocument();
     });
 
     it('renders its icon as decoration, not as content', () => {

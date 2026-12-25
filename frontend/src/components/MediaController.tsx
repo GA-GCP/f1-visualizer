@@ -15,7 +15,7 @@ import { playSimulation, pauseSimulation, seekSimulation } from '../api/ingestio
 import { stompClient } from '../api/stompClient';
 import { createLogger } from '../lib/logger';
 import { useConnectionStatus } from '../realtime/useConnectionStatus';
-import { BRAND_RED, PAPER_BG_RAISED } from '../theme/tokens';
+import { PAPER_BG_RAISED } from '../theme/tokens';
 
 interface MediaControllerProps {
     onSeek?: () => void;
@@ -110,7 +110,6 @@ const MediaController: React.FC<MediaControllerProps> = ({ onSeek }) => {
             sx={{
                 p: 2,
                 bgcolor: PAPER_BG_RAISED,
-                borderTop: `2px solid ${BRAND_RED}`,
                 display: 'flex',
                 alignItems: 'center',
                 gap: 3,
@@ -119,7 +118,6 @@ const MediaController: React.FC<MediaControllerProps> = ({ onSeek }) => {
             <Tooltip title={isPlaying ? 'Pause simulation' : 'Play simulation'}>
                 <IconButton
                     onClick={() => void handleTogglePlay()}
-                    color="primary"
                     // The control is icon-only, so without an explicit name a
                     // screen reader announced it as just "button".
                     aria-label={isPlaying ? 'Pause simulation' : 'Play simulation'}
@@ -131,8 +129,11 @@ const MediaController: React.FC<MediaControllerProps> = ({ onSeek }) => {
                     // re-entry instead.
                     aria-disabled={isPending}
                     sx={{
-                        bgcolor: 'rgba(225, 6, 0, 0.1)',
-                        '&:hover': { bgcolor: 'rgba(225, 6, 0, 0.2)' },
+                        // The main action once a simulation runs: Start is
+                        // disabled by then, so there is one red button at a time.
+                        color: 'common.white',
+                        bgcolor: 'primary.main',
+                        '&:hover': { bgcolor: 'primary.dark' },
                         ...(isPending && { opacity: 0.6, cursor: 'progress' }),
                     }}
                 >
@@ -147,41 +148,16 @@ const MediaController: React.FC<MediaControllerProps> = ({ onSeek }) => {
             </Tooltip>
 
             <Box sx={{ flexGrow: 1, display: 'flex', flexDirection: 'column' }}>
-                <Typography
-                    variant="caption"
-                    color="text.secondary"
-                    sx={{ fontWeight: 'bold', mb: 0.5 }}
-                >
-                    SIMULATION TIMELINE
+                <Typography variant="caption" color="textSecondary">
+                    Simulation timeline
                 </Typography>
                 <Slider
                     value={progress}
                     onChange={handleSeekChange}
                     onChangeCommitted={(event, value) => void handleSeekCommitted(event, value)}
-                    aria-label="Simulation Timeline"
+                    aria-label="Simulation timeline"
                     valueLabelDisplay="auto"
                     valueLabelFormat={(value) => `${value}%`}
-                    sx={{
-                        color: BRAND_RED,
-                        height: 4,
-                        // No `padding: 0`: MUI's vertical padding is the thumb's
-                        // hit area, and removing it left a 16px target, below
-                        // the 24px minimum.
-                        '& .MuiSlider-thumb': {
-                            width: 20,
-                            height: 20,
-                            // Enlarges the transparent hit area without changing
-                            // the visual size of the thumb.
-                            '&::after': { width: 32, height: 32 },
-                            transition: '0.3s cubic-bezier(.47,1.64,.41,.8)',
-                            '&::before': { boxShadow: '0 2px 12px 0 rgba(0,0,0,0.4)' },
-                            '&:hover, &.Mui-focusVisible': {
-                                boxShadow: '0px 0px 0px 8px rgb(225 6 0 / 16%)',
-                            },
-                            '&.Mui-active': { width: 20, height: 20 },
-                        },
-                        '& .MuiSlider-rail': { opacity: 0.28 },
-                    }}
                 />
             </Box>
         </Paper>

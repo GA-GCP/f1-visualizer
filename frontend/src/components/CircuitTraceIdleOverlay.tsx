@@ -2,7 +2,7 @@ import SpeedIcon from '@mui/icons-material/Speed';
 import { Box, Typography } from '@mui/material';
 import { m } from 'framer-motion';
 import React from 'react';
-import { BRAND_RED, FONT_FAMILY } from '../theme/tokens';
+import { BRAND_RED } from '../theme/tokens';
 
 /**
  * Static overlay shown over the CircuitTrace canvas when no session is active.
@@ -36,32 +36,17 @@ const CircuitTraceIdleOverlay: React.FC = () => (
         </m.div>
 
         {/* Primary instructional text */}
-        <Typography
-            sx={{
-                mt: 2,
-                fontFamily: FONT_FAMILY,
-                fontSize: '0.75rem',
-                letterSpacing: '0.2em',
-                color: 'rgba(255,255,255,0.6)',
-                textAlign: 'center',
-                textTransform: 'uppercase',
-            }}
-        >
-            SELECT A RACE AND START A SIMULATION
+        <Typography variant="body1" sx={{ mt: 2, px: 2, textAlign: 'center' }}>
+            Choose a session and start a simulation
         </Typography>
 
         {/* Subtitle */}
         <Typography
-            sx={{
-                mt: 0.5,
-                fontFamily: FONT_FAMILY,
-                fontSize: '0.75rem',
-                letterSpacing: '0.15em',
-                color: 'rgba(255,255,255,0.15)',
-                textAlign: 'center',
-            }}
+            variant="body2"
+            color="textSecondary"
+            sx={{ mt: 0.5, px: 2, textAlign: 'center' }}
         >
-            CIRCUIT TRACE WILL APPEAR HERE
+            The cars’ positions are drawn here as they arrive
         </Typography>
 
         {/* Bottom shimmer bar */}

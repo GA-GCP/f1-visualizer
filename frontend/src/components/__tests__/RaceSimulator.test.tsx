@@ -69,11 +69,11 @@ describe('RaceSimulator', () => {
             fireEvent.click(screen.getByText('Start Mock Stream'));
         });
 
-        // By role: 'RECONNECTING' appears in the status chip too, so the text
+        // By role: 'Reconnecting' appears in the status beside the title too, so the text
         // query matched two elements once the update was flushed inside act.
-        // It passed before only because the chip had not re-rendered yet — the
+        // It passed before only because that status had not re-rendered yet — the
         // assertion was not checking the banner at all.
-        expect(await screen.findByRole('alert')).toHaveTextContent(/RECONNECTING/i);
+        expect(await screen.findByRole('alert')).toHaveTextContent(/reconnecting/i);
     });
 
     it('offers a retry once the breaker has opened', async () => {
@@ -85,7 +85,7 @@ describe('RaceSimulator', () => {
         });
 
         expect(
-            await screen.findByText(/FEED UNAVAILABLE AFTER REPEATED FAILURES/i),
+            await screen.findByText(/feed is unavailable after repeated failures/i),
         ).toBeInTheDocument();
         expect(screen.getByRole('button', { name: /retry/i })).toBeInTheDocument();
     });
@@ -103,7 +103,7 @@ describe('RaceSimulator', () => {
         await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
     });
 
-    it('renders BRAKE value when telemetry is active', async () => {
+    it('renders the brake value when telemetry is active', async () => {
         const mockTelemetry: TelemetryPacket = {
             session_key: 9165,
             meeting_key: 1,
@@ -260,10 +260,10 @@ describe('RaceSimulator', () => {
             });
         });
 
-        expect(await screen.findByText(/LAP 1/)).toBeInTheDocument();
+        expect(await screen.findByText(/Lap 1/)).toBeInTheDocument();
     });
 
-    it('shows FORMATION LAP badge when lap number is 0', async () => {
+    it('shows the formation lap badge when lap number is 0', async () => {
         vi.mocked(fetchSessionLaps).mockResolvedValue([
             {
                 driverNumber: 1,
@@ -340,7 +340,7 @@ describe('RaceSimulator', () => {
             });
         });
 
-        expect(await screen.findByText('FORMATION LAP')).toBeInTheDocument();
+        expect(await screen.findByText('Formation lap')).toBeInTheDocument();
     });
 
     it('clears telemetry and lap state on seek to prevent stale data', async () => {
@@ -422,7 +422,7 @@ describe('RaceSimulator', () => {
         });
 
         // Verify lap and speed are visible before seek
-        expect(await screen.findByText(/LAP 2/)).toBeInTheDocument();
+        expect(await screen.findByText(/Lap 2/)).toBeInTheDocument();
         expect(await screen.findByText(/280/)).toBeInTheDocument();
 
         // Simulate a seek — should clear telemetry and lap state
@@ -432,12 +432,12 @@ describe('RaceSimulator', () => {
 
         // After seek, telemetry section should show "waiting" message
         await waitFor(() => {
-            expect(screen.queryByText(/LAP 2/)).not.toBeInTheDocument();
+            expect(screen.queryByText(/Lap 2/)).not.toBeInTheDocument();
             expect(screen.queryByText(/280/)).not.toBeInTheDocument();
         });
     });
 
-    it('shows PIT OUT badge and compound change chip', async () => {
+    it('shows the pit out badge and compound change chip', async () => {
         vi.mocked(fetchSessionLaps).mockResolvedValue([
             {
                 driverNumber: 1,
@@ -514,7 +514,7 @@ describe('RaceSimulator', () => {
             });
         });
 
-        expect(await screen.findByText('PIT OUT')).toBeInTheDocument();
+        expect(await screen.findByText('Pit out')).toBeInTheDocument();
         expect(await screen.findByText(/SOFT.*HARD/)).toBeInTheDocument();
     });
 });

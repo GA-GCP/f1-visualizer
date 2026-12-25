@@ -1,4 +1,4 @@
-import { BRAND_RED } from '../theme/tokens';
+import { BRAND_RED, TEXT_PRIMARY, TRACE_GHOST_DOT, TRACE_GHOST_LINE } from '../theme/tokens';
 import { createProjection, type Bounds, type Projection } from './circuitProjection';
 
 export type DriverHistory = Record<number, { x: number; y: number }[]>;
@@ -27,8 +27,6 @@ export interface TraceContext {
     shadowColor: string;
 }
 
-export const GHOST_STROKE = 'rgba(255, 255, 255, 0.1)';
-export const GHOST_DOT = 'rgba(255,255,255,0.3)';
 export const DEFAULT_TEAM_COLOUR = BRAND_RED;
 export const SELECTED_LINE_WIDTH = 4;
 export const GHOST_LINE_WIDTH = 1.5;
@@ -65,7 +63,7 @@ export function strokeTrace(
     ctx.shadowColor = 'transparent';
 
     ctx.beginPath();
-    ctx.strokeStyle = isSelected ? teamColour || DEFAULT_TEAM_COLOUR : GHOST_STROKE;
+    ctx.strokeStyle = isSelected ? teamColour || DEFAULT_TEAM_COLOUR : TRACE_GHOST_LINE;
     ctx.lineWidth = isSelected ? SELECTED_LINE_WIDTH : GHOST_LINE_WIDTH;
     ctx.lineJoin = 'round';
     // Round caps, not the default butt: the cached layer appends each frame's
@@ -102,7 +100,7 @@ export function drawCarDot(
     }
 
     ctx.beginPath();
-    ctx.fillStyle = isSelected ? '#ffffff' : GHOST_DOT;
+    ctx.fillStyle = isSelected ? TEXT_PRIMARY : TRACE_GHOST_DOT;
     ctx.arc(
         point.x * projection.scaleX + projection.offsetX,
         point.y * projection.scaleY + projection.offsetY,

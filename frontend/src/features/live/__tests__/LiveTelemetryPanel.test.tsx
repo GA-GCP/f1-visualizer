@@ -66,7 +66,7 @@ describe('LiveTelemetryPanel', () => {
     it('prompts for a session before anything is running', () => {
         renderPanel({ activeSession: null });
 
-        expect(screen.getByText(/initialize a session to begin/i)).toBeInTheDocument();
+        expect(screen.getByText(/start a session to see/i)).toBeInTheDocument();
     });
 
     it('names the driver it is waiting on', () => {
@@ -82,7 +82,16 @@ describe('LiveTelemetryPanel', () => {
 
         expect(screen.getByText('300')).toBeInTheDocument();
         expect(metric('RPM')).toBe('11000');
-        expect(metric('GEAR')).toBe('7');
+        expect(metric('Gear')).toBe('7');
+    });
+
+    it('wears the team colour only while a car is sending', () => {
+        renderPanel();
+        expect(screen.queryByTestId('team-edge')).not.toBeInTheDocument();
+
+        act(() => emit(packet()));
+
+        expect(screen.getByTestId('team-edge')).toBeInTheDocument();
     });
 
     it('ignores packets for other drivers and other sessions', () => {
@@ -121,7 +130,7 @@ describe('LiveTelemetryPanel', () => {
         now += 10;
         act(() => emit(packet({ gear: 6, speed: 280 })));
 
-        expect(metric('GEAR')).toBe('6');
+        expect(metric('Gear')).toBe('6');
         expect(screen.getByText('280')).toBeInTheDocument();
     });
 
@@ -129,13 +138,13 @@ describe('LiveTelemetryPanel', () => {
         renderPanel();
 
         act(() => emit(packet({ brake: 0, throttle: 100 })));
-        expect(metric('BRAKE')).toBe('0%');
+        expect(metric('Brake')).toBe('0%');
 
         now += 10;
         act(() => emit(packet({ brake: 90, throttle: 0, speed: 250 })));
 
-        expect(metric('BRAKE')).toBe('90%');
-        expect(metric('THROTTLE')).toBe('0%');
+        expect(metric('Brake')).toBe('90%');
+        expect(metric('Throttle')).toBe('0%');
     });
 
     it('correlates the lap from the packet timestamp', () => {
@@ -143,7 +152,7 @@ describe('LiveTelemetryPanel', () => {
 
         act(() => emit(packet({ date: '2024-05-01T12:01:30Z' })));
 
-        expect(screen.getByText(/LAP 2/)).toBeInTheDocument();
+        expect(screen.getByText(/Lap 2/)).toBeInTheDocument();
         expect(screen.getByText('MEDIUM')).toBeInTheDocument();
         // Lap 1 was SOFT, so the compound change is shown.
         expect(screen.getByText('SOFT → MEDIUM')).toBeInTheDocument();

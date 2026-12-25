@@ -1,4 +1,5 @@
 import { E2E_EMAIL, E2E_SUB } from './auth0';
+import { heldFor } from './hold';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
 /**
@@ -129,6 +130,30 @@ const LAPS_NOR = LAPS.map((lap, i) => ({
     compound: i < 7 ? 'MEDIUM' : 'HARD',
 }));
 
+/**
+ * The Australian session: a full grid over a race's distance with a pit stop
+ * each, which is what a lap chart is really asked to show.
+ */
+const FULL_GRID_SESSION = 8801;
+const GRID = 'VER TSU NOR PIA LEC HAM RUS ANT ALO STR GAS COL OCO BEA ALB SAI HUL BOR LAW HAD';
+const GRID_DRIVERS = GRID.split(' ').map((code, i) => ({
+    driverNumber: i + 1,
+    broadcastName: code,
+    nameAcronym: code,
+    teamName: `Team ${Math.floor(i / 2) + 1}`,
+    teamColour: SESSION_DRIVERS.drivers[i % 2].teamColour,
+    countryCode: 'GBR',
+}));
+const GRID_LAPS = GRID_DRIVERS.flatMap(({ driverNumber }) =>
+    Array.from({ length: 50 }, (_, i) => ({
+        ...LAPS[0],
+        driverNumber,
+        lapNumber: i + 1,
+        lapDuration: 82 + driverNumber * 0.1 + Math.sin(i) * 0.4 + (i === 20 ? 21 : 0),
+        dateStart: new Date(Date.UTC(2025, 2, 16, 4, i)).toISOString(),
+    })),
+);
+
 export const USER_PROFILE = {
     authSubId: E2E_SUB,
     email: E2E_EMAIL,
@@ -145,6 +170,10 @@ export const USER_PROFILE = {
 function answerFor(path: string): unknown {
     if (path.endsWith('/analysis/drivers')) return DRIVERS;
     if (path.endsWith('/analysis/sessions')) return SESSIONS;
+    if (path.endsWith(`/analysis/sessions/${FULL_GRID_SESSION}/drivers`)) {
+        return { sessionKey: FULL_GRID_SESSION, year: 2025, drivers: GRID_DRIVERS };
+    }
+    if (path.endsWith(`/analysis/session/${FULL_GRID_SESSION}/laps`)) return GRID_LAPS;
     if (/\/analysis\/sessions\/\d+\/drivers$/.test(path)) return SESSION_DRIVERS;
     if (/\/analysis\/session\/\d+\/laps$/.test(path)) return [...LAPS, ...LAPS_NOR];
     const stats = /\/analysis\/drivers\/(\d+)\/stats$/.exec(path);
@@ -166,10 +195,17 @@ function answerFor(path: string): unknown {
  * A table rather than a route per endpoint: an unmatched call gets the 404
  * below and fails the test loudly, instead of hanging until the test times out
  * with no indication of which request was missing.
+ *
+ * At once, or as late as the page asks (e2e/stand-ins/hold.ts).
  */
 export function answerApi(request: IncomingMessage, response: ServerResponse): void {
     const path = new URL(request.url ?? '/', 'http://127.0.0.1').pathname;
     const body = answerFor(path);
-    response.writeHead(body === null ? 404 : 200, { 'content-type': 'application/json' });
-    response.end(JSON.stringify(body ?? { error: `no e2e stand-in for ${path}` }));
+    setTimeout(
+        () => {
+            response.writeHead(body === null ? 404 : 200, { 'content-type': 'application/json' });
+            response.end(JSON.stringify(body ?? { error: `no e2e stand-in for ${path}` }));
+        },
+        heldFor(request, 'api'),
+    );
 }

@@ -32,6 +32,10 @@ describe('surfaces over the page', () => {
 
         expect(await backgroundOpacity(dialog)).toBe(1);
 
+        // Where it comes to rest: it rises into place.
+        await expect
+            .poll(() => page.evaluate<number>('return document.getAnimations().length'))
+            .toBe(0);
         const viewport = await page.viewportSize();
         const box = await dialog.boundingBox();
         if (platform === 'mobile') {

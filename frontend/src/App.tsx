@@ -19,7 +19,7 @@ import { broadcastTheme } from './theme/theme';
 // --- DEFERRED AUTHENTICATED CODE ---
 // None of this can render before login, yet all of it used to ship in the one
 // chunk the public Landing page downloads: d3, the canvas trace, the lap and
-// radar charts, Autocomplete/Dialog/Slider/Snackbar, and the STOMP + SockJS
+// comparison charts, Autocomplete/Dialog/Slider/Snackbar, and the STOMP + SockJS
 // stack. Splitting it out is purely a matter of importing it dynamically —
 // Vite/rolldown already chunks on dynamic import().
 //

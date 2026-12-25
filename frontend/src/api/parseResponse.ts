@@ -9,7 +9,7 @@ const log = createLogger('api');
  * Distinct from a transport failure: this means the backend contract has moved,
  * and it should be loud. Previously such a change passed `tsc -b`, passed every
  * test (they mock the API), and surfaced only in production as NaN coordinates
- * on the canvas or an empty radar.
+ * on the canvas or an empty chart.
  */
 export class SchemaMismatchError extends Error {
     readonly context: string;

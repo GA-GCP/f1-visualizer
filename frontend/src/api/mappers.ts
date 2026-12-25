@@ -3,7 +3,7 @@ import type { DriverProfile, RaceEntryRoster, SessionDriverEntry } from './schem
 /** Placeholder attributes for drivers that come from a session roster.
  *
  *  The roster carries identity and livery, not performance attributes; the
- *  radar's five axes are only populated by /analysis/drivers/:id/stats. These
+ *  five scores are only populated by /analysis/drivers/:id/stats. These
  *  neutral values keep the type satisfied without implying real measurements.
  */
 const UNRATED_STATS: DriverProfile['stats'] = {

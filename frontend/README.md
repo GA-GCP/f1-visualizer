@@ -234,7 +234,7 @@ per frame — React owns the surrounding UI, and the render loop owns the pixels
 pnpm test:ci
 ```
 
-59 test files, 385 tests. The suite covers components with React Testing Library, custom hooks
+59 test files, 406 tests. The suite covers components with React Testing Library, custom hooks
 via `renderHook`, pure utilities, the Axios and STOMP clients, and the Auth0 interceptors.
 
 **Property-based tests.** `parsePacketBatch`, which every STOMP message body passes through, is
@@ -243,7 +243,9 @@ generated inputs per run: any string, any JSON, valid packets mixed with broken 
 carrying fields the schema does not declare. The parser must return only schema-valid packets,
 keep the valid ones in order, report every entry it drops, and throw nothing but the
 `SyntaxError` the hooks catch. A failure prints the smallest input that breaks the property and
-the seed that reproduces it.
+the seed that reproduces it. `createProjection` is checked the same way: whatever shape the track
+is, both axes share one scale, so a circuit is never stretched.
+
 `pnpm test:coverage` runs the same suite instrumented and fails below 89% statements, 76% branches,
 77% functions and 89% lines — the thresholds in `vite.config.ts`, which the PR check enforces.
 
@@ -258,21 +260,23 @@ If a baseline needs to change because the rendering intentionally changed, delet
 PNG and re-run the suite to regenerate it. Review the regenerated image before committing; an
 accidentally accepted baseline silently disables the check.
 
-**End-to-end.** `pnpm test:e2e` builds the bundle with `--mode e2e` and runs eight tests against
+**End-to-end.** `pnpm test:e2e` builds the bundle with `--mode e2e` and runs 14 tests against
 it under Vitest (`vitest.e2e.config.ts`), driving Chrome through Selenium WebDriver: once on a
 desktop and once on a Pixel 7 in Chrome's mobile emulation. They cover the real Auth0 redirect
 handshake, the SPA fallback for a deep link, a sign-in button shown whole and clear of the footer
 on short pages (a phone held sideways among them), a live circuit trace fed by real STOMP frames,
-canvas re-scaling on a viewport change, and axe accessibility scans of the landing page and the
-authenticated shell. It is the only layer that exercises the redirect, real STOMP frames and a
-real canvas resize.
+canvas re-scaling on a viewport change, page transitions, the app bar's fit, the opacity of dialogs
+and menus as Chrome paints them, the scrollbar track, and axe accessibility scans of the landing
+page and the authenticated shell. It is the only layer that exercises the redirect, real STOMP
+frames and a real canvas resize.
 
 Nothing is intercepted inside the browser. `e2e/servers.ts` starts, once for the run, `vite
 preview` on `127.0.0.1:4173`, with the REST API and a STOMP broker answered on the same origin
 (`e2e/stand-ins/`), and an Auth0 tenant on `127.0.0.1:4174` over HTTPS. Chrome is told to resolve
 `auth.e2e.test` to that tenant and to accept its certificate, made for the run, by its public key
 alone. Each test file opens one Chrome, cleared for each test, and a failed test leaves a picture
-of its page in `e2e-results/`. On the PR check the runner image's own Chrome is used; elsewhere it
+of its page in `e2e-results/`, with a log of the page loads, API calls and console errors that led
+there. On the PR check the runner image's own Chrome is used; elsewhere it
 is the Google Chrome installed on the machine (or the binary `F1V_CHROME_PATH` names), driven by
 the matching chromedriver that `pnpm e2e:chrome` fetches. No browser is ever downloaded; after
 Chrome updates to a new major version, run `pnpm e2e:chrome` once more.

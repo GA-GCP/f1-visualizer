@@ -91,6 +91,18 @@ describe('CircuitTrace', () => {
         z: 0,
     };
 
+    /** Enough of a lap for the camera to frame: an oval, all the way round. */
+    const lap = (driverNumber = 1, points = 40): LocationPacket[] =>
+        Array.from({ length: points }, (_, i) => {
+            const t = (i / points) * Math.PI * 2;
+            return {
+                ...mockLocation,
+                driver_number: driverNumber,
+                x: 1000 * Math.cos(t),
+                y: 600 * Math.sin(t),
+            };
+        });
+
     beforeEach(() => {
         vi.clearAllMocks();
 
@@ -153,9 +165,7 @@ describe('CircuitTrace', () => {
     });
 
     it('draws selected driver trace using their team color', async () => {
-        const location1: LocationPacket = { ...mockLocation, x: 100, y: 200 };
-        const location2: LocationPacket = { ...mockLocation, x: 150, y: 250 };
-        const queueRef = makeQueueRef([location1, location2]);
+        const queueRef = makeQueueRef(lap());
 
         render(
             <CircuitTrace
@@ -176,26 +186,7 @@ describe('CircuitTrace', () => {
     });
 
     it('draws ghost traces for non-selected drivers', async () => {
-        const otherDriverLocation: LocationPacket = {
-            ...mockLocation,
-            driver_number: 44,
-            x: 300,
-            y: 400,
-        };
-        const otherDriverLocation2: LocationPacket = {
-            ...mockLocation,
-            driver_number: 44,
-            x: 350,
-            y: 450,
-        };
-        const location2: LocationPacket = { ...mockLocation, x: 150, y: 250 };
-
-        const queueRef = makeQueueRef([
-            mockLocation,
-            location2,
-            otherDriverLocation,
-            otherDriverLocation2,
-        ]);
+        const queueRef = makeQueueRef([...lap(), ...lap(44)]);
 
         render(
             <CircuitTrace
@@ -285,8 +276,8 @@ describe('CircuitTrace', () => {
         expect(screen.getByText(/2024 Bahrain Grand Prix VER/)).toBeInTheDocument();
     });
 
-    it('renders no overlay when session is active and loaded', () => {
-        const queueRef = makeQueueRef();
+    it('renders no overlay when session is active and loaded', async () => {
+        const queueRef = makeQueueRef(lap());
         render(
             <CircuitTrace
                 locationQueueRef={queueRef}
@@ -300,12 +291,14 @@ describe('CircuitTrace', () => {
             />,
         );
 
+        await waitFor(() => {
+            expect(screen.queryByTestId('loading-overlay')).not.toBeInTheDocument();
+        });
         expect(screen.queryByTestId('idle-overlay')).not.toBeInTheDocument();
-        expect(screen.queryByTestId('loading-overlay')).not.toBeInTheDocument();
     });
 
-    it('displays race info text after successful load', () => {
-        const queueRef = makeQueueRef();
+    it('displays race info text after successful load', async () => {
+        const queueRef = makeQueueRef(lap());
         render(
             <CircuitTrace
                 locationQueueRef={queueRef}
@@ -319,7 +312,91 @@ describe('CircuitTrace', () => {
             />,
         );
 
-        expect(screen.getByText('2024 | BAHRAIN GRAND PRIX')).toBeInTheDocument();
+        expect(await screen.findByText('2024 | BAHRAIN GRAND PRIX')).toBeInTheDocument();
+    });
+
+    describe('camera', () => {
+        const meta = { year: 2024, meetingName: 'Bahrain Grand Prix' };
+        const trace = (queueRef: React.RefObject<LocationPacket[]>, resetKey = 0) => (
+            <CircuitTrace
+                locationQueueRef={queueRef}
+                selectedDriver={mockDriver}
+                sessionKey={SESSION_KEY}
+                resetKey={resetKey}
+                isSessionActive={true}
+                isInitializing={false}
+                sessionMeta={meta}
+                driverCode="VER"
+            />
+        );
+        const paints = () => (mockCtx.clearRect as ReturnType<typeof vi.fn>).mock.calls.length;
+
+        it('keeps the loading overlay, and draws nothing, until the circuit has a shape', async () => {
+            // The first points are a straight line, whatever the circuit: drawn,
+            // they were a corner-to-corner diagonal that rescaled as more came.
+            const straight = Array.from({ length: 60 }, (_, i) => ({
+                ...mockLocation,
+                x: i * 10,
+                y: i * 0.5,
+            }));
+            const queueRef = makeQueueRef(straight);
+            render(trace(queueRef));
+
+            await letFramesRun(60);
+            expect(queueRef.current).toHaveLength(0);
+            expect(screen.getByTestId('loading-overlay')).toBeInTheDocument();
+            expect(mockCtx.stroke).not.toHaveBeenCalled();
+            expect(mockCtx.arc).not.toHaveBeenCalled();
+
+            // The track turns.
+            queueRef.current.push({ ...mockLocation, x: 600, y: 300 });
+            await waitFor(() => {
+                expect(screen.queryByTestId('loading-overlay')).not.toBeInTheDocument();
+            });
+            expect(mockCtx.stroke).toHaveBeenCalled();
+        });
+
+        it('frames on another car when the selected one is parked', async () => {
+            // A retired driver never moves, so waiting for theirs alone would
+            // hold the overlay over a race in progress.
+            const parked = Array.from({ length: 40 }, () => mockLocation);
+            render(trace(makeQueueRef([...parked, ...lap(44)])));
+
+            await waitFor(() => {
+                expect(screen.queryByTestId('loading-overlay')).not.toBeInTheDocument();
+            });
+            expect(mockCtx.stroke).toHaveBeenCalled();
+        });
+
+        it('holds its frame through a seek, which is on the same circuit', async () => {
+            const queueRef = makeQueueRef(lap());
+            const { rerender } = render(trace(queueRef));
+            await waitFor(() => expect(mockCtx.stroke).toHaveBeenCalled());
+
+            rerender(trace(queueRef, 1));
+            await letFramesRun(60);
+            (mockCtx.stroke as ReturnType<typeof vi.fn>).mockClear();
+            queueRef.current.push(...lap().slice(0, 2));
+
+            await waitFor(() => expect(mockCtx.stroke).toHaveBeenCalled());
+            expect(screen.queryByTestId('loading-overlay')).not.toBeInTheDocument();
+        });
+
+        it('eases to a wider circuit over several frames, then stops painting', async () => {
+            const queueRef = makeQueueRef(lap());
+            render(trace(queueRef));
+            await waitFor(() => expect(mockCtx.stroke).toHaveBeenCalled());
+            await letFramesRun(60);
+
+            const before = paints();
+            queueRef.current.push({ ...mockLocation, x: 3000, y: 0 });
+            await waitFor(() => expect(paints()).toBeGreaterThan(before + 3));
+
+            await letFramesRun(1200);
+            const settled = paints();
+            await letFramesRun(100);
+            expect(paints()).toBe(settled);
+        });
     });
 
     describe('render-loop economy', () => {

@@ -352,7 +352,12 @@ const LapTimeChart: React.FC<LapTimeChartProps> = ({
                     mb: 1.5,
                 }}
             >
-                <Typography id={headingId} variant="h6" component="h2" color="primary">
+                <Typography
+                    id={headingId}
+                    variant="h6"
+                    component="h2"
+                    sx={{ color: 'primary.light' }}
+                >
                     {title ?? 'LAP TIME PROGRESSION'}
                 </Typography>
                 {fastest && (

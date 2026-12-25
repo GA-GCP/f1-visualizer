@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { arch, env, platform } from 'node:process';
-import { Browser, Builder, type WebDriver } from 'selenium-webdriver';
+import { Browser, Builder, logging, type WebDriver } from 'selenium-webdriver';
 // Node runs this file as it is, and selenium-webdriver has no exports map, so
 // Node finds its subpaths only by their file names.
 // eslint-disable-next-line import-x/extensions
@@ -109,6 +109,12 @@ export function chromeOptions(): Options {
         '--hide-scrollbars',
     );
     if (platform === 'linux') options.addArguments('--no-sandbox');
+    // Page loads, requests and console errors, kept by chromedriver outside the
+    // page and read only when a test fails (e2e/history.ts).
+    const logs = new logging.Preferences();
+    logs.setLevel(logging.Type.PERFORMANCE, logging.Level.ALL);
+    logs.setLevel(logging.Type.BROWSER, logging.Level.ALL);
+    options.setLoggingPrefs(logs);
     return options;
 }
 

@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inject, test as base } from 'vitest';
 import { asPlatform, AUTH0_DOMAIN, openBrowser, platform } from './browser';
+import { forgetHistory, writeHistory } from './history';
 import { Page, WEB } from './page';
 import type { WebDriver } from 'selenium-webdriver';
 import type { Driver as ChromeDriver } from 'selenium-webdriver/chrome';
@@ -11,8 +12,8 @@ export { expect } from './expect';
 export { Locator, Page, WEB, type Text } from './page';
 
 /**
- * Where a failed test leaves a picture of its page, named for its platform and
- * itself: frontend/e2e-results, which git ignores and the PR check uploads.
+ * Where a failed test leaves a picture of its page and a log of what the page
+ * did (e2e/history.ts), named for its platform and itself: frontend/e2e-results, which git ignores and the PR check uploads.
  */
 const RESULTS = fileURLToPath(new URL('../e2e-results/', import.meta.url));
 
@@ -44,6 +45,7 @@ async function cleared(driver: WebDriver): Promise<void> {
         });
     }
     await asPlatform(driver);
+    await forgetHistory(driver);
 }
 
 /**
@@ -81,7 +83,8 @@ class FileChrome {
 
 /**
  * Each test's page, in the file's own Chrome, cleared for the test. A test that
- * fails leaves a picture of where its page was in e2e-results/.
+ * fails leaves a picture of where its page was, and how it got there, in
+ * e2e-results/.
  */
 export const test = base.extend<{
     $test: { page: Page };
@@ -106,6 +109,7 @@ export const test = base.extend<{
         onTestFailed(async () => {
             const name = `${platform}-${task.name}`.replace(/[^a-z0-9]+/gi, '-').toLowerCase();
             await page.screenshot(join(RESULTS, `${name}.png`)).catch(() => undefined);
+            await writeHistory(page.driver, join(RESULTS, `${name}.log`)).catch(() => undefined);
         });
         await provide(page);
     },

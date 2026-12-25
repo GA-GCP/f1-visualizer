@@ -22,7 +22,11 @@ export const CANVAS_BG = '#121212';
 export const PAPER_BG = '#1e1e1e';
 export const PAPER_BG_RAISED = '#1a1a1a';
 export const APP_BG = '#101010';
+/** Menus, popups and dialogs: opaque, and lighter than any panel under them. */
+export const OVERLAY_BG = '#2e2e2e';
 export const BORDER_SUBTLE = '#333';
+/** The page scrollbar's thumb: 3.7:1 on its track, which is PAPER_BG. */
+export const SCROLLBAR_THUMB = '#777777';
 
 // ── Text ──
 /** 4.6:1 on CANVAS_BG — the floor for anything that is real copy. */

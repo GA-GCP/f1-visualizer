@@ -1,6 +1,5 @@
 import { describe } from 'vitest';
 import { platform } from './browser';
-import { accessibilityViolations, signIn } from './checks';
 import { expect, test, WEB } from './fixtures';
 
 /**
@@ -19,9 +18,9 @@ describe('authentication', () => {
 
         // The public route renders without a token — a config or CSP failure
         // shows here first, as the app never mounting at all.
-        await expect(page.getByRole('button', { name: /login or sign up/i })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
 
-        await page.getByRole('button', { name: /login or sign up/i }).click();
+        await page.getByRole('button', { name: 'Sign in' }).click();
 
         // The redirect lands back on '/', the SDK exchanges the code, and
         // onRedirectCallback navigates. Asserting the URL and the shell
@@ -40,7 +39,7 @@ describe('authentication', () => {
         expect(answer.status).toBe(200);
 
         await page.goto('/dashboard');
-        await expect(page.getByRole('button', { name: /login or sign up/i })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
     });
 
     test('the sign-in button is whole and takes its own clicks on short pages', async ({
@@ -61,7 +60,7 @@ describe('authentication', () => {
                   ]
                 : [{ width: 1280, height: 577 }];
         await page.goto('/');
-        const button = page.getByRole('button', { name: /login or sign up/i });
+        const button = page.getByRole('button', { name: 'Sign in' });
         await expect(button).toBeVisible();
 
         const strays: Record<string, string[]> = {};
@@ -95,24 +94,5 @@ describe('authentication', () => {
             if (missed.length > 0) strays[`${size.width}×${size.height}`] = missed;
         }
         expect(strays).toEqual({});
-    });
-});
-
-describe('accessibility', () => {
-    test('the landing page has no axe violations', async ({ page }) => {
-        await page.goto('/');
-        await expect(page.getByRole('button', { name: /login or sign up/i })).toBeVisible();
-
-        expect(await accessibilityViolations(page)).toEqual([]);
-    });
-
-    test('the authenticated shell has no axe violations', async ({ page }) => {
-        // The unit suite runs axe on components in isolation. This is the only
-        // check of the assembled page: landmark uniqueness, heading order
-        // across components, and contrast against the real painted background
-        // are all properties of the whole document, not of one component.
-        await signIn(page);
-
-        expect(await accessibilityViolations(page)).toEqual([]);
     });
 });

@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { describe } from 'vitest';
-import { signIn } from './checks';
+import { signIn, startSimulation } from './checks';
 import { expect, type Page, platform, test } from './fixtures';
 import { sleep } from './page';
 
@@ -41,9 +41,7 @@ async function shot(page: Page, name: string, focusOn = ''): Promise<void> {
 /** Signs in on the live console and starts the fixture simulation streaming. */
 async function streaming(page: Page): Promise<void> {
     await signIn(page);
-    await page.getByLabel(/select grand prix/i).click();
-    await page.getByRole('option').first().click();
-    await page.getByRole('button', { name: /start simulation/i }).click();
+    await startSimulation(page);
     // The stand-in replays a 240-point circuit at ~40 Hz; one full lap is six
     // seconds, so wait for the oval to close before framing it.
     await sleep(7_000);
@@ -66,7 +64,7 @@ describe('screenshots', () => {
     test.runIf(desktop)('landing page', async ({ page }) => {
         await page.setViewportSize(DESKTOP);
         await page.goto('/');
-        await expect(page.getByRole('button', { name: /login or sign up/i })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
         // The title reveal and the CTA glow finish within about three seconds.
         await sleep(3_500);
         await shot(page, 'landing');
@@ -92,7 +90,7 @@ describe('screenshots', () => {
             .getByRole('link', { name: /data vault|historical/i })
             .first()
             .click();
-        await page.getByLabel(/target grand prix/i).click();
+        await page.getByLabel('Session').click();
         await page.getByRole('option').first().click();
         await expect(page.getByRole('heading', { name: /lap times/i })).toBeVisible({
             timeout: 15_000,
@@ -112,7 +110,7 @@ describe('screenshots', () => {
         await page.getByRole('option', { name: /verstappen/i }).click();
         await page.getByLabel(/driver b/i).click();
         await page.getByRole('option', { name: /norris/i }).click();
-        await expect(page.getByText(/attribute mapping/i)).toBeVisible({ timeout: 15_000 });
+        await expect(page.getByText('Driver attributes')).toBeVisible({ timeout: 15_000 });
         // The stat bars animate in with Framer Motion.
         await sleep(2_500);
         await shot(page, 'head-to-head');

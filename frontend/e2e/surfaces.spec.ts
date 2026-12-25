@@ -45,7 +45,7 @@ describe('surfaces over the page', () => {
 
     test('a list of options hides what it opens over', async ({ page }) => {
         await signIn(page);
-        await page.getByLabel(/select grand prix/i).click();
+        await page.getByLabel('Session').click();
         await expect(page.getByRole('option').first()).toBeVisible();
 
         expect(await backgroundOpacity(page.locator('.MuiAutocomplete-paper'))).toBe(1);

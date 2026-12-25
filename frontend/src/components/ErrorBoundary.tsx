@@ -1,3 +1,4 @@
+import ErrorOutlineIcon from '@mui/icons-material/ErrorOutlineOutlined';
 import { Box, Typography, Button, Stack } from '@mui/material';
 import { m } from 'framer-motion';
 import React from 'react';
@@ -113,26 +114,27 @@ class ErrorBoundary extends React.Component<React.PropsWithChildren, ErrorBounda
                         animate={{ opacity: 1, scale: 1 }}
                         transition={{ duration: 0.3 }}
                     >
-                        <Typography variant="h4" color="error" sx={{ mb: 2, fontWeight: 'bold' }}>
-                            SYSTEM FAULT DETECTED
+                        <ErrorOutlineIcon color="error" fontSize="large" aria-hidden="true" />
+                        <Typography variant="h5" component="h1" sx={{ mb: 2 }}>
+                            This page stopped working
                         </Typography>
                         {isAutoRetrying ? (
                             <m.div
                                 animate={{ opacity: [0.3, 1, 0.3] }}
                                 transition={{ repeat: Infinity, duration: 1.5 }}
                             >
-                                <Typography variant="body1" color="text.secondary" sx={{ mb: 1 }}>
-                                    {`Attempting automatic recovery... (${this.state.retryCount + 1}/${MAX_AUTO_RETRIES})`}
+                                <Typography variant="body1" color="textSecondary" sx={{ mb: 1 }}>
+                                    {`Trying again (${this.state.retryCount + 1}/${MAX_AUTO_RETRIES})`}
                                 </Typography>
                             </m.div>
                         ) : (
-                            <Typography variant="body1" color="text.secondary" sx={{ mb: 1 }}>
-                                An unexpected rendering error has occurred.
+                            <Typography variant="body1" color="textSecondary" sx={{ mb: 1 }}>
+                                Trying again did not help. Reloading the app may.
                             </Typography>
                         )}
                         <Typography
                             variant="caption"
-                            color="text.secondary"
+                            color="textSecondary"
                             sx={{ mb: 3, fontFamily: 'monospace' }}
                         >
                             {this.state.error?.message}
@@ -144,19 +146,15 @@ class ErrorBoundary extends React.Component<React.PropsWithChildren, ErrorBounda
                                 spacing={2}
                                 sx={{ justifyContent: 'center', mt: 2 }}
                             >
-                                <Button
-                                    variant="contained"
-                                    color="error"
-                                    onClick={this.handleRetry}
-                                >
-                                    RETRY
+                                <Button variant="contained" onClick={this.handleRetry}>
+                                    Retry
                                 </Button>
                                 <Button
                                     variant="outlined"
-                                    color="error"
+                                    color="inherit"
                                     onClick={this.handleReload}
                                 >
-                                    RELOAD APPLICATION
+                                    Reload the app
                                 </Button>
                             </Stack>
                         )}

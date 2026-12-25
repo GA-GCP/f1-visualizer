@@ -2,6 +2,7 @@ import { useAuth0 } from '@auth0/auth0-react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { FOOTER_NOTE } from '../../components/ui/footerNote';
 import { renderWithProviders } from '../../test/renderWithProviders';
 import Landing from '../Landing';
 
@@ -45,14 +46,14 @@ describe('Landing', () => {
         renderWithProviders(<Landing />);
 
         expect(
-            screen.getByText('REAL-TIME TELEMETRY // HISTORICAL ANALYSIS // DRIVER COMPARISON'),
+            screen.getByText('Real-time telemetry, historical analysis and driver comparison'),
         ).toBeInTheDocument();
     });
 
-    it('renders the login button', () => {
+    it('renders the sign-in button', () => {
         renderWithProviders(<Landing />);
 
-        expect(screen.getByText('Login or Sign Up For An Account')).toBeInTheDocument();
+        expect(screen.getByText('Sign in')).toBeInTheDocument();
     });
 
     it('carries a deep link through the login round trip', () => {
@@ -70,7 +71,7 @@ describe('Landing', () => {
             </MemoryRouter>,
         );
 
-        fireEvent.click(screen.getByRole('button', { name: /login or sign up/i }));
+        fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
 
         expect(mockLoginWithRedirect).toHaveBeenCalledWith({
             appState: { returnTo: '/historical?session=9001' },
@@ -80,15 +81,15 @@ describe('Landing', () => {
     it('asks for no particular destination when there is no deep link', () => {
         renderWithProviders(<Landing />);
 
-        fireEvent.click(screen.getByRole('button', { name: /login or sign up/i }));
+        fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
 
         expect(mockLoginWithRedirect).toHaveBeenCalledWith(undefined);
     });
 
-    it('calls loginWithRedirect when the login button is clicked', () => {
+    it('calls loginWithRedirect when the sign-in button is clicked', () => {
         renderWithProviders(<Landing />);
 
-        fireEvent.click(screen.getByText('Login or Sign Up For An Account'));
+        fireEvent.click(screen.getByText('Sign in'));
 
         expect(mockLoginWithRedirect).toHaveBeenCalledTimes(1);
     });
@@ -96,7 +97,7 @@ describe('Landing', () => {
     it('renders the footer text', () => {
         renderWithProviders(<Landing />);
 
-        expect(screen.getByText('UNOFFICIAL TELEMETRY TOOL // F1 23-25')).toBeInTheDocument();
+        expect(screen.getByText(FOOTER_NOTE)).toBeInTheDocument();
     });
 
     it('renders SplashBackground and SplashCircuit sub-components', () => {

@@ -20,7 +20,7 @@ describe('ErrorBoundary', () => {
             </ErrorBoundary>,
         );
 
-        expect(screen.getByText('SYSTEM FAULT DETECTED')).toBeInTheDocument();
+        expect(screen.getByText('This page stopped working')).toBeInTheDocument();
         expect(screen.getByText('Test Explosion')).toBeInTheDocument();
 
         consoleSpy.mockRestore();
@@ -34,6 +34,6 @@ describe('ErrorBoundary', () => {
         );
 
         expect(screen.getByText('All systems nominal')).toBeInTheDocument();
-        expect(screen.queryByText('SYSTEM FAULT DETECTED')).not.toBeInTheDocument();
+        expect(screen.queryByText('This page stopped working')).not.toBeInTheDocument();
     });
 });

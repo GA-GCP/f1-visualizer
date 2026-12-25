@@ -1,7 +1,13 @@
 import { Box, Button, Typography } from '@mui/material';
 import { m } from 'framer-motion';
 import React, { useCallback, useState } from 'react';
-import { FONT_FAMILY } from '../../theme/tokens';
+import {
+    FONT_FAMILY,
+    FONT_SIZE,
+    FONT_WEIGHT,
+    LETTER_SPACING,
+    wordmarkLetterColour,
+} from '../../theme/tokens';
 import SplashBackground from './SplashBackground';
 import SplashCircuit from './SplashCircuit';
 import { rememberSplashSkip } from './splashPreference';
@@ -88,56 +94,56 @@ const SplashScreen: React.FC<SplashScreenProps> = ({ onComplete, readiness, fail
                 }}
             >
                 {/* Title text reveal */}
-                <m.div
-                    variants={letterContainerVariants}
-                    initial="hidden"
-                    animate="visible"
-                    onAnimationComplete={() => setRevealed(true)}
-                    style={{
-                        display: 'flex',
-                        justifyContent: 'center',
-                        flexWrap: 'wrap',
-                    }}
+                <Box
+                    sx={{ fontSize: { xs: FONT_SIZE.xxl, sm: FONT_SIZE.display }, lineHeight: 1.2 }}
                 >
-                    {LETTERS.map((letter, i) => {
-                        // Per-letter color ramp (white → light gray) replaces
-                        // the old per-span background-clip gradient that caused
-                        // visible seam lines between italic glyphs.
-                        const t = LETTERS.length > 1 ? i / (LETTERS.length - 1) : 0;
-                        const gray = Math.round(255 - t * 100); // 255 → 155
-                        return (
-                            <m.span
-                                key={i}
-                                variants={letterVariants}
-                                style={{
-                                    display: 'inline-block',
-                                    fontFamily: FONT_FAMILY,
-                                    fontWeight: 900,
-                                    fontStyle: 'italic',
-                                    fontSize: 'clamp(2rem, 5vw, 4rem)',
-                                    letterSpacing: '-0.02em',
-                                    color: `rgb(${gray}, ${gray}, ${gray})`,
-                                    minWidth: letter === ' ' ? '0.3em' : undefined,
-                                    // No inline `willChange`. framer sets
-                                    // will-change for the properties it is
-                                    // animating and clears it when idle;
-                                    // hard-coding it here made all 13 glyphs
-                                    // permanently promoted compositing layers,
-                                    // for the life of the page.
-                                    //
-                                    // The finished variant also leaves
-                                    // `filter: blur(0px)`, which is a no-op
-                                    // visually but still keeps a filter region
-                                    // alive per layer, so it is cleared once
-                                    // the reveal has run.
-                                    ...(revealed ? { filter: 'none', willChange: 'auto' } : null),
-                                }}
-                            >
-                                {letter}
-                            </m.span>
-                        );
-                    })}
-                </m.div>
+                    <m.div
+                        variants={letterContainerVariants}
+                        initial="hidden"
+                        animate="visible"
+                        onAnimationComplete={() => setRevealed(true)}
+                        style={{
+                            display: 'flex',
+                            justifyContent: 'center',
+                            flexWrap: 'wrap',
+                        }}
+                    >
+                        {LETTERS.map((letter, i) => {
+                            return (
+                                <m.span
+                                    key={i}
+                                    variants={letterVariants}
+                                    style={{
+                                        display: 'inline-block',
+                                        fontFamily: FONT_FAMILY,
+                                        fontWeight: FONT_WEIGHT.strong,
+                                        fontStyle: 'italic',
+                                        letterSpacing: LETTER_SPACING.tight,
+                                        color: wordmarkLetterColour(i, LETTERS.length),
+                                        minWidth: letter === ' ' ? '0.3em' : undefined,
+                                        // No inline `willChange`. framer sets
+                                        // will-change for the properties it is
+                                        // animating and clears it when idle;
+                                        // hard-coding it here made all 13 glyphs
+                                        // permanently promoted compositing layers,
+                                        // for the life of the page.
+                                        //
+                                        // The finished variant also leaves
+                                        // `filter: blur(0px)`, which is a no-op
+                                        // visually but still keeps a filter region
+                                        // alive per layer, so it is cleared once
+                                        // the reveal has run.
+                                        ...(revealed
+                                            ? { filter: 'none', willChange: 'auto' }
+                                            : null),
+                                    }}
+                                >
+                                    {letter}
+                                </m.span>
+                            );
+                        })}
+                    </m.div>
+                </Box>
 
                 {/* Circuit animation */}
                 <SplashCircuit phase={phase} />
@@ -159,8 +165,7 @@ const SplashScreen: React.FC<SplashScreenProps> = ({ onComplete, readiness, fail
                         bottom: 136,
                         left: '50%',
                         transform: 'translateX(-50%)',
-                        color: 'warning.light',
-                        letterSpacing: '0.1em',
+                        color: 'warning.main',
                         textAlign: 'center',
                         px: 2,
                     }}
@@ -176,10 +181,8 @@ const SplashScreen: React.FC<SplashScreenProps> = ({ onComplete, readiness, fail
                     position: 'absolute',
                     bottom: 32,
                     right: 32,
-                    color: 'rgba(255,255,255,0.5)',
-                    letterSpacing: '0.2em',
-                    fontSize: '0.7rem',
-                    '&:hover': { color: '#fff' },
+                    color: 'text.secondary',
+                    '&:hover': { color: 'text.primary' },
                 }}
             >
                 Skip intro

@@ -1,7 +1,7 @@
 import { Box } from '@mui/material';
 import { m, useMotionValue, animate, useMotionValueEvent, useReducedMotion } from 'framer-motion';
 import React, { useRef, useState, useEffect } from 'react';
-import { BRAND_RED } from '../../theme/tokens';
+import { BRAND_RED, BRAND_TINT_STRONG, TEXT_PRIMARY, WASH } from '../../theme/tokens';
 import type { SplashPhase } from './useSplashSequence';
 
 /**
@@ -144,7 +144,7 @@ const SplashCircuit: React.FC<SplashCircuitProps> = ({ phase, continuous, maxHei
                     <path
                         d={CIRCUIT_PATH}
                         fill="none"
-                        stroke="rgba(255,255,255,0.04)"
+                        stroke={WASH}
                         strokeWidth={8}
                         strokeLinecap="round"
                         strokeLinejoin="round"
@@ -172,7 +172,7 @@ const SplashCircuit: React.FC<SplashCircuitProps> = ({ phase, continuous, maxHei
                             delay: 0.4,
                             ease: [0.4, 0, 0.2, 1],
                         }}
-                        style={{ filter: 'drop-shadow(0 0 4px rgba(225,6,0,0.4))' }}
+                        style={{ filter: `drop-shadow(0 0 4px ${BRAND_TINT_STRONG})` }}
                     />
                 )}
 
@@ -189,7 +189,7 @@ const SplashCircuit: React.FC<SplashCircuitProps> = ({ phase, continuous, maxHei
                             pre-blurred radial gradient is a single paint and
                             costs nothing extra as the dot moves. */}
                         <m.circle cx={dotX} cy={dotY} r={13} fill="url(#f1v-dot-glow)" />
-                        <m.circle cx={dotX} cy={dotY} r={5} fill="#ffffff" />
+                        <m.circle cx={dotX} cy={dotY} r={5} fill={TEXT_PRIMARY} />
                     </m.g>
                 )}
             </svg>

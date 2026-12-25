@@ -5,7 +5,15 @@ import React from 'react';
 import { useLocation } from 'react-router-dom';
 import SplashBackground from '../components/splash/SplashBackground';
 import SplashCircuit from '../components/splash/SplashCircuit';
-import { BRAND_GRADIENT, FONT_FAMILY } from '../theme/tokens';
+import { FOOTER_NOTE } from '../components/ui/footerNote';
+import {
+    BRAND_GLOW,
+    FONT_FAMILY,
+    FONT_SIZE,
+    FONT_WEIGHT,
+    LETTER_SPACING,
+    wordmarkLetterColour,
+} from '../theme/tokens';
 
 // --- Per-letter stagger text reveal (adapted from SplashScreen) ---
 
@@ -95,57 +103,60 @@ const Landing: React.FC = () => {
                     role, so the document had no h1 and a screen reader spelled
                     it out one letter at a time. The container carries the name
                     and the level; the letters are decoration. */}
-                <m.div
-                    role="heading"
-                    aria-level={1}
-                    aria-label="F1 Visualizer"
-                    variants={letterContainerVariants}
-                    initial="hidden"
-                    animate="visible"
-                    onAnimationComplete={() => setRevealed(true)}
-                    style={{
-                        display: 'flex',
-                        justifyContent: 'center',
-                        flexWrap: 'wrap',
-                    }}
+                <Box
+                    sx={{ fontSize: { xs: FONT_SIZE.xxl, sm: FONT_SIZE.display }, lineHeight: 1.2 }}
                 >
-                    {LETTERS.map((letter, i) => {
-                        const t = LETTERS.length > 1 ? i / (LETTERS.length - 1) : 0;
-                        const gray = Math.round(255 - t * 100); // 255 → 155
-                        return (
-                            <m.span
-                                key={i}
-                                aria-hidden
-                                variants={letterVariants}
-                                style={{
-                                    display: 'inline-block',
-                                    fontFamily: FONT_FAMILY,
-                                    fontWeight: 900,
-                                    fontStyle: 'italic',
-                                    fontSize: 'clamp(2.5rem, 6vw, 5rem)',
-                                    letterSpacing: '-0.02em',
-                                    color: `rgb(${gray}, ${gray}, ${gray})`,
-                                    minWidth: letter === ' ' ? '0.3em' : undefined,
-                                    // No inline `willChange`. framer sets
-                                    // will-change for the properties it is
-                                    // animating and clears it when idle;
-                                    // hard-coding it here made all 13 glyphs
-                                    // permanently promoted compositing layers,
-                                    // for the life of the page.
-                                    //
-                                    // The finished variant also leaves
-                                    // `filter: blur(0px)`, which is a no-op
-                                    // visually but still keeps a filter region
-                                    // alive per layer, so it is cleared once
-                                    // the reveal has run.
-                                    ...(revealed ? { filter: 'none', willChange: 'auto' } : null),
-                                }}
-                            >
-                                {letter}
-                            </m.span>
-                        );
-                    })}
-                </m.div>
+                    <m.div
+                        role="heading"
+                        aria-level={1}
+                        aria-label="F1 Visualizer"
+                        variants={letterContainerVariants}
+                        initial="hidden"
+                        animate="visible"
+                        onAnimationComplete={() => setRevealed(true)}
+                        style={{
+                            display: 'flex',
+                            justifyContent: 'center',
+                            flexWrap: 'wrap',
+                        }}
+                    >
+                        {LETTERS.map((letter, i) => {
+                            return (
+                                <m.span
+                                    key={i}
+                                    aria-hidden
+                                    variants={letterVariants}
+                                    style={{
+                                        display: 'inline-block',
+                                        fontFamily: FONT_FAMILY,
+                                        fontWeight: FONT_WEIGHT.strong,
+                                        fontStyle: 'italic',
+                                        letterSpacing: LETTER_SPACING.tight,
+                                        color: wordmarkLetterColour(i, LETTERS.length),
+                                        minWidth: letter === ' ' ? '0.3em' : undefined,
+                                        // No inline `willChange`. framer sets
+                                        // will-change for the properties it is
+                                        // animating and clears it when idle;
+                                        // hard-coding it here made all 13 glyphs
+                                        // permanently promoted compositing layers,
+                                        // for the life of the page.
+                                        //
+                                        // The finished variant also leaves
+                                        // `filter: blur(0px)`, which is a no-op
+                                        // visually but still keeps a filter region
+                                        // alive per layer, so it is cleared once
+                                        // the reveal has run.
+                                        ...(revealed
+                                            ? { filter: 'none', willChange: 'auto' }
+                                            : null),
+                                    }}
+                                >
+                                    {letter}
+                                </m.span>
+                            );
+                        })}
+                    </m.div>
+                </Box>
 
                 {/* Tagline */}
                 <m.div
@@ -154,19 +165,10 @@ const Landing: React.FC = () => {
                     transition={{ duration: 0.5, delay: 1.5, ease: 'easeOut' }}
                 >
                     <Typography
-                        sx={{
-                            fontFamily: FONT_FAMILY,
-                            // The clamp minimum, not the preferred value, is what
-                            // renders on a phone: 1.2vw is 4.5px at 375px wide, so
-                            // this bottomed out at 8.8px.
-                            fontSize: 'clamp(0.75rem, 1.2vw, 0.9rem)',
-                            letterSpacing: '0.3em',
-                            color: 'rgba(255,255,255,0.6)',
-                            textTransform: 'uppercase',
-                            textAlign: 'center',
-                        }}
+                        color="textSecondary"
+                        sx={{ px: 2, textAlign: 'center', textWrap: 'balance' }}
                     >
-                        REAL-TIME TELEMETRY // HISTORICAL ANALYSIS // DRIVER COMPARISON
+                        Real-time telemetry, historical analysis and driver comparison
                     </Typography>
                 </m.div>
 
@@ -202,8 +204,7 @@ const Landing: React.FC = () => {
                             height: '200%',
                             top: '-50%',
                             left: '-20%',
-                            background:
-                                'radial-gradient(ellipse, rgba(225,6,0,0.15) 0%, transparent 70%)',
+                            background: BRAND_GLOW,
                             pointerEvents: 'none',
                             zIndex: -1,
                         }}
@@ -212,29 +213,11 @@ const Landing: React.FC = () => {
                     <m.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.97 }}>
                         <Button
                             variant="contained"
+                            size="large"
                             onClick={handleLogin}
-                            sx={{
-                                px: 5,
-                                py: 1.8,
-                                fontSize: '1rem',
-                                fontWeight: 700,
-                                fontFamily: FONT_FAMILY,
-                                letterSpacing: '0.1em',
-                                textTransform: 'uppercase',
-                                background: BRAND_GRADIENT,
-                                color: '#fff',
-                                border: '1px solid rgba(255,255,255,0.15)',
-                                borderRadius: 1,
-                                boxShadow: '0 0 20px rgba(225,6,0,0.3), 0 0 60px rgba(225,6,0,0.1)',
-                                transition: 'box-shadow 0.3s ease',
-                                '&:hover': {
-                                    background: 'linear-gradient(135deg, #ff1a1a 0%, #ff4040 100%)',
-                                    boxShadow:
-                                        '0 0 30px rgba(225,6,0,0.5), 0 0 80px rgba(225,6,0,0.2)',
-                                },
-                            }}
+                            sx={{ px: 5, py: 1.5 }}
                         >
-                            Login or Sign Up For An Account
+                            Sign in
                         </Button>
                     </m.div>
                 </m.div>
@@ -254,27 +237,21 @@ const Landing: React.FC = () => {
                 sx={{
                     position: 'absolute',
                     bottom: 32,
-                    left: '50%',
-                    transform: 'translateX(-50%)',
+                    left: 0,
+                    right: 0,
+                    px: 2,
+                    textAlign: 'center',
                     zIndex: 0,
                     pointerEvents: 'none',
                 }}
             >
                 <m.div
                     initial={{ opacity: 0 }}
-                    animate={{ opacity: 0.4 }}
+                    animate={{ opacity: 1 }}
                     transition={{ duration: 0.5, delay: 3.0 }}
                 >
-                    <Typography
-                        variant="caption"
-                        sx={{
-                            letterSpacing: '0.15em',
-                            color: 'rgba(255,255,255,0.6)',
-                            fontFamily: FONT_FAMILY,
-                            fontSize: '0.75rem',
-                        }}
-                    >
-                        UNOFFICIAL TELEMETRY TOOL // F1 23-25
+                    <Typography variant="caption" color="textDisabled">
+                        {FOOTER_NOTE}
                     </Typography>
                 </m.div>
             </Box>

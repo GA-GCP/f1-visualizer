@@ -60,6 +60,9 @@ describe('the live trace', () => {
                 timeout: 20_000,
             })
             .toBeGreaterThan(500);
+
+        // The feed's counters are for the development log, not for the page.
+        await expect(page.getByText(/PKT:|DRV:|BOUNDS:/)).toHaveCount(0);
     });
 
     test('re-scales the canvas when the viewport changes', async ({ page }) => {

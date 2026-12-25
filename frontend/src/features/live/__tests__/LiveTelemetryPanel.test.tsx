@@ -90,6 +90,16 @@ describe('LiveTelemetryPanel', () => {
         expect(metric('Gear')).toBe('7');
     });
 
+    it('keeps room for the readout before there is one, without showing it', () => {
+        renderPanel();
+        expect(screen.getByText('km/h')).not.toBeVisible();
+
+        act(() => emit(packet()));
+
+        expect(screen.getByText('km/h')).toBeVisible();
+        expect(screen.queryByText(/waiting for data/i)).not.toBeInTheDocument();
+    });
+
     it('wears the team colour only while a car is sending', () => {
         renderPanel();
         expect(screen.queryByTestId('team-edge')).not.toBeInTheDocument();
@@ -177,22 +187,26 @@ describe('LiveTelemetryPanel', () => {
         expect(onLapChange).toHaveBeenCalledTimes(3);
     });
 
-    it('shows the lap it is given, with a change of tyre', () => {
+    it.each([
+        ['with its tyre', 'MEDIUM', 'MEDIUM'],
+        // In one chip: with a second for the new tyre, a pit stop's took three
+        // rows on a phone and moved the numbers under them.
+        ['with a change of tyre', 'SOFT', 'SOFT → MEDIUM'],
+    ])('shows the lap it is given, %s', (_, prevCompound, label) => {
         renderPanel({
             currentLap: {
                 lapNumber: 2,
                 totalLaps: 57,
                 isPitOutLap: false,
                 compound: 'MEDIUM',
-                prevCompound: 'SOFT',
+                prevCompound,
                 isFormationLap: false,
             },
         });
         act(() => emit(packet()));
 
         expect(screen.getByText(/Lap 2/)).toHaveTextContent('Lap 2/57');
-        expect(screen.getByText('MEDIUM')).toBeInTheDocument();
-        expect(screen.getByText('SOFT → MEDIUM')).toBeInTheDocument();
+        expect(screen.getByText(/MEDIUM/)).toHaveTextContent(label);
     });
 
     it('clears the readout when another driver is selected', () => {

@@ -12,6 +12,8 @@ export const holdCookie = (what: Held) => `f1v-e2e-hold-${what}`;
 
 /** How long the page asks for `what` to be held back, in milliseconds. */
 export function heldFor(request: IncomingMessage, what: Held): number {
-    const held = new RegExp(`${holdCookie(what)}=(\\d+)`).exec(request.headers.cookie ?? '');
-    return held ? Number(held[1]) : 0;
+    const name = `${holdCookie(what)}=`;
+    const cookies = (request.headers.cookie ?? '').split('; ');
+    const held = cookies.find((cookie) => cookie.startsWith(name));
+    return Number(held?.slice(name.length) ?? 0);
 }

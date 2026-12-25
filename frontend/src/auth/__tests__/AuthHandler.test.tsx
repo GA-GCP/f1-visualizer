@@ -1,6 +1,6 @@
 import { useAuth0 } from '@auth0/auth0-react';
 import { render } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const mockGetAccessTokenSilently = vi.fn();

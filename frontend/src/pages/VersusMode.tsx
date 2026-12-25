@@ -2,7 +2,7 @@ import CompareArrowsRoundedIcon from '@mui/icons-material/CompareArrowsRounded';
 import { Box, Chip, Grid, Typography, Paper } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
 import React, { useCallback, useMemo } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router';
 import { queries } from '../api/queries';
 import ChartKey from '../components/charts/ChartKey';
 import DriverSelector from '../components/selectors/DriverSelector';

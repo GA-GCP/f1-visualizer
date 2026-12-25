@@ -1,7 +1,7 @@
 import { useAuth0 } from '@auth0/auth0-react';
 import axios from 'axios';
 import React, { useEffect } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation } from 'react-router';
 import { apiClient, setAuthHandlers } from '../api/apiClient';
 import { createLogger } from '../lib/logger';
 import { requireAccessToken } from './accessToken';

@@ -1,6 +1,6 @@
 import { useAuth0 } from '@auth0/auth0-react';
 import { render, screen, fireEvent } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { FOOTER_NOTE } from '../../components/ui/footerNote';
 import { renderWithProviders } from '../../test/renderWithProviders';

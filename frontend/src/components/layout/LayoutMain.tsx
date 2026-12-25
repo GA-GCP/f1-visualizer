@@ -15,7 +15,7 @@ import {
     useTheme,
 } from '@mui/material';
 import React, { Suspense, useRef, useState, ViewTransition } from 'react';
-import { Outlet, useLocation } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router';
 import { queryClient } from '../../api/queryClient';
 import { routeTransitionStyles } from '../../theme/routeTransition';
 import { FONT_WEIGHT, LETTER_SPACING, WORDMARK_GRADIENT } from '../../theme/tokens';

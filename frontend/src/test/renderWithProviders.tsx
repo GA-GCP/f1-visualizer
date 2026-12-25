@@ -2,7 +2,7 @@ import { ThemeProvider } from '@mui/material';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, type RenderOptions, type RenderResult } from '@testing-library/react';
 import { LazyMotion } from 'framer-motion';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import motionFeatures from '../motionFeatures';
 import { broadcastTheme } from '../theme/theme';
 import type { ReactElement, ReactNode } from 'react';

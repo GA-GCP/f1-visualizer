@@ -1,31 +1,16 @@
 import { screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { sendIngestionCommand } from '@/api/ingestionApi';
-import { fetchYears, fetchSessionsByYear, fetchSessionDrivers } from '@/api/referenceApi';
 import { deferred } from '@/test/deferred';
 import { renderWithProviders } from '@/test/renderWithProviders';
 import SessionControlPanel from '../selectors/SessionControlPanel';
 
-// 1. Mock BOTH API modules
 vi.mock('../../api/ingestionApi', () => ({
     sendIngestionCommand: vi.fn(),
 }));
 
-vi.mock('../../api/referenceApi', () => ({
-    fetchYears: vi.fn(),
-    fetchSessionsByYear: vi.fn(),
-    fetchSessionDrivers: vi.fn(),
-    fetchDrivers: vi.fn(),
-    fetchSessions: vi.fn(),
-    fetchSessionLaps: vi.fn(),
-    fetchDriverStats: vi.fn(),
-}));
-
 describe('SessionControlPanel', () => {
     const mockOnStreamStarted = vi.fn();
-
-    // Mock data
-    const mockYears = [2023];
     const mockSessions = [
         {
             sessionKey: 9165,
@@ -35,69 +20,50 @@ describe('SessionControlPanel', () => {
             countryName: 'Singapore',
         },
     ];
-    const mockRoster = {
-        sessionKey: 9165,
-        year: 2023,
-        drivers: [
-            {
-                driverNumber: 1,
-                broadcastName: 'M VERSTAPPEN',
-                nameAcronym: 'VER',
-                teamName: 'Red Bull Racing',
-                teamColour: '3671C6',
-                countryCode: 'NED',
-            },
-        ],
-    };
+
+    const renderPanel = (over: Partial<React.ComponentProps<typeof SessionControlPanel>> = {}) =>
+        renderWithProviders(
+            <SessionControlPanel
+                sessions={mockSessions}
+                value={mockSessions[0]}
+                onChange={vi.fn()}
+                onStreamStarted={mockOnStreamStarted}
+                {...over}
+            />,
+        );
 
     beforeEach(() => {
         vi.clearAllMocks();
-        vi.mocked(fetchYears).mockResolvedValue(mockYears);
-        vi.mocked(fetchSessionsByYear).mockResolvedValue(mockSessions);
-        vi.mocked(fetchSessionDrivers).mockResolvedValue(mockRoster);
     });
 
-    it('renders the control panel with simulation mode', async () => {
-        renderWithProviders(<SessionControlPanel onStreamStarted={mockOnStreamStarted} />);
+    it('offers the session picked, ready to start', () => {
+        renderPanel();
 
-        expect(screen.getByText('Choose a session')).toBeInTheDocument();
-
-        // Wait for the cascading fetch to populate both dropdowns
-        await waitFor(() => {
-            expect(screen.getByLabelText('Session')).toHaveValue('Singapore Grand Prix, Race');
-        });
-
-        expect(screen.getByRole('button', { name: 'Start simulation' })).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'Choose a session' })).toBeInTheDocument();
+        expect(screen.getByLabelText('Session')).toHaveValue('Singapore Grand Prix, Race');
+        expect(screen.getByRole('button', { name: 'Start simulation' })).toBeEnabled();
     });
 
-    it('clears the session list and selection when the year changes', async () => {
-        vi.mocked(fetchYears).mockResolvedValue([2023, 2022]);
-        vi.mocked(fetchSessionsByYear).mockImplementation((year: number) =>
-            year === 2023
-                ? Promise.resolve(mockSessions)
-                : // Never resolves, so 2022 stays in the loading state.
-                  new Promise<typeof mockSessions>(() => {}),
-        );
+    it('has nothing to start until a session is picked', () => {
+        renderPanel({ sessions: [], value: null });
 
-        renderWithProviders(<SessionControlPanel onStreamStarted={mockOnStreamStarted} />);
+        expect(screen.getByRole('button', { name: 'Start simulation' })).toBeDisabled();
+    });
 
-        const grandPrix = screen.getByLabelText('Session');
-        await waitFor(() => expect(grandPrix).toHaveValue('Singapore Grand Prix, Race'));
+    it('takes the focus only when asked to, on its heading', () => {
+        const { unmount } = renderPanel();
+        expect(document.body).toHaveFocus();
+        unmount();
 
-        // Switch the season to 2022.
-        const season = screen.getByLabelText('Season');
-        fireEvent.keyDown(season, { key: 'ArrowDown' });
-        fireEvent.click(await screen.findByText('2022'));
-
-        // The 2023 sessions and the auto-selected race must not linger.
-        await waitFor(() => expect(grandPrix).toHaveValue(''));
+        renderPanel({ focusOnMount: true });
+        expect(screen.getByRole('heading', { name: 'Choose a session' })).toHaveFocus();
     });
 
     it('successfully sends the ingestion command and triggers the callback', async () => {
         // Setup the mock to resolve successfully
         vi.mocked(sendIngestionCommand).mockResolvedValue('Simulation initiated');
 
-        renderWithProviders(<SessionControlPanel onStreamStarted={mockOnStreamStarted} />);
+        renderPanel();
 
         // Wait for Start button to be enabled (data loaded)
         const startButton = await screen.findByRole('button', { name: 'Start simulation' });
@@ -128,9 +94,7 @@ describe('SessionControlPanel', () => {
         const mockOnError = vi.fn();
 
         // 2. Pass the mock into the component
-        renderWithProviders(
-            <SessionControlPanel onStreamStarted={mockOnStreamStarted} onError={mockOnError} />,
-        );
+        renderPanel({ onError: mockOnError });
 
         const startButton = await screen.findByRole('button', { name: 'Start simulation' });
         await waitFor(() => expect(startButton).toBeEnabled());
@@ -152,9 +116,7 @@ describe('SessionControlPanel', () => {
         vi.mocked(sendIngestionCommand)
             .mockReturnValueOnce(failing.promise)
             .mockResolvedValueOnce('started');
-        renderWithProviders(
-            <SessionControlPanel onStreamStarted={mockOnStreamStarted} onError={vi.fn()} />,
-        );
+        renderPanel({ onError: vi.fn() });
         const startButton = await screen.findByRole('button', { name: 'Start simulation' });
         await waitFor(() => expect(startButton).toBeEnabled());
 

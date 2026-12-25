@@ -7,10 +7,7 @@ import CircuitTrace from '../CircuitTrace';
 
 // No d3 mock needed: projection is affine constants from utils/circuitProjection.
 
-// Mock overlay components to isolate CircuitTrace logic
-vi.mock('../CircuitTraceIdleOverlay', () => ({
-    default: () => <div data-testid="idle-overlay">SELECT A RACE AND START A SIMULATION</div>,
-}));
+// Mock the overlay to isolate CircuitTrace logic
 vi.mock('../CircuitTraceLoadingOverlay', () => ({
     default: ({
         year,
@@ -232,29 +229,48 @@ describe('CircuitTrace', () => {
         );
 
         expect(screen.getByText('Circuit trace')).toBeInTheDocument();
-        expect(screen.getByText(/VER/)).toBeInTheDocument();
+        expect(screen.getByText('Waiting for positions from VER')).toBeInTheDocument();
 
         await waitFor(() => {
             expect(mockCtx.clearRect).toHaveBeenCalled();
         });
     });
 
-    it('renders idle overlay when no session is active', () => {
+    it('holds what it is given until a session starts, and names no driver', () => {
         const queueRef = makeQueueRef();
-        render(
+        const trace = (over: Partial<React.ComponentProps<typeof CircuitTrace>>) => (
             <CircuitTrace
                 locationQueueRef={queueRef}
-                selectedDriver={null}
+                selectedDriver={mockDriver}
                 sessionKey={null}
                 resetKey={0}
                 isSessionActive={false}
                 isInitializing={false}
                 sessionMeta={null}
-                driverCode={null}
-            />,
+                driverCode="VER"
+                idle={<button>Start</button>}
+                {...over}
+            />
         );
+        const { rerender } = render(trace({}));
+        const caption = document.getElementById('circuit-trace-caption');
 
-        expect(screen.getByTestId('idle-overlay')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Start' })).toBeInTheDocument();
+        expect(caption).toHaveTextContent('The cars are drawn here once a session starts');
+        // The canvas is described by the caption, and its own text says no more.
+        expect(screen.getByRole('img')).not.toHaveTextContent('VER');
+
+        rerender(
+            trace({
+                isSessionActive: true,
+                isInitializing: true,
+                sessionKey: SESSION_KEY,
+                sessionMeta: { year: 2024, meetingName: 'Bahrain Grand Prix' },
+            }),
+        );
+        expect(caption).toHaveTextContent('Waiting for positions from VER');
+        // The same element throughout: aria-describedby points to it.
+        expect(document.getElementById('circuit-trace-caption')).toBe(caption);
     });
 
     it('renders loading overlay when session is initializing', () => {
@@ -294,10 +310,9 @@ describe('CircuitTrace', () => {
         await waitFor(() => {
             expect(screen.queryByTestId('loading-overlay')).not.toBeInTheDocument();
         });
-        expect(screen.queryByTestId('idle-overlay')).not.toBeInTheDocument();
     });
 
-    it('displays race info text after successful load', async () => {
+    it('names the driver it follows once the circuit is framed', async () => {
         const queueRef = makeQueueRef(lap());
         render(
             <CircuitTrace
@@ -312,7 +327,7 @@ describe('CircuitTrace', () => {
             />,
         );
 
-        expect(await screen.findByText('2024 Bahrain Grand Prix')).toBeInTheDocument();
+        expect(await screen.findByText('Following VER')).toBeInTheDocument();
     });
 
     describe('camera', () => {

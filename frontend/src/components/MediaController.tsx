@@ -16,14 +16,27 @@ import { stompClient } from '../api/stompClient';
 import { createLogger } from '../lib/logger';
 import { useConnectionStatus } from '../realtime/useConnectionStatus';
 import { PAPER_BG_RAISED } from '../theme/tokens';
+import type { CurrentLap } from '../features/live/lapCorrelation';
 
 interface MediaControllerProps {
     onSeek?: () => void;
+    driverCode?: string;
+    /** The selected driver's lap; null until a packet says which it is. */
+    currentLap?: CurrentLap | null;
+}
+
+/** "lap 12 of 57": where the driver is, in words that follow their code. */
+function describeLap(lap: CurrentLap): string {
+    return lap.isFormationLap ? 'formation lap' : `lap ${lap.lapNumber} of ${lap.totalLaps}`;
 }
 
 const log = createLogger('playback');
 
-const MediaController: React.FC<MediaControllerProps> = ({ onSeek }) => {
+const MediaController: React.FC<MediaControllerProps> = ({
+    onSeek,
+    driverCode,
+    currentLap = null,
+}) => {
     const [isPlaying, setIsPlaying] = useState(true);
     const [progress, setProgress] = useState(0);
     const [isPending, setIsPending] = useState(false);
@@ -105,10 +118,15 @@ const MediaController: React.FC<MediaControllerProps> = ({ onSeek }) => {
         }
     };
 
+    const position = driverCode && currentLap ? `${driverCode}, ${describeLap(currentLap)}` : null;
+
     return (
         <Paper
+            component="section"
+            aria-label="Simulation timeline"
             sx={{
-                p: 2,
+                px: 2,
+                py: 1,
                 bgcolor: PAPER_BG_RAISED,
                 display: 'flex',
                 alignItems: 'center',
@@ -147,15 +165,32 @@ const MediaController: React.FC<MediaControllerProps> = ({ onSeek }) => {
                 </IconButton>
             </Tooltip>
 
-            <Box sx={{ flexGrow: 1, display: 'flex', flexDirection: 'column' }}>
-                <Typography variant="caption" color="textSecondary">
-                    Simulation timeline
-                </Typography>
+            <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+                <Box
+                    sx={{
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        justifyContent: 'space-between',
+                        columnGap: 2,
+                    }}
+                >
+                    <Typography variant="caption" color="textSecondary">
+                        Simulation timeline
+                    </Typography>
+                    {driverCode && (
+                        <Typography variant="caption" color="textPrimary">
+                            {position ?? `${driverCode}, no lap yet`}
+                        </Typography>
+                    )}
+                </Box>
                 <Slider
                     value={progress}
                     onChange={handleSeekChange}
                     onChangeCommitted={(event, value) => void handleSeekCommitted(event, value)}
                     aria-label="Simulation timeline"
+                    getAriaValueText={(value) =>
+                        position ? `${value}%, ${position}` : `${value}%`
+                    }
                     valueLabelDisplay="auto"
                     valueLabelFormat={(value) => `${value}%`}
                 />
@@ -164,8 +199,6 @@ const MediaController: React.FC<MediaControllerProps> = ({ onSeek }) => {
     );
 };
 
-// Memoised: RaceSimulator no longer re-renders per telemetry tick, but it does
-// re-render on session, driver and connection changes, and this subtree is
-// expensive — MUI Autocompletes re-run their renderInput/renderOption closures
-// and Emotion re-serialises every sx object.
+// Memoised: RaceSimulator re-renders on session, driver, lap and connection
+// changes, and most of those are nothing to the timeline.
 export default memo(MediaController);

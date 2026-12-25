@@ -68,6 +68,22 @@ describe('useRaceSession', () => {
         expect(result.current.resetKey).toBeGreaterThan(afterSeek);
     });
 
+    it('holds the session that runs, and tells one run from the next', () => {
+        const { result } = renderHook(() => useRaceSession());
+        expect(result.current.running).toBeNull();
+        expect(result.current.run).toBeNull();
+
+        act(() => result.current.start(9165, 'SIMULATION', race));
+        const first = result.current.run;
+        expect(result.current.running).toEqual(race);
+
+        // A seek is the same run; starting the same race over is another.
+        act(() => result.current.seek());
+        expect(result.current.run).toBe(first);
+        act(() => result.current.start(9165, 'SIMULATION', race));
+        expect(result.current.run).not.toBe(first);
+    });
+
     it('does not bump the reset key on a frame arriving', () => {
         // Clearing the trace when data starts flowing would erase the lap just drawn.
         const { result } = renderHook(() => useRaceSession());

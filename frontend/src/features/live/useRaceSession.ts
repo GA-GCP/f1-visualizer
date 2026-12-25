@@ -20,13 +20,14 @@ interface SessionMeta {
 export type RaceSessionState =
     | { status: 'idle'; resetKey: number }
     | {
-          status: 'initializing';
+          status: 'initializing' | 'active';
           resetKey: number;
+          /** The resetKey this run started with: a seek keeps it, a start does not. */
+          run: number;
           key: number;
           mode: RaceSessionMode;
-          meta: SessionMeta;
-      }
-    | { status: 'active'; resetKey: number; key: number; mode: RaceSessionMode; meta: SessionMeta };
+          session: RaceSession;
+      };
 
 type Action =
     | { type: 'start'; key: number; mode: RaceSessionMode; session: RaceSession }
@@ -42,9 +43,10 @@ function reducer(state: RaceSessionState, action: Action): RaceSessionState {
                 // Bumped on every transition that invalidates what is on screen,
                 // so the trace and the telemetry panel clear together.
                 resetKey: state.resetKey + 1,
+                run: state.resetKey + 1,
                 key: action.key,
                 mode: action.mode,
-                meta: { year: action.session.year, meetingName: action.session.meetingName },
+                session: action.session,
             };
 
         case 'firstFrame':
@@ -66,6 +68,9 @@ export interface RaceSessionApi {
     /** Null unless a session is running. */
     activeSession: { key: number; mode: RaceSessionMode } | null;
     meta: SessionMeta | null;
+    /** The session that is running, and which run of it this is. */
+    running: RaceSession | null;
+    run: number | null;
     isSessionActive: boolean;
     isInitializing: boolean;
     resetKey: number;
@@ -90,7 +95,12 @@ export function useRaceSession(): RaceSessionApi {
     return {
         state,
         activeSession: state.status === 'idle' ? null : { key: state.key, mode: state.mode },
-        meta: state.status === 'idle' ? null : state.meta,
+        meta:
+            state.status === 'idle'
+                ? null
+                : { year: state.session.year, meetingName: state.session.meetingName },
+        running: state.status === 'idle' ? null : state.session,
+        run: state.status === 'idle' ? null : state.run,
         isSessionActive: state.status !== 'idle',
         isInitializing: state.status === 'initializing',
         resetKey: state.resetKey,

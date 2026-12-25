@@ -40,6 +40,14 @@ interface LiveTelemetryPanelProps {
     sessionLaps: LapDataRecord[];
     /** Bumped on session start, seek and cancel; clears the readout. */
     resetKey: number;
+    /** The selected driver's lap, as last reported through `onLapChange`. */
+    currentLap: CurrentLap | null;
+    /**
+     * Called when a packet belongs to another lap than the one before it. The lap
+     * is worked out here, where the packets are, and held by the console, because
+     * the timeline shows it too.
+     */
+    onLapChange: (lap: CurrentLap | null) => void;
     /** Fires once per session when the selected driver's first packet lands. */
     onFirstPacket: () => void;
 }
@@ -88,10 +96,11 @@ const LiveTelemetryPanel: React.FC<LiveTelemetryPanelProps> = ({
     activeSession,
     sessionLaps,
     resetKey,
+    currentLap,
+    onLapChange,
     onFirstPacket,
 }) => {
     const [lastTelemetry, setLastTelemetry] = useState<TelemetryPacket | null>(null);
-    const [currentLap, setCurrentLap] = useState<CurrentLap | null>(null);
 
     // Built once per session rather than per packet.
     const lapIndex = useMemo(() => buildLapIndex(sessionLaps), [sessionLaps]);
@@ -102,10 +111,13 @@ const LiveTelemetryPanel: React.FC<LiveTelemetryPanelProps> = ({
     const driverIdRef = useRef(selectedDriver?.id);
     const sessionKeyRef = useRef(activeSession?.key);
     const onFirstPacketRef = useRef(onFirstPacket);
+    const onLapChangeRef = useRef(onLapChange);
     const resetKeyRef = useRef(resetKey);
     const lastCommitRef = useRef(0);
     /** The resetKey whose first packet has already been announced. */
     const announcedForRef = useRef<number | null>(null);
+    /** The driver, reset and lap last reported, so each is reported once. */
+    const reportedLapRef = useRef<string | null>(null);
     /** The packet most recently committed to state, for the rate gate. */
     const lastCommittedRef = useRef<TelemetryPacket | null>(null);
 
@@ -114,21 +126,24 @@ const LiveTelemetryPanel: React.FC<LiveTelemetryPanelProps> = ({
         driverIdRef.current = selectedDriver?.id;
         sessionKeyRef.current = activeSession?.key;
         onFirstPacketRef.current = onFirstPacket;
+        onLapChangeRef.current = onLapChange;
         resetKeyRef.current = resetKey;
-    }, [lapIndex, selectedDriver?.id, activeSession?.key, onFirstPacket, resetKey]);
+    }, [lapIndex, selectedDriver?.id, activeSession?.key, onFirstPacket, onLapChange, resetKey]);
 
-    // A new session, a seek or a cancel invalidates whatever is on screen.
+    // A new session, a seek or a cancel invalidates whatever is on screen, and so
+    // does another driver: the numbers are the last one's, and a car that has
+    // retired never sends any to replace them.
     //
     // Done during render — React's documented way to adjust state when a prop
     // changes — rather than in an effect, which would commit a render showing
     // stale telemetry and then immediately re-render to clear it. The rate-gate
     // refs need no reset: lastCommitRef is old enough that the next packet
     // always passes the time check.
-    const [seenResetKey, setSeenResetKey] = useState(resetKey);
-    if (resetKey !== seenResetKey) {
-        setSeenResetKey(resetKey);
+    const readoutOf = `${selectedDriver?.id}:${resetKey}`;
+    const [seenReadoutOf, setSeenReadoutOf] = useState(readoutOf);
+    if (readoutOf !== seenReadoutOf) {
+        setSeenReadoutOf(readoutOf);
         setLastTelemetry(null);
-        setCurrentLap(null);
     }
 
     useTelemetry((packet) => {
@@ -156,13 +171,18 @@ const LiveTelemetryPanel: React.FC<LiveTelemetryPanelProps> = ({
                 packet.driver_number,
                 Date.parse(packet.date),
             );
-            // Bail out of the render when the lap has not actually changed.
-            setCurrentLap((prev) => (prev?.lapNumber === matched?.lapNumber ? prev : matched));
+            const lap = `${packet.driver_number}:${resetKeyRef.current}:${matched?.lapNumber}`;
+            if (lap !== reportedLapRef.current) {
+                reportedLapRef.current = lap;
+                onLapChangeRef.current(matched);
+            }
         }
     });
 
     return (
-        <Paper sx={{ p: 3, minHeight: '200px', position: 'relative', overflow: 'hidden' }}>
+        <Paper
+            sx={{ p: { xs: 2, md: 3 }, height: '100%', position: 'relative', overflow: 'hidden' }}
+        >
             {/* The team's colour, once there is a car to go with it. Over the
                 panel's edge rather than as its border, so nothing moves when
                 the first packet lands. */}
@@ -180,68 +200,64 @@ const LiveTelemetryPanel: React.FC<LiveTelemetryPanelProps> = ({
                     }}
                 />
             )}
-            <Typography variant="h6" component="h2" sx={{ mb: 2 }}>
-                Live telemetry
-            </Typography>
-            {lastTelemetry ? (
-                <m.div variants={staggerContainer} initial="hidden" animate="visible">
-                    {currentLap && (
-                        <m.div variants={staggerItem}>
-                            <Box
-                                sx={{
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    flexWrap: 'wrap',
-                                    gap: 1,
-                                    mb: 2,
+            {/* On one line where it fits: a line to itself pushed the speed that
+                much further down the screen. */}
+            <Box
+                sx={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    columnGap: 2,
+                    rowGap: 1,
+                    mb: 1,
+                }}
+            >
+                <Typography variant="h6" component="h2">
+                    Live telemetry
+                </Typography>
+                {lastTelemetry && currentLap && (
+                    <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
+                        <Typography variant="h6" component="p" sx={{ mr: 0.5, ...numericSx }}>
+                            Lap {currentLap.lapNumber}
+                            {/* 0.3 alpha was ~2.6:1, below the 4.5:1 floor for copy. */}
+                            <span
+                                style={{
+                                    color: TEXT_DISABLED,
+                                    fontWeight: FONT_WEIGHT.body,
                                 }}
                             >
-                                <Typography
-                                    variant="h6"
-                                    component="p"
-                                    sx={{ mr: 0.5, ...numericSx }}
-                                >
-                                    Lap {currentLap.lapNumber}
-                                    {/* 0.3 alpha was ~2.6:1, below the 4.5:1 floor for copy. */}
-                                    <span
-                                        style={{
-                                            color: TEXT_DISABLED,
-                                            fontWeight: FONT_WEIGHT.body,
-                                        }}
-                                    >
-                                        /{currentLap.totalLaps}
-                                    </span>
-                                </Typography>
-                                {currentLap.isFormationLap && (
-                                    <Chip label="Formation lap" size="small" />
-                                )}
-                                {currentLap.isPitOutLap && <Chip label="Pit out" size="small" />}
-                                {currentLap.compound &&
-                                    currentLap.prevCompound &&
-                                    currentLap.compound !== currentLap.prevCompound && (
-                                        <Chip
-                                            label={`${currentLap.prevCompound} → ${currentLap.compound}`}
-                                            size="small"
-                                        />
-                                    )}
-                                {currentLap.compound && (
-                                    <Chip
-                                        label={currentLap.compound}
-                                        size="small"
-                                        icon={
-                                            <ColourMark
-                                                colour={
-                                                    COMPOUND_COLOURS[
-                                                        currentLap.compound as TyreCompound
-                                                    ] ?? COMPOUND_FALLBACK
-                                                }
-                                            />
+                                /{currentLap.totalLaps}
+                            </span>
+                        </Typography>
+                        {currentLap.isFormationLap && <Chip label="Formation lap" size="small" />}
+                        {currentLap.isPitOutLap && <Chip label="Pit out" size="small" />}
+                        {currentLap.compound &&
+                            currentLap.prevCompound &&
+                            currentLap.compound !== currentLap.prevCompound && (
+                                <Chip
+                                    label={`${currentLap.prevCompound} → ${currentLap.compound}`}
+                                    size="small"
+                                />
+                            )}
+                        {currentLap.compound && (
+                            <Chip
+                                label={currentLap.compound}
+                                size="small"
+                                icon={
+                                    <ColourMark
+                                        colour={
+                                            COMPOUND_COLOURS[currentLap.compound as TyreCompound] ??
+                                            COMPOUND_FALLBACK
                                         }
                                     />
-                                )}
-                            </Box>
-                        </m.div>
-                    )}
+                                }
+                            />
+                        )}
+                    </Box>
+                )}
+            </Box>
+            {lastTelemetry ? (
+                <m.div variants={staggerContainer} initial="hidden" animate="visible">
                     <m.div variants={staggerItem}>
                         <Typography variant="h2" component="p">
                             <Box

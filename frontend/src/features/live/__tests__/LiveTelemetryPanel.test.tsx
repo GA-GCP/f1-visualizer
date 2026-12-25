@@ -38,17 +38,22 @@ const laps: LapDataRecord[] = [
 /** Reads a metric by its <dt> label, so values are never confused with each other. */
 const metric = (label: string) => screen.getByText(label).nextElementSibling?.textContent ?? '';
 
-const renderPanel = (over: Partial<React.ComponentProps<typeof LiveTelemetryPanel>> = {}) =>
-    render(
-        <LiveTelemetryPanel
-            selectedDriver={driver}
-            activeSession={session}
-            sessionLaps={laps}
-            resetKey={0}
-            onFirstPacket={vi.fn()}
-            {...over}
-        />,
-    );
+type PanelProps = React.ComponentProps<typeof LiveTelemetryPanel>;
+
+const panel = (over: Partial<PanelProps> = {}) => (
+    <LiveTelemetryPanel
+        selectedDriver={driver}
+        activeSession={session}
+        sessionLaps={laps}
+        resetKey={0}
+        currentLap={null}
+        onLapChange={vi.fn()}
+        onFirstPacket={vi.fn()}
+        {...over}
+    />
+);
+
+const renderPanel = (over?: Partial<PanelProps>) => render(panel(over));
 
 describe('LiveTelemetryPanel', () => {
     let now = 0;
@@ -147,15 +152,59 @@ describe('LiveTelemetryPanel', () => {
         expect(metric('Throttle')).toBe('0%');
     });
 
-    it('correlates the lap from the packet timestamp', () => {
-        renderPanel();
+    it('reports the lap a packet belongs to, once per lap', () => {
+        const onLapChange = vi.fn();
+        const { rerender } = renderPanel({ onLapChange });
 
+        act(() => emit(packet({ date: '2024-05-01T12:00:30Z' })));
+        now += 200;
+        act(() => emit(packet({ date: '2024-05-01T12:00:31Z' })));
+        expect(onLapChange).toHaveBeenCalledExactlyOnceWith(
+            expect.objectContaining({ lapNumber: 1, totalLaps: 2, compound: 'SOFT' }),
+        );
+
+        now += 200;
         act(() => emit(packet({ date: '2024-05-01T12:01:30Z' })));
+        expect(onLapChange).toHaveBeenCalledTimes(2);
+        expect(onLapChange).toHaveBeenLastCalledWith(
+            expect.objectContaining({ lapNumber: 2, prevCompound: 'SOFT' }),
+        );
 
-        expect(screen.getByText(/Lap 2/)).toBeInTheDocument();
+        // A seek within the lap: whoever holds it has let it go, so it is new again.
+        rerender(panel({ onLapChange, resetKey: 1 }));
+        now += 200;
+        act(() => emit(packet({ date: '2024-05-01T12:01:40Z' })));
+        expect(onLapChange).toHaveBeenCalledTimes(3);
+    });
+
+    it('shows the lap it is given, with a change of tyre', () => {
+        renderPanel({
+            currentLap: {
+                lapNumber: 2,
+                totalLaps: 57,
+                isPitOutLap: false,
+                compound: 'MEDIUM',
+                prevCompound: 'SOFT',
+                isFormationLap: false,
+            },
+        });
+        act(() => emit(packet()));
+
+        expect(screen.getByText(/Lap 2/)).toHaveTextContent('Lap 2/57');
         expect(screen.getByText('MEDIUM')).toBeInTheDocument();
-        // Lap 1 was SOFT, so the compound change is shown.
         expect(screen.getByText('SOFT → MEDIUM')).toBeInTheDocument();
+    });
+
+    it('clears the readout when another driver is selected', () => {
+        const { rerender } = renderPanel();
+        act(() => emit(packet({ speed: 300 })));
+
+        const other = { id: 44, code: 'HAM', teamColor: '#654321' } as DriverProfile;
+        rerender(panel({ selectedDriver: other }));
+
+        // The speed was the other car's, and one that has retired sends no more.
+        expect(screen.queryByText('300')).not.toBeInTheDocument();
+        expect(screen.getByText(/waiting for data from HAM/i)).toBeInTheDocument();
     });
 
     it('announces the first packet once per reset, not once per packet', () => {
@@ -175,15 +224,7 @@ describe('LiveTelemetryPanel', () => {
         act(() => emit(packet({ speed: 300 })));
         expect(screen.getByText('300')).toBeInTheDocument();
 
-        rerender(
-            <LiveTelemetryPanel
-                selectedDriver={driver}
-                activeSession={session}
-                sessionLaps={laps}
-                resetKey={1}
-                onFirstPacket={vi.fn()}
-            />,
-        );
+        rerender(panel({ resetKey: 1 }));
 
         expect(screen.queryByText('300')).not.toBeInTheDocument();
         expect(screen.getByText(/waiting for data/i)).toBeInTheDocument();

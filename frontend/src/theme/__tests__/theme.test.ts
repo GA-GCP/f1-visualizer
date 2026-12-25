@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { broadcastTheme } from '../theme';
-import { OVERLAY_BG, PAPER_BG } from '../tokens';
+import { APP_BG, BRAND_RED, FONT_SIZE, FONT_WEIGHT, OVERLAY_BG, PAPER_BG } from '../tokens';
 
 describe('broadcastTheme', () => {
     it('opts in to the MUI focus ring', () => {
@@ -27,13 +27,14 @@ describe('broadcastTheme', () => {
         expect(paperRoot).not.toHaveProperty('backdropFilter');
     });
 
-    it('does not scroll-repaint the body gradient', () => {
-        // background-attachment: fixed re-rasterises a viewport-sized gradient on
-        // every scroll tick; the gradient belongs on a fixed pseudo-element.
+    it('paints the page one flat colour', () => {
+        // A gradient behind every page put a different ground under each panel,
+        // and re-rasterised on every scroll tick while it was attached to body.
         const body = broadcastTheme.components?.MuiCssBaseline?.styleOverrides as
             { body?: Record<string, unknown> } | undefined;
-        expect(body?.body).not.toHaveProperty('backgroundAttachment');
-        expect(body?.body).toHaveProperty('&::before');
+        expect(body?.body).toHaveProperty('backgroundColor', APP_BG);
+        expect(body?.body).not.toHaveProperty('backgroundImage');
+        expect(body?.body).not.toHaveProperty('&::before');
     });
 
     it('gives Paper an opaque surface, the same one at every elevation', () => {
@@ -59,6 +60,37 @@ describe('broadcastTheme', () => {
         ]) {
             expect(surface).toHaveProperty('backgroundColor', OVERLAY_BG);
         }
+    });
+
+    it('sets every variant from one scale of seven sizes and three weights', () => {
+        const sizes: readonly unknown[] = Object.values(FONT_SIZE);
+        const weights: readonly unknown[] = Object.values(FONT_WEIGHT);
+        expect(sizes).toHaveLength(7);
+        expect(weights).toHaveLength(3);
+        const { typography } = broadcastTheme;
+        for (const variant of [
+            ...(['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'subtitle1', 'subtitle2'] as const),
+            ...(['body1', 'body2', 'button', 'caption', 'overline'] as const),
+        ]) {
+            const { fontSize, fontWeight } = typography[variant];
+            expect({ variant, known: sizes.includes(fontSize) }).toEqual({ variant, known: true });
+            expect({ variant, known: weights.includes(fontWeight) }).toEqual({
+                variant,
+                known: true,
+            });
+        }
+    });
+
+    it('sets nothing in capitals by itself', () => {
+        // Capitals are for page titles and data codes, which are written so.
+        const { button, overline } = broadcastTheme.typography;
+        expect([button.textTransform, overline.textTransform]).toEqual(['none', 'none']);
+    });
+
+    it('tells an error from the brand', () => {
+        // Both were the same red, so a failed request looked like the main action.
+        expect(broadcastTheme.palette.primary.main).toBe(BRAND_RED);
+        expect(broadcastTheme.palette.error.main).not.toBe(BRAND_RED);
     });
 
     it('draws the scrollbar track instead of reserving an empty strip', () => {

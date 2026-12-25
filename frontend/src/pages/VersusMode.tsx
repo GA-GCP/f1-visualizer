@@ -6,11 +6,12 @@ import { useSearchParams } from 'react-router-dom';
 import { queries } from '../api/queries';
 import HeadToHeadLoader from '../components/HeadToHeadLoader';
 import DriverSelector from '../components/selectors/DriverSelector';
+import ColourMark from '../components/ui/ColourMark';
 import ErrorState from '../components/ui/ErrorState';
 import PageHeader from '../components/ui/PageHeader';
 import RadarChart from '../components/versus/RadarChart';
 import StatComparisonBar from '../components/versus/StatComparisonBar';
-import { BORDER_SUBTLE, PAPER_BG } from '../theme/tokens';
+import { BORDER_SUBTLE } from '../theme/tokens';
 import { pairColours } from '../utils/pairColours';
 import type { DriverProfile } from '../api/referenceApi';
 
@@ -91,9 +92,9 @@ const VersusMode: React.FC = () => {
 
     const header = (
         <PageHeader
-            documentTitle="Head-to-Head"
+            documentTitle="Head-to-head"
             title="HEAD-TO-HEAD"
-            subtitle="Career Comparison Engine"
+            subtitle="Two drivers’ careers, side by side"
             icon={<CompareArrowsRoundedIcon />}
         />
     );
@@ -131,12 +132,11 @@ const VersusMode: React.FC = () => {
                     <Paper
                         sx={{
                             p: 3,
-                            bgcolor: PAPER_BG,
                             borderLeft: `4px solid ${colours.a}`,
                         }}
                     >
                         <DriverSelector
-                            label="DRIVER A"
+                            label="Driver A"
                             options={drivers}
                             value={driverA}
                             onChange={(d) => handleDriverSelect(d, 'A')}
@@ -147,12 +147,11 @@ const VersusMode: React.FC = () => {
                     <Paper
                         sx={{
                             p: 3,
-                            bgcolor: PAPER_BG,
                             borderRight: `4px solid ${colours.b}`,
                         }}
                     >
                         <DriverSelector
-                            label="DRIVER B"
+                            label="Driver B"
                             options={drivers}
                             value={driverB}
                             onChange={(d) => handleDriverSelect(d, 'B')}
@@ -166,15 +165,14 @@ const VersusMode: React.FC = () => {
                     <Paper
                         sx={{
                             p: 3,
-                            bgcolor: PAPER_BG,
                             height: '100%',
                             display: 'flex',
                             flexDirection: 'column',
                             alignItems: 'center',
                         }}
                     >
-                        <Typography variant="h6" component="h2" color="text.secondary" gutterBottom>
-                            ATTRIBUTE MAPPING
+                        <Typography variant="h6" component="h2" gutterBottom>
+                            Driver attributes
                         </Typography>
                         <RadarChart
                             driverA={driverA}
@@ -214,10 +212,10 @@ const VersusMode: React.FC = () => {
                                             borderTop: `3px ${dashed ? 'dashed' : 'solid'} ${colour}`,
                                         }}
                                     />
-                                    <Typography sx={{ color: colour, fontWeight: 'bold' }}>
+                                    <Typography variant="subtitle1" component="span">
                                         {driver.code}
                                     </Typography>
-                                    <Typography variant="body2" color="text.secondary">
+                                    <Typography variant="body2" color="textSecondary">
                                         {driver.name}
                                     </Typography>
                                 </Box>
@@ -227,19 +225,13 @@ const VersusMode: React.FC = () => {
                 </Grid>
 
                 <Grid size={{ xs: 12, md: 7 }}>
-                    <Paper sx={{ p: 4, bgcolor: PAPER_BG, height: '100%' }}>
-                        <Typography
-                            variant="h6"
-                            component="h2"
-                            color="text.secondary"
-                            gutterBottom
-                            sx={{ mb: 4 }}
-                        >
-                            CAREER STATISTICS
+                    <Paper sx={{ p: 4, height: '100%' }}>
+                        <Typography variant="h6" component="h2" sx={{ mb: 4 }}>
+                            Career statistics
                         </Typography>
 
                         <StatComparisonBar
-                            label="Race Wins"
+                            label="Race wins"
                             driverA={driverA}
                             driverB={driverB}
                             colorA={colours.a}
@@ -247,7 +239,7 @@ const VersusMode: React.FC = () => {
                             metric="wins"
                         />
                         <StatComparisonBar
-                            label="Podium Finishes"
+                            label="Podium finishes"
                             driverA={driverA}
                             driverB={driverB}
                             colorA={colours.a}
@@ -255,7 +247,7 @@ const VersusMode: React.FC = () => {
                             metric="podiums"
                         />
                         <StatComparisonBar
-                            label="Total Career Points"
+                            label="Career points"
                             driverA={driverA}
                             driverB={driverB}
                             colorA={colours.a}
@@ -263,7 +255,7 @@ const VersusMode: React.FC = () => {
                             metric="totalPoints"
                         />
                         <StatComparisonBar
-                            label="Total Races"
+                            label="Races"
                             driverA={driverA}
                             driverB={driverB}
                             colorA={colours.a}
@@ -271,7 +263,7 @@ const VersusMode: React.FC = () => {
                             metric="totalRaces"
                         />
                         <StatComparisonBar
-                            label="Best Championship Finish"
+                            label="Best championship finish"
                             driverA={driverA}
                             driverB={driverB}
                             colorA={colours.a}
@@ -280,14 +272,14 @@ const VersusMode: React.FC = () => {
                             invert
                         />
 
-                        {/* Teams Driven For */}
+                        {/* Teams */}
                         <Box sx={{ mt: 4 }}>
                             <Typography
                                 variant="body2"
-                                color="text.secondary"
-                                sx={{ textTransform: 'uppercase', textAlign: 'center', mb: 2 }}
+                                color="textSecondary"
+                                sx={{ textAlign: 'center', mb: 2 }}
                             >
-                                Teams Driven For
+                                Teams
                             </Typography>
                             <Grid container spacing={2}>
                                 <Grid size={{ xs: 6 }}>
@@ -304,13 +296,7 @@ const VersusMode: React.FC = () => {
                                                 key={team}
                                                 label={team}
                                                 size="small"
-                                                sx={{
-                                                    bgcolor: 'rgba(255,255,255,0.06)',
-                                                    color: colours.a,
-                                                    borderColor: colours.a,
-                                                    border: '1px solid',
-                                                    fontSize: '0.7rem',
-                                                }}
+                                                icon={<ColourMark colour={colours.a} />}
                                             />
                                         ))}
                                     </Box>
@@ -329,13 +315,7 @@ const VersusMode: React.FC = () => {
                                                 key={team}
                                                 label={team}
                                                 size="small"
-                                                sx={{
-                                                    bgcolor: 'rgba(255,255,255,0.06)',
-                                                    color: colours.b,
-                                                    borderColor: colours.b,
-                                                    border: '1px solid',
-                                                    fontSize: '0.7rem',
-                                                }}
+                                                icon={<ColourMark colour={colours.b} />}
                                             />
                                         ))}
                                     </Box>
@@ -349,7 +329,7 @@ const VersusMode: React.FC = () => {
                         <Typography
                             variant="caption"
                             component="p"
-                            color="text.secondary"
+                            color="textSecondary"
                             sx={{ mt: 4, pt: 2, borderTop: `1px solid ${BORDER_SUBTLE}` }}
                         >
                             Career figures come from the race-results warehouse. Attribute scores on

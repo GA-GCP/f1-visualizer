@@ -11,7 +11,6 @@ import EmptyState from '../components/ui/EmptyState';
 import ErrorState from '../components/ui/ErrorState';
 import PageHeader from '../components/ui/PageHeader';
 import { DUR, EASE } from '../theme/motion';
-import { PAPER_BG_RAISED } from '../theme/tokens';
 import { buildDriverColorMap, buildDriverLabelMap } from '../utils/chartScales';
 import type { RaceSession } from '../api/referenceApi';
 
@@ -92,18 +91,18 @@ const HistoricalData: React.FC = () => {
     return (
         <>
             <PageHeader
-                documentTitle="Data Vault"
+                documentTitle="Data vault"
                 title="DATA VAULT"
-                subtitle="Historical Analysis Engine"
+                subtitle="Lap times from past sessions"
                 icon={<StorageRoundedIcon />}
                 actions={
                     // A fixed 300px selector overflowed a 375px viewport once the
                     // heading was beside it.
-                    <Box sx={{ width: { xs: '100%', sm: 320 } }}>
+                    <Box sx={{ width: { xs: '100%', sm: 380 } }}>
                         <Autocomplete
                             options={sessions}
                             getOptionLabel={(option) =>
-                                `${option.year} ${option.meetingName} - ${option.sessionName}`
+                                `${option.year} ${option.meetingName}, ${option.sessionName}`
                             }
                             value={selectedSession}
                             onChange={(_, newValue) => setSelectedSession(newValue)}
@@ -112,28 +111,18 @@ const HistoricalData: React.FC = () => {
                             }
                             renderOption={(props, option) => (
                                 <Box component="li" {...props} key={option.sessionKey}>
-                                    <Typography variant="body2">
-                                        {option.year} {option.meetingName}
-                                    </Typography>
-                                    <Typography
-                                        variant="caption"
-                                        color="text.secondary"
-                                        sx={{ ml: 1 }}
-                                    >
-                                        [{option.sessionName}]
-                                    </Typography>
+                                    <Box>
+                                        <Typography variant="body1">
+                                            {option.year} {option.meetingName}
+                                        </Typography>
+                                        <Typography variant="caption" color="textSecondary">
+                                            {option.sessionName}
+                                        </Typography>
+                                    </Box>
                                 </Box>
                             )}
                             renderInput={(params) => (
-                                <TextField
-                                    {...params}
-                                    label="Target Grand Prix"
-                                    variant="outlined"
-                                    size="small"
-                                    sx={{
-                                        '& .MuiOutlinedInput-root': { bgcolor: PAPER_BG_RAISED },
-                                    }}
-                                />
+                                <TextField {...params} label="Session" size="small" />
                             )}
                         />
                     </Box>
@@ -187,7 +176,7 @@ const HistoricalData: React.FC = () => {
                                 data={laps}
                                 title={
                                     selectedSession
-                                        ? `LAP TIMES // ${selectedSession.year} ${selectedSession.meetingName}`
+                                        ? `Lap times, ${selectedSession.year} ${selectedSession.meetingName}`
                                         : undefined
                                 }
                                 driverColorMap={driverColorMap}

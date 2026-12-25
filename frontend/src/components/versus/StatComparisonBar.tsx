@@ -4,6 +4,7 @@ import React from 'react';
 import type { DriverProfile } from '@/api/referenceApi';
 import { DUR, EASE } from '../../theme/motion';
 import { BORDER_SUBTLE } from '../../theme/tokens';
+import ColourMark from '../ui/ColourMark';
 import { shareOfA } from './statShare';
 
 type NumericStatMetric =
@@ -20,6 +21,9 @@ interface StatComparisonBarProps {
     colorA?: string;
     colorB?: string;
 }
+
+/** A value and the mark that says whose it is. */
+const valueSx = { display: 'flex', alignItems: 'center', gap: 1 } as const;
 
 const NUMBER = new Intl.NumberFormat('en-GB');
 
@@ -51,19 +55,25 @@ const StatComparisonBar: React.FC<StatComparisonBarProps> = ({
 
     return (
         <Box sx={{ mb: 3 }}>
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
-                <Typography variant="h6" sx={{ color: colorA, fontWeight: 'bold' }}>
+            <Box
+                sx={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: 1,
+                    mb: 1,
+                }}
+            >
+                <Typography variant="h6" component="span" sx={valueSx}>
+                    <ColourMark colour={colorA} />
                     {formatVal(valA)}
                 </Typography>
-                <Typography
-                    variant="body2"
-                    color="text.secondary"
-                    sx={{ textTransform: 'uppercase' }}
-                >
+                <Typography variant="body2" color="textSecondary" sx={{ textAlign: 'center' }}>
                     {label}
                 </Typography>
-                <Typography variant="h6" sx={{ color: colorB, fontWeight: 'bold' }}>
+                <Typography variant="h6" component="span" sx={valueSx}>
                     {formatVal(valB)}
+                    <ColourMark colour={colorB} />
                 </Typography>
             </Box>
 

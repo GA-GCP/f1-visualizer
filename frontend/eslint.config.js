@@ -182,22 +182,48 @@ export default defineConfig([
     // Design tokens are only worth centralising if they stay centralised.
     // src/theme/ is where the values are allowed to be written literally.
     files: ['src/**/*.{ts,tsx}'],
-    ignores: ['src/theme/**', 'src/**/__tests__/**'],
+    ignores: [
+      'src/theme/**',
+      'src/**/__tests__/**',
+      // The full-panel loaders, with a look of their own.
+      'src/components/{HeadToHeadLoader,DataVaultLoader}.tsx',
+      'src/components/CircuitTrace{Loading,Idle}Overlay.tsx',
+      'src/components/splash/SplashProgress.tsx',
+      'src/components/ui/{CyclingStatusLabel,ShimmerBar}.tsx',
+    ],
     rules: {
       'no-restricted-syntax': [
         'error',
+        ...['Literal[value=PATTERN]', 'TemplateElement[value.raw=PATTERN]'].flatMap((selector) => [
+          {
+            selector: selector.replace(
+              'PATTERN',
+              String.raw`/#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})(?![0-9a-z])|(rgb|hsl)a?\(/i`,
+            ),
+            message: 'Use a colour from theme/tokens, or a palette entry.',
+          },
+          {
+            selector: selector.replace('PATTERN', '/Titillium Web/'),
+            message: 'Use FONT_FAMILY from theme/tokens, or let the theme supply it.',
+          },
+        ]),
         {
-          selector: 'Literal[value=/^#e10600$/i]',
-          message: 'Use BRAND_RED from theme/tokens (or the `primary.main` palette entry).',
+          selector: 'JSXAttribute[name.name="color"] Literal[value=/^[a-z]+\\.[a-z]+$/i]',
+          message:
+            'MUI drops a dotted palette name given as a prop. Use textSecondary, or color in `sx`.',
         },
-        {
-          selector: 'Literal[value=/^#1e1e1e$/i]',
-          message: 'Use PAPER_BG from theme/tokens.',
-        },
-        {
-          selector: 'Literal[value=/Titillium Web/]',
-          message: 'Use FONT_FAMILY from theme/tokens, or let the theme supply it.',
-        },
+        // By the source text, so numbers count as well as strings. Keywords such
+        // as an icon's 'small' and 'inherit' stay allowed.
+        ...['Property[key.name="fontSize"]', 'JSXAttribute[name.name="fontSize"]'].map((owner) => ({
+          selector: `${owner} Literal[raw=/[0-9]/]`,
+          message: 'Use a typography variant, or FONT_SIZE from theme/tokens.',
+        })),
+        ...['Property[key.name="fontWeight"]', 'JSXAttribute[name.name="fontWeight"]'].map(
+          (owner) => ({
+            selector: `${owner} Literal[raw=/[0-9]|bold|light/]`,
+            message: 'Use a typography variant, or FONT_WEIGHT from theme/tokens.',
+          }),
+        ),
       ],
     },
   },

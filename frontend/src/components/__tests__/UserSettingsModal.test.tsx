@@ -160,4 +160,17 @@ describe('UserSettingsModal', () => {
         expect(saveButton).toHaveTextContent('SAVE SETTINGS');
         expect(saveButton).toBeEnabled();
     });
+
+    it('renders on the dialog paper, titled in words alone', () => {
+        // The paper slot was once swapped for a bare motion element, which lost
+        // MUI's paper and left the controls floating on the dimmed page.
+        renderWithProviders(<UserSettingsModal open={true} onClose={vi.fn()} />);
+
+        const dialog = screen.getByRole('dialog', { name: 'USER PREFERENCES' });
+        expect(dialog).toHaveClass('MuiPaper-root', 'MuiDialog-paper');
+        expect(dialog).not.toHaveAttribute('sx');
+        expect(screen.getByRole('heading', { name: 'USER PREFERENCES' })).toHaveTextContent(
+            /^USER PREFERENCES$/,
+        );
+    });
 });

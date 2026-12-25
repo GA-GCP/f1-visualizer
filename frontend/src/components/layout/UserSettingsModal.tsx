@@ -1,3 +1,4 @@
+import SettingsIcon from '@mui/icons-material/Settings';
 import {
     Dialog,
     DialogTitle,
@@ -12,37 +13,14 @@ import {
     useTheme,
 } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
-import { m } from 'framer-motion';
 import React, { useState } from 'react';
 import { queries } from '../../api/queries';
 import { useUser } from '../../context/UserContext';
 import { createLogger } from '../../lib/logger';
-import { PAPER_BG } from '../../theme/tokens';
 import DriverSelector from '../selectors/DriverSelector';
 import type { DriverProfile } from '../../api/referenceApi';
-import type { DialogProps } from '@mui/material';
 
 const log = createLogger('settings');
-
-/**
- * The Dialog's paper slot, animated.
- *
- * Not `m.div` directly: MUI 9 passes `ownerState` to every slot, and a motion
- * DOM component forwards unknown props straight to the element — so React
- * logged "does not recognize the ownerState prop on a DOM element" on every
- * open. It was only a console warning, so the test stayed green while the
- * warning fired in production consoles too (and would be an unknown-attribute
- * hydration error under SSR).
- *
- * Destructured out rather than deleted, so the rest still spreads.
- */
-const MotionPaper = React.forwardRef<
-    HTMLDivElement,
-    React.ComponentProps<typeof m.div> & { ownerState?: unknown }
->(function MotionPaper({ ownerState, ...rest }, ref) {
-    void ownerState;
-    return <m.div ref={ref} {...rest} />;
-});
 
 interface UserSettingsModalProps {
     open: boolean;
@@ -94,26 +72,19 @@ const UserSettingsModal: React.FC<UserSettingsModalProps> = ({ open, onClose }) 
             // minWidth: 400 overflowed a 375px viewport horizontally. Full
             // screen below `sm` is the standard answer and avoids the scroll.
             fullScreen={isSmallScreen}
-            slots={{ paper: MotionPaper }}
-            slotProps={{
-                paper: {
-                    // No `exit`: MUI unmounts the Dialog through its own
-                    // transition rather than through AnimatePresence, so a
-                    // framer exit variant here never runs.
-                    initial: { opacity: 0, scale: 0.95 },
-                    animate: { opacity: 1, scale: 1 },
-                    transition: { duration: 0.2, ease: [0.4, 0, 0.2, 1] as const },
-                    sx: {
-                        bgcolor: PAPER_BG,
-                        color: 'white',
-                        minWidth: { xs: 'auto', sm: 400 },
-                        border: '1px solid #333',
-                    },
-                } as NonNullable<DialogProps['slotProps']>['paper'],
-            }}
+            slotProps={{ paper: { sx: { minWidth: { sm: 400 } } } }}
         >
-            <DialogTitle sx={{ borderBottom: '1px solid #333', pb: 2 }}>
-                <span aria-hidden="true">⚙️</span> USER PREFERENCES
+            <DialogTitle
+                sx={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 1,
+                    borderBottom: '1px solid #333',
+                    pb: 2,
+                }}
+            >
+                <SettingsIcon />
+                USER PREFERENCES
             </DialogTitle>
             <DialogContent sx={{ pt: 3 }}>
                 {errorMsg && (

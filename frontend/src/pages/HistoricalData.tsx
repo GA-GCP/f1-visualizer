@@ -2,19 +2,22 @@ import StorageRoundedIcon from '@mui/icons-material/StorageRounded';
 import { Box } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
 import { m, AnimatePresence } from 'framer-motion';
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useMemo, ViewTransition } from 'react';
 import { queries } from '../api/queries';
-import DataVaultLoader from '../components/DataVaultLoader';
 import LapTimeChart from '../components/LapTimeChart';
+import LapTimeChartPlaceholder from '../components/LapTimeChartPlaceholder';
 import SessionPicker from '../components/selectors/SessionPicker';
 import EmptyState from '../components/ui/EmptyState';
 import ErrorState from '../components/ui/ErrorState';
 import PageHeader from '../components/ui/PageHeader';
 import { useSelectedSession } from '../hooks/useSelectedSession';
-import { DUR, EASE } from '../theme/motion';
+import { DUR, fade } from '../theme/motion';
 import { buildDriverColorMap, buildDriverLabelMap } from '../utils/chartScales';
 
-const FADE = { duration: DUR.fast, ease: EASE.out };
+const QUICK = { ...fade.transition, duration: DUR.fast };
+
+/** How many drivers a race has, until its roster says: eleven teams from 2026. */
+const gridSize = (year = 2025) => (year >= 2026 ? 22 : 20);
 
 const HistoricalData: React.FC = () => {
     const {
@@ -54,6 +57,17 @@ const HistoricalData: React.FC = () => {
         sessionsQuery.isPending ||
         (sessionKey !== undefined && (lapsQuery.isPending || rosterQuery.isPending));
 
+    const shown = hasError
+        ? 'error'
+        : isLoading
+          ? 'placeholder'
+          : laps.length === 0
+            ? 'empty'
+            : 'chart';
+    const title = selectedSession
+        ? `Lap times, ${selectedSession.year} ${selectedSession.meetingName}`
+        : undefined;
+
     const retry = useCallback(() => {
         void sessionsQuery.refetch();
         void lapsQuery.refetch();
@@ -82,63 +96,54 @@ const HistoricalData: React.FC = () => {
                 }
             />
 
-            {/* initial={false}: the route transition already fades the page in,
-                so a mount fade here stacked a second, later fade under it and
-                the content arrived visibly after the header. Only changes after
-                mount (loader → chart, a new session) animate. */}
-            <AnimatePresence mode="wait" initial={false}>
-                {hasError ? (
-                    <m.div
-                        key="error"
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={{ opacity: 0 }}
-                        transition={FADE}
-                    >
-                        <ErrorState
-                            title="Session data unavailable"
-                            message="The analysis service could not be reached."
-                            onRetry={retry}
-                        />
-                    </m.div>
-                ) : isLoading ? (
-                    <m.div
-                        key="loader"
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={{ opacity: 0 }}
-                        transition={FADE}
-                    >
-                        <DataVaultLoader />
-                    </m.div>
-                ) : (
-                    <m.div
-                        key="chart"
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={{ opacity: 0 }}
-                        transition={FADE}
-                    >
-                        {laps.length === 0 ? (
-                            <EmptyState
-                                title="No lap data for this session"
-                                message="Lap timings are only recorded for race sessions that have been ingested."
-                            />
-                        ) : (
-                            <LapTimeChart
-                                data={laps}
-                                title={
-                                    selectedSession
-                                        ? `Lap times, ${selectedSession.year} ${selectedSession.meetingName}`
-                                        : undefined
-                                }
-                                driverColorMap={driverColorMap}
-                                driverLabelMap={driverLabelMap}
-                            />
-                        )}
-                    </m.div>
-                )}
-            </AnimatePresence>
+            {/* Choosing another session is a navigation, committed inside a
+                transition, so the browser fades from what was there to what comes
+                (theme/routeTransition.ts). Data arriving is not one, and framer
+                fades that. initial={false}: whatever a page or a session opens
+                on has been faded in already. */}
+            <ViewTransition
+                key={sessionKey ?? 'none'}
+                enter="session-enter"
+                exit="session-exit"
+                default="none"
+            >
+                <div>
+                    <AnimatePresence mode="wait" initial={false}>
+                        <m.div key={shown} {...fade} transition={QUICK}>
+                            {shown === 'error' && (
+                                <ErrorState
+                                    title="Session data unavailable"
+                                    message="The analysis service could not be reached."
+                                    onRetry={retry}
+                                />
+                            )}
+                            {shown === 'placeholder' && (
+                                <LapTimeChartPlaceholder
+                                    title={title}
+                                    drivers={
+                                        rosterQuery.data?.drivers.length ??
+                                        gridSize(selectedSession?.year)
+                                    }
+                                />
+                            )}
+                            {shown === 'empty' && (
+                                <EmptyState
+                                    title="No lap data for this session"
+                                    message="Lap timings are only recorded for race sessions that have been ingested."
+                                />
+                            )}
+                            {shown === 'chart' && (
+                                <LapTimeChart
+                                    data={laps}
+                                    title={title}
+                                    driverColorMap={driverColorMap}
+                                    driverLabelMap={driverLabelMap}
+                                />
+                            )}
+                        </m.div>
+                    </AnimatePresence>
+                </div>
+            </ViewTransition>
         </>
     );
 };

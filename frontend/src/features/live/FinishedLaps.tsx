@@ -17,6 +17,12 @@ import type { LapDataRecord } from '../../types/telemetry';
 /** As many as fit beside the circuit; the data vault has them all. */
 const MAX_LAPS = 10;
 
+/**
+ * The panel with that many in it, in pixels. It is this tall from the start, or
+ * every lap finished would push the page down by a line.
+ */
+const FULL_HEIGHT = 440;
+
 interface FinishedLapsProps {
     laps: LapDataRecord[];
     driverId: number | null;
@@ -44,7 +50,7 @@ const FinishedLaps: React.FC<FinishedLapsProps> = ({ laps, driverId, currentLap 
         <Paper
             component="section"
             aria-labelledby="finished-laps-title"
-            sx={{ p: 2, height: '100%' }}
+            sx={{ p: 2, height: '100%', minHeight: FULL_HEIGHT }}
         >
             <Typography id="finished-laps-title" variant="h6" component="h2" sx={{ mb: 1 }}>
                 Finished laps

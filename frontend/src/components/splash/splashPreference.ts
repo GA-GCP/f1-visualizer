@@ -1,31 +1,33 @@
-const SKIP_KEY = 'f1v:skip-splash';
+// Named for the skip it first recorded; kept, so that nobody who had skipped
+// the intro is shown it again.
+const SEEN_KEY = 'f1v:skip-splash';
 
 /**
- * Whether the user has previously skipped the splash.
+ * Whether the intro has been seen on this device: it plays once on each.
  *
  * Wrapped because storage access itself throws in some contexts (Safari private
  * browsing, site data blocked), not just returns null.
  */
-export function isSplashSkipRemembered(): boolean {
+export function isSplashSeen(): boolean {
     try {
-        return localStorage.getItem(SKIP_KEY) === '1';
+        return localStorage.getItem(SEEN_KEY) === '1';
     } catch {
         return false;
     }
 }
 
-export function rememberSplashSkip(): void {
+export function rememberSplash(): void {
     try {
-        localStorage.setItem(SKIP_KEY, '1');
+        localStorage.setItem(SEEN_KEY, '1');
     } catch {
-        // Nothing to do: the skip still applies to this session.
+        // Nothing to do: it plays again after the next sign-in.
     }
 }
 
 /** Test seam, and the undo for a user who wants the intro back. */
-export function forgetSplashSkip(): void {
+export function forgetSplash(): void {
     try {
-        localStorage.removeItem(SKIP_KEY);
+        localStorage.removeItem(SEEN_KEY);
     } catch {
         // ignore
     }

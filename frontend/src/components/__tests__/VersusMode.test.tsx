@@ -99,19 +99,11 @@ describe('VersusMode Page', () => {
     it('shows loading state initially, then renders comparison engine when data arrives', async () => {
         renderAt('/');
 
-        // Verify the HeadToHeadLoader splash is rendered during loading
-        expect(screen.getByText('INITIALIZING VERSUS MODE...')).toBeInTheDocument();
+        expect(screen.getByRole('status')).toHaveTextContent('Loading the comparison');
         expect(screen.queryByTestId('mock-radar-chart')).not.toBeInTheDocument();
 
-        // Wait on the radar, not on 'COMPARISON ENGINE': the ghost loader
-        // renders that heading too, so waiting for it was satisfied by the
-        // loader itself and the assertion below only passed by timing luck.
-        await waitFor(() => {
-            expect(screen.getByTestId('mock-radar-chart')).toBeInTheDocument();
-        });
-
-        // The loader splash should be gone
-        expect(screen.queryByText('INITIALIZING VERSUS MODE...')).not.toBeInTheDocument();
+        expect(await screen.findByTestId('mock-radar-chart')).toBeInTheDocument();
+        expect(screen.queryByRole('status')).not.toBeInTheDocument();
 
         // Verify stat bars rendered (by checking for driver wins)
         // Since the mock is now dynamic, there will only be exactly one "54" and one "5"
@@ -141,5 +133,16 @@ describe('VersusMode Page', () => {
 
         expect(await screen.findByText(/driver data unavailable/i)).toBeInTheDocument();
         expect(screen.getByRole('button', { name: /retry/i })).toBeInTheDocument();
+    });
+
+    it('asks for a driver when one is cleared, with both fields still there', async () => {
+        // An empty parameter is a cleared slot. The placeholder came back for it
+        // and stayed, taking the field that would have filled it again.
+        renderAt('/?a=&b=16');
+
+        expect(await screen.findByText('Choose two drivers')).toBeInTheDocument();
+        expect(screen.getByLabelText('Driver A')).toHaveValue('');
+        expect(screen.getByLabelText('Driver B')).toHaveValue('LEC Charles Leclerc');
+        expect(screen.queryByRole('status')).not.toBeInTheDocument();
     });
 });

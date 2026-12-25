@@ -5,44 +5,14 @@ import React from 'react';
 import { useLocation } from 'react-router-dom';
 import SplashBackground from '../components/splash/SplashBackground';
 import SplashCircuit from '../components/splash/SplashCircuit';
+import Wordmark from '../components/splash/Wordmark';
 import { FOOTER_NOTE } from '../components/ui/footerNote';
-import {
-    BRAND_GLOW,
-    FONT_FAMILY,
-    FONT_SIZE,
-    FONT_WEIGHT,
-    LETTER_SPACING,
-    wordmarkLetterColour,
-} from '../theme/tokens';
-
-// --- Per-letter stagger text reveal (adapted from SplashScreen) ---
-
-const TITLE_TEXT = 'F1 VISUALIZER';
-const LETTERS = TITLE_TEXT.split('');
-
-const letterContainerVariants = {
-    hidden: {},
-    visible: {
-        transition: { staggerChildren: 0.06, delayChildren: 0.5 },
-    },
-};
-
-const letterVariants = {
-    hidden: { opacity: 0, y: 20, filter: 'blur(8px)' },
-    visible: {
-        opacity: 1,
-        y: 0,
-        filter: 'blur(0px)',
-        transition: { duration: 0.3, ease: [0.2, 0.65, 0.3, 0.9] as const },
-    },
-};
+import { DUR, EASE, LANDING, LOOP } from '../theme/motion';
+import { BRAND_GLOW } from '../theme/tokens';
 
 // --- Landing Page ---
 
 const Landing: React.FC = () => {
-    // Flipped once the per-letter reveal has finished, so the compositing
-    // hints and the residual filter can be dropped.
-    const [revealed, setRevealed] = React.useState(false);
     const { loginWithRedirect } = useAuth0();
     const location = useLocation();
 
@@ -61,7 +31,7 @@ const Landing: React.FC = () => {
         <m.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            transition={{ duration: 0.5 }}
+            transition={{ duration: DUR.slow }}
             // Centred by the content's auto margins rather than by
             // justify-content, and free to scroll. justify-content: center
             // centred content taller than the page too, past both edges, where
@@ -98,71 +68,13 @@ const Landing: React.FC = () => {
                     my: 'auto',
                 }}
             >
-                {/* Per-letter title reveal.
-                    The page's title was twelve sibling spans with no heading
-                    role, so the document had no h1 and a screen reader spelled
-                    it out one letter at a time. The container carries the name
-                    and the level; the letters are decoration. */}
-                <Box
-                    sx={{ fontSize: { xs: FONT_SIZE.xxl, sm: FONT_SIZE.display }, lineHeight: 1.2 }}
-                >
-                    <m.div
-                        role="heading"
-                        aria-level={1}
-                        aria-label="F1 Visualizer"
-                        variants={letterContainerVariants}
-                        initial="hidden"
-                        animate="visible"
-                        onAnimationComplete={() => setRevealed(true)}
-                        style={{
-                            display: 'flex',
-                            justifyContent: 'center',
-                            flexWrap: 'wrap',
-                        }}
-                    >
-                        {LETTERS.map((letter, i) => {
-                            return (
-                                <m.span
-                                    key={i}
-                                    aria-hidden
-                                    variants={letterVariants}
-                                    style={{
-                                        display: 'inline-block',
-                                        fontFamily: FONT_FAMILY,
-                                        fontWeight: FONT_WEIGHT.strong,
-                                        fontStyle: 'italic',
-                                        letterSpacing: LETTER_SPACING.tight,
-                                        color: wordmarkLetterColour(i, LETTERS.length),
-                                        minWidth: letter === ' ' ? '0.3em' : undefined,
-                                        // No inline `willChange`. framer sets
-                                        // will-change for the properties it is
-                                        // animating and clears it when idle;
-                                        // hard-coding it here made all 13 glyphs
-                                        // permanently promoted compositing layers,
-                                        // for the life of the page.
-                                        //
-                                        // The finished variant also leaves
-                                        // `filter: blur(0px)`, which is a no-op
-                                        // visually but still keeps a filter region
-                                        // alive per layer, so it is cleared once
-                                        // the reveal has run.
-                                        ...(revealed
-                                            ? { filter: 'none', willChange: 'auto' }
-                                            : null),
-                                    }}
-                                >
-                                    {letter}
-                                </m.span>
-                            );
-                        })}
-                    </m.div>
-                </Box>
+                <Wordmark timing={LANDING.wordmark} heading />
 
                 {/* Tagline */}
                 <m.div
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.5, delay: 1.5, ease: 'easeOut' }}
+                    transition={{ duration: DUR.slow, delay: LANDING.tagline, ease: EASE.out }}
                 >
                     <Typography
                         color="textSecondary"
@@ -180,24 +92,24 @@ const Landing: React.FC = () => {
                     taller it is its full 500px-wide self. On a page of about
                     600px it used to push the button down onto the footer, and
                     a phone held sideways could not show the button at all. */}
-                <SplashCircuit continuous maxHeight="max(100px, 100dvh - 400px)" />
+                <SplashCircuit timing={LANDING.circuit} maxHeight="max(100px, 100dvh - 400px)" />
 
                 {/* Login button with pulsing glow.
 
                     This is the only interactive element on the page, so it is in
-                    within ~550 ms rather than the 2.2 s it used to wait; the title
+                    within ~600 ms rather than the 2.2 s it used to wait; the title
                     reveal and the rest of the decoration keep their own timing and
                     continue around it. */}
                 <m.div
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.4, delay: 0.15, ease: 'easeOut' }}
+                    transition={{ duration: DUR.slow, delay: LANDING.button, ease: EASE.out }}
                     style={{ position: 'relative', marginTop: 16 }}
                 >
                     {/* Pulsing glow ring behind the button */}
                     <m.div
                         animate={{ opacity: [0.2, 0.5, 0.2] }}
-                        transition={{ duration: 2.5, repeat: Infinity, ease: 'easeInOut' }}
+                        transition={{ duration: LOOP.invite, repeat: Infinity, ease: 'easeInOut' }}
                         style={{
                             position: 'absolute',
                             width: '140%',
@@ -248,7 +160,7 @@ const Landing: React.FC = () => {
                 <m.div
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
-                    transition={{ duration: 0.5, delay: 3.0 }}
+                    transition={{ duration: DUR.slow, delay: LANDING.footer }}
                 >
                     <Typography variant="caption" color="textDisabled">
                         {FOOTER_NOTE}

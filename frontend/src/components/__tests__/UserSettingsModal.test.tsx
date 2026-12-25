@@ -92,22 +92,22 @@ describe('UserSettingsModal', () => {
         const { rerender } = renderWithProviders(
             <UserSettingsModal open={true} onClose={vi.fn()} />,
         );
-        expect(screen.getByRole('progressbar')).toBeInTheDocument();
+        expect(screen.getByRole('status')).toHaveTextContent('Loading drivers');
 
         await act(async () => {
             resolveFetch(mockDrivers);
         });
-        await waitFor(() => expect(screen.queryByRole('progressbar')).not.toBeInTheDocument());
+        await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument());
 
         // The roster is cached now, so reopening shows the list immediately
-        // rather than a second spinner and a second request.
+        // rather than a second placeholder and a second request.
         rerender(<UserSettingsModal open={false} onClose={vi.fn()} />);
         rerender(<UserSettingsModal open={true} onClose={vi.fn()} />);
-        // No second spinner: cached data renders immediately. (Whether a
+        // No second placeholder: cached data renders immediately. (Whether a
         // background refetch also happens is a staleTime question, asserted
         // against the real client in queryClient.test.ts, not here — the test
         // client deliberately uses staleTime 0 for determinism.)
-        expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+        expect(screen.queryByRole('status')).not.toBeInTheDocument();
     });
 
     it('pre-selects the existing favorite driver and saves updates', async () => {

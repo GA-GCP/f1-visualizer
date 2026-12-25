@@ -1,5 +1,6 @@
 import { WebSocketServer } from 'ws';
-import type { Server } from 'node:http';
+import { heldFor } from './hold';
+import type { IncomingMessage, Server } from 'node:http';
 
 /** STOMP terminates every frame with a NULL octet. */
 const NUL = '\0';
@@ -71,12 +72,14 @@ export function telemetryStandIn(
         );
     });
 
-    sockets.on('connection', (ws) => {
+    sockets.on('connection', (ws, request: IncomingMessage) => {
         // destination -> subscription id
         const subscriptions = new Map<string, string>();
         let messageId = 0;
         let timer: ReturnType<typeof setInterval> | undefined;
         let index = 0;
+        // The feed starts late where the page asks (e2e/stand-ins/hold.ts).
+        const startsAt = Date.now() + heldFor(request, 'feed');
 
         const send = (destination: string, payload: unknown) => {
             const id = subscriptions.get(destination);
@@ -116,6 +119,7 @@ export function telemetryStandIn(
                     // test's patience, slow enough to stay a stream rather than
                     // one burst the rAF flush collapses into a single frame.
                     timer = setInterval(() => {
+                        if (Date.now() < startsAt) return;
                         const point = path[index % path.length];
                         index++;
                         send('/topic/race-location', {

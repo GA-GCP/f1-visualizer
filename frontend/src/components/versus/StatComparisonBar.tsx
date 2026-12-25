@@ -45,7 +45,7 @@ const StatComparisonBar: React.FC<StatComparisonBarProps> = ({
     const percentageA = shareOfA(valA, valB, invert);
     const percentageB = 100 - percentageA;
     const reduceMotion = useReducedMotion();
-    const reveal = reduceMotion ? { duration: 0 } : { duration: DUR.reveal, ease: EASE.out };
+    const reveal = reduceMotion ? { duration: DUR.none } : { duration: DUR.reveal, ease: EASE.out };
 
     // Championship finish shows as "P1", "P3"; 0 means never classified.
     const formatVal = (v: number) => {

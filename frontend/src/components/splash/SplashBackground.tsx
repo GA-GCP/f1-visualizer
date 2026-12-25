@@ -1,6 +1,7 @@
 import { Box } from '@mui/material';
 import { m, useReducedMotion } from 'framer-motion';
 import React from 'react';
+import { DUR, LOOP } from '../../theme/motion';
 import { APP_BG, BACKDROP_GLOW, SWEEP_GRADIENT } from '../../theme/tokens';
 
 const GRID_SVG = encodeURIComponent(
@@ -24,7 +25,7 @@ const SplashBackground: React.FC = () => {
                 }}
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
-                transition={{ duration: 0.3 }}
+                transition={{ duration: DUR.base }}
             />
 
             {/* Diagonal gradient sweep.
@@ -47,7 +48,7 @@ const SplashBackground: React.FC = () => {
                     }}
                     animate={reduceMotion ? undefined : { x: ['0%', '-50%'], y: ['0%', '-50%'] }}
                     transition={{
-                        duration: 2.5,
+                        duration: LOOP.sweep,
                         ease: 'easeInOut',
                         repeat: Infinity,
                         repeatType: 'reverse',
@@ -68,7 +69,7 @@ const SplashBackground: React.FC = () => {
 
             {/* Pulsing radial glow — opacity only, so it stays on the compositor,
                 but it is still an infinite loop and is dropped under
-                prefers-reduced-m. */}
+                prefers-reduced-motion. */}
             <m.div
                 style={{
                     position: 'absolute',
@@ -77,7 +78,7 @@ const SplashBackground: React.FC = () => {
                     opacity: reduceMotion ? 0.5 : undefined,
                 }}
                 animate={reduceMotion ? undefined : { opacity: [0.3, 0.7, 0.3] }}
-                transition={{ duration: 3, repeat: Infinity, ease: 'easeInOut' }}
+                transition={{ duration: LOOP.glow, repeat: Infinity, ease: 'easeInOut' }}
             />
         </Box>
     );

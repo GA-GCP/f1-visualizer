@@ -3,11 +3,6 @@ import type { RaceSession } from '../../api/referenceApi';
 
 export type RaceSessionMode = 'LIVE' | 'SIMULATION';
 
-interface SessionMeta {
-    year: number;
-    meetingName: string;
-}
-
 /**
  * The live console's session lifecycle as one state machine.
  *
@@ -67,7 +62,6 @@ export interface RaceSessionApi {
     state: RaceSessionState;
     /** Null unless a session is running. */
     activeSession: { key: number; mode: RaceSessionMode } | null;
-    meta: SessionMeta | null;
     /** The session that is running, and which run of it this is. */
     running: RaceSession | null;
     run: number | null;
@@ -95,10 +89,6 @@ export function useRaceSession(): RaceSessionApi {
     return {
         state,
         activeSession: state.status === 'idle' ? null : { key: state.key, mode: state.mode },
-        meta:
-            state.status === 'idle'
-                ? null
-                : { year: state.session.year, meetingName: state.session.meetingName },
         running: state.status === 'idle' ? null : state.session,
         run: state.status === 'idle' ? null : state.run,
         isSessionActive: state.status !== 'idle',

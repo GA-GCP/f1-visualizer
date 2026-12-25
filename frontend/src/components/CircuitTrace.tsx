@@ -3,7 +3,7 @@ import { AnimatePresence, m, useReducedMotion } from 'framer-motion';
 import React, { memo, useRef, useEffect, useLayoutEffect, useState } from 'react';
 import { createLogger } from '../lib/logger';
 import { DUR, fade } from '../theme/motion';
-import { BORDER_SUBTLE, CANVAS_BG } from '../theme/tokens';
+import { BORDER_SUBTLE, CANVAS_BG, WASH_HOVER } from '../theme/tokens';
 import {
     createProjection,
     easeBounds,
@@ -14,7 +14,8 @@ import {
     type Bounds,
 } from '../utils/circuitProjection';
 import { drawCarDot, strokeTrace, type DriverHistory } from '../utils/circuitRenderer';
-import CircuitTraceLoadingOverlay from './CircuitTraceLoadingOverlay';
+import { CIRCUIT_BOX, CIRCUIT_PATH } from './splash/circuitPath';
+import Placeholder from './ui/Placeholder';
 import type { DriverProfile } from '../api/referenceApi';
 import type { LocationPacket } from '../types/telemetry';
 
@@ -35,8 +36,6 @@ interface CircuitTraceProps {
     isSessionActive: boolean;
     /** Whether the session is initializing (waiting for first telemetry data). */
     isInitializing: boolean;
-    /** Metadata about the active session (year and meeting name). */
-    sessionMeta: { year: number; meetingName: string } | null;
     /** Driver code for the selected driver (e.g. "VER"). */
     driverCode: string | null;
     /** What stands in the circuit's place until a session starts. */
@@ -94,7 +93,6 @@ const CircuitTrace: React.FC<CircuitTraceProps> = ({
     resetKey,
     isSessionActive,
     isInitializing,
-    sessionMeta,
     driverCode,
     idle,
 }) => {
@@ -530,18 +528,27 @@ const CircuitTrace: React.FC<CircuitTraceProps> = ({
                             {idle}
                         </m.div>
                     )}
-                    {/* Conditioned on sessionMeta itself, not on two derived
-                        booleans that happen to imply it. The assertion held only
-                        because the parent sets the meta before flipping
-                        isInitializing — an ordering nothing enforced, and a
-                        crash if it ever changed. */}
-                    {isLoading && sessionMeta && (
-                        <CircuitTraceLoadingOverlay
+                    {isLoading && (
+                        <m.div
                             key="loading"
-                            year={sessionMeta.year}
-                            meetingName={sessionMeta.meetingName}
-                            driverCode={driverCode || 'N/A'}
-                        />
+                            {...fade}
+                            style={{ gridArea: '1 / 1', justifySelf: 'center', width: '75%' }}
+                        >
+                            <Placeholder label="Loading the circuit">
+                                <svg
+                                    viewBox={`0 0 ${CIRCUIT_BOX.width} ${CIRCUIT_BOX.height}`}
+                                    style={{ display: 'block', width: '100%' }}
+                                >
+                                    <path
+                                        d={CIRCUIT_PATH}
+                                        fill="none"
+                                        stroke={WASH_HOVER}
+                                        strokeWidth={10}
+                                        strokeLinejoin="round"
+                                    />
+                                </svg>
+                            </Placeholder>
+                        </m.div>
                     )}
                 </AnimatePresence>
             </Box>

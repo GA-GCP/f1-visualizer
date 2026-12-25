@@ -1,4 +1,4 @@
-import { cssEase, DUR, EASE } from './motion';
+import { cssEase, DUR, EASE, ms } from './motion';
 import type { Interpolation, Theme } from '@mui/material';
 
 /**
@@ -28,8 +28,6 @@ import type { Interpolation, Theme } from '@mui/material';
  * Where the API is missing the navigation simply commits without animation.
  */
 
-const ms = (seconds: number) => `${Math.round(seconds * 1000)}ms`;
-
 /**
  * Material's fade-through timing: the outgoing page is gone in 90 ms, and the
  * incoming one fades in over the next ~210 ms, so the two are never both
@@ -54,6 +52,15 @@ export const routeTransitionStyles: Interpolation<Theme> = {
     },
     '::view-transition-new(.route-enter)': {
         animation: `f1v-route-in ${ms(ENTER)} ${cssEase(EASE.out)} ${ms(ENTER_DELAY)} both`,
+    },
+
+    // Another session on the same page: its panels stay where they are, so the
+    // one fades through to the other and nothing moves.
+    '::view-transition-old(.session-exit)': {
+        animation: `f1v-route-fade-out ${ms(EXIT)} linear both`,
+    },
+    '::view-transition-new(.session-enter)': {
+        animation: `f1v-route-fade-in ${ms(ENTER)} linear ${ms(ENTER_DELAY)} both`,
     },
 
     // Everything outside the page — the background and the footer — switches

@@ -6,7 +6,6 @@ import {
     Button,
     Box,
     Typography,
-    CircularProgress,
     Alert,
     useMediaQuery,
     useTheme,
@@ -17,6 +16,7 @@ import { queries } from '../../api/queries';
 import { useUser } from '../../context/UserContext';
 import { createLogger } from '../../lib/logger';
 import { BORDER_SUBTLE } from '../../theme/tokens';
+import DriverFieldPlaceholder from '../selectors/DriverFieldPlaceholder';
 import DriverSelector from '../selectors/DriverSelector';
 import type { DriverProfile } from '../../api/referenceApi';
 
@@ -36,8 +36,7 @@ const UserSettingsModal: React.FC<UserSettingsModalProps> = ({ open, onClose }) 
     const [isSaving, setIsSaving] = useState(false);
     const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-    // Cached across opens now: reopening the dialog no longer refetches, and the
-    // spinner only appears the first time.
+    // Cached across opens, so the placeholder only shows the first time.
     const driversQuery = useQuery({ ...queries.drivers(), enabled: open });
     const drivers = driversQuery.data ?? null;
     const isLoading = open && driversQuery.isPending;
@@ -84,30 +83,21 @@ const UserSettingsModal: React.FC<UserSettingsModalProps> = ({ open, onClose }) 
                         {errorMsg}
                     </Alert>
                 )}
-                {isLoading ? (
-                    <Box
-                        sx={{
-                            display: 'flex',
-                            justifyContent: 'center',
-                            alignItems: 'center',
-                            py: 6,
-                        }}
-                    >
-                        <CircularProgress size={40} />
-                    </Box>
-                ) : (
-                    <Box sx={{ mt: 2 }}>
-                        <Typography variant="body2" color="textSecondary" sx={{ mb: 2 }}>
-                            The live console opens on this driver.
-                        </Typography>
+                <Box sx={{ mt: 2 }}>
+                    <Typography variant="body2" color="textSecondary" sx={{ mb: 2 }}>
+                        The live console opens on this driver.
+                    </Typography>
+                    {isLoading ? (
+                        <DriverFieldPlaceholder />
+                    ) : (
                         <DriverSelector
                             label="Default driver"
                             options={drivers ?? []}
                             value={selectedDriver}
                             onChange={setChosenDriver}
                         />
-                    </Box>
-                )}
+                    )}
+                </Box>
             </DialogContent>
             <DialogActions sx={{ borderTop: `1px solid ${BORDER_SUBTLE}` }}>
                 <Button onClick={onClose} color="inherit">

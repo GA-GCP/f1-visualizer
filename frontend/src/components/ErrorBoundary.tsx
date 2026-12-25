@@ -3,6 +3,7 @@ import { Box, Typography, Button, Stack } from '@mui/material';
 import { m } from 'framer-motion';
 import React from 'react';
 import { createLogger } from '../lib/logger';
+import { DUR, LOOP } from '../theme/motion';
 
 const log = createLogger('error-boundary');
 
@@ -112,7 +113,7 @@ class ErrorBoundary extends React.Component<React.PropsWithChildren, ErrorBounda
                     <m.div
                         initial={{ opacity: 0, scale: 0.95 }}
                         animate={{ opacity: 1, scale: 1 }}
-                        transition={{ duration: 0.3 }}
+                        transition={{ duration: DUR.base }}
                     >
                         <ErrorOutlineIcon color="error" fontSize="large" aria-hidden="true" />
                         <Typography variant="h5" component="h1" sx={{ mb: 2 }}>
@@ -121,7 +122,7 @@ class ErrorBoundary extends React.Component<React.PropsWithChildren, ErrorBounda
                         {isAutoRetrying ? (
                             <m.div
                                 animate={{ opacity: [0.3, 1, 0.3] }}
-                                transition={{ repeat: Infinity, duration: 1.5 }}
+                                transition={{ repeat: Infinity, duration: LOOP.retry }}
                             >
                                 <Typography variant="body1" color="textSecondary" sx={{ mb: 1 }}>
                                     {`Trying again (${this.state.retryCount + 1}/${MAX_AUTO_RETRIES})`}

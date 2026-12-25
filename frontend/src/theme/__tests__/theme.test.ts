@@ -62,6 +62,39 @@ describe('broadcastTheme', () => {
         }
     });
 
+    it('brings every popup in with the one entrance, and no other', () => {
+        const { components } = broadcastTheme;
+        for (const surface of [
+            components?.MuiAutocomplete?.styleOverrides?.paper,
+            components?.MuiDialog?.styleOverrides?.paper,
+            components?.MuiMenu?.styleOverrides?.paper,
+            components?.MuiPopover?.styleOverrides?.paper,
+            components?.MuiTooltip?.styleOverrides?.tooltip,
+            components?.MuiSnackbar?.styleOverrides?.root,
+        ]) {
+            expect(surface).toHaveProperty('animation', expect.stringMatching(/^f1v-popup-in /));
+            // A fade alone for a reader who asked for no motion.
+            expect(surface).toHaveProperty(
+                ['@media (prefers-reduced-motion: reduce)', 'animationName'],
+                'f1v-fade-in',
+            );
+        }
+        // MUI's own entrance would run on top of it.
+        for (const { enter } of [
+            components?.MuiDialog?.defaultProps?.transitionDuration,
+            components?.MuiMenu?.defaultProps?.transitionDuration,
+            components?.MuiPopover?.defaultProps?.transitionDuration,
+            components?.MuiSnackbar?.defaultProps?.transitionDuration,
+        ] as { enter: number }[]) {
+            expect(enter).toBe(0);
+        }
+    });
+
+    it('keeps a placeholder still', () => {
+        // MUI's pulse never ends, and a page may show a dozen of them.
+        expect(broadcastTheme.components?.MuiSkeleton?.defaultProps?.animation).toBe(false);
+    });
+
     it('sets every variant from one scale of seven sizes and three weights', () => {
         const sizes: readonly unknown[] = Object.values(FONT_SIZE);
         const weights: readonly unknown[] = Object.values(FONT_WEIGHT);

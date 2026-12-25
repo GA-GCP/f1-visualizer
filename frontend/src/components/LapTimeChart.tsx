@@ -16,6 +16,7 @@ import { visuallyHidden } from '@mui/utils';
 import * as d3 from 'd3';
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { hasLapDuration, type PlottableLap } from '../api/schemas';
+import { DUR, ms } from '../theme/motion';
 import {
     CHART_GRID,
     COMPOUND_COLOURS,
@@ -44,6 +45,7 @@ import {
     slowLapThreshold,
 } from '../utils/lapChart';
 import { formatLapTime } from '../utils/lapTime';
+import { chartHeaderSx, legendItemSx, legendRowSx, legendSx, plotHeight } from './lapChartLayout';
 import type { LapDataRecord } from '../types/telemetry';
 
 interface LapTimeChartProps {
@@ -260,7 +262,7 @@ const LapTimeChart: React.FC<LapTimeChartProps> = ({
                             data-testid="lap-series"
                             data-driver={s.driverNumber}
                             opacity={dimmed ? 0.15 : 1}
-                            style={{ transition: 'opacity 150ms' }}
+                            style={{ transition: `opacity ${ms(DUR.fast)}` }}
                         >
                             <path
                                 d={line(s.laps) ?? undefined}
@@ -355,16 +357,7 @@ const LapTimeChart: React.FC<LapTimeChartProps> = ({
 
     return (
         <Paper sx={{ p: { xs: 2, md: 3 } }}>
-            <Box
-                sx={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'baseline',
-                    flexWrap: 'wrap',
-                    columnGap: 2,
-                    mb: 1.5,
-                }}
-            >
+            <Box sx={chartHeaderSx}>
                 <Typography id={headingId} variant="h6" component="h2">
                     {title ?? 'Lap times'}
                 </Typography>
@@ -384,28 +377,8 @@ const LapTimeChart: React.FC<LapTimeChartProps> = ({
 
             {/* Legend: a control, not a key. Click to show or hide a driver,
                 hover or focus to bring one forward. */}
-            <Box
-                sx={{
-                    display: 'flex',
-                    flexWrap: 'wrap',
-                    alignItems: 'center',
-                    gap: 1,
-                    mb: 1.5,
-                }}
-            >
-                <Box
-                    component="ul"
-                    aria-label="Drivers"
-                    sx={{
-                        display: 'flex',
-                        flexWrap: 'wrap',
-                        gap: 0.75,
-                        listStyle: 'none',
-                        m: 0,
-                        p: 0,
-                        flex: 1,
-                    }}
-                >
+            <Box sx={legendRowSx}>
+                <Box component="ul" aria-label="Drivers" sx={legendSx}>
                     {series.map((s) => {
                         const shown = !hidden.has(s.driverNumber);
                         const colour = colours.get(s.driverNumber);
@@ -420,14 +393,8 @@ const LapTimeChart: React.FC<LapTimeChartProps> = ({
                                     onFocus={() => shown && setHighlighted(s.driverNumber)}
                                     onBlur={() => setHighlighted(null)}
                                     sx={{
-                                        gap: 0.75,
-                                        px: 1,
-                                        py: 0.5,
-                                        borderRadius: 1,
-                                        typography: 'caption',
-                                        fontWeight: FONT_WEIGHT.label,
+                                        ...legendItemSx,
                                         color: shown ? 'common.white' : 'text.secondary',
-                                        border: '1px solid',
                                         borderColor: shown ? BORDER_STRONG : 'transparent',
                                         bgcolor: shown ? WASH : 'transparent',
                                         textDecoration: shown ? 'none' : 'line-through',
@@ -473,7 +440,7 @@ const LapTimeChart: React.FC<LapTimeChartProps> = ({
                 sx={{
                     position: 'relative',
                     width: '100%',
-                    height: { xs: 280, sm: 'clamp(320px, 36vw, 460px)' },
+                    height: plotHeight,
                     outline: 'none',
                     borderRadius: 1,
                     '&:focus-visible': { boxShadow: `0 0 0 2px ${TEXT_PRIMARY}` },

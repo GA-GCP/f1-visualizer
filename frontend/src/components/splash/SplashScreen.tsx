@@ -1,42 +1,12 @@
 import { Box, Button, Typography } from '@mui/material';
 import { m } from 'framer-motion';
-import React, { useCallback, useState } from 'react';
-import {
-    FONT_FAMILY,
-    FONT_SIZE,
-    FONT_WEIGHT,
-    LETTER_SPACING,
-    wordmarkLetterColour,
-} from '../../theme/tokens';
+import React, { useState } from 'react';
+import { EASE, INTRO } from '../../theme/motion';
 import SplashBackground from './SplashBackground';
 import SplashCircuit from './SplashCircuit';
-import { rememberSplashSkip } from './splashPreference';
-import SplashProgress from './SplashProgress';
+import { rememberSplash } from './splashPreference';
 import { useSplashSequence } from './useSplashSequence';
-
-// --- Per-letter stagger text reveal ---
-
-const TITLE_TEXT = 'F1 VISUALIZER';
-const LETTERS = TITLE_TEXT.split('');
-
-const letterContainerVariants = {
-    hidden: {},
-    visible: {
-        transition: { staggerChildren: 0.06, delayChildren: 1.6 },
-    },
-};
-
-const letterVariants = {
-    hidden: { opacity: 0, y: 20, filter: 'blur(8px)' },
-    visible: {
-        opacity: 1,
-        y: 0,
-        filter: 'blur(0px)',
-        transition: { duration: 0.3, ease: [0.2, 0.65, 0.3, 0.9] as const },
-    },
-};
-
-// --- Splash Screen ---
+import Wordmark from './Wordmark';
 
 interface SplashScreenProps {
     onComplete: () => void;
@@ -46,25 +16,24 @@ interface SplashScreenProps {
     failures?: string[];
 }
 
+/** The intro: a second or so after the first sign-in on a device. */
 const SplashScreen: React.FC<SplashScreenProps> = ({ onComplete, readiness, failures = [] }) => {
-    // Flipped once the per-letter reveal has finished, so the compositing
-    // hints and the residual filter can be dropped.
-    const [revealed, setRevealed] = React.useState(false);
     const [skipped, setSkipped] = useState(false);
-    const { phase, progress } = useSplashSequence(onComplete, { readiness, skipped });
-
-    const handleSkip = useCallback(() => {
-        // Remembered, so a user who has opted out once never sees it again.
-        rememberSplashSkip();
-        setSkipped(true);
-    }, []);
+    useSplashSequence(
+        () => {
+            // However it ended: played out or skipped, it has been seen.
+            rememberSplash();
+            onComplete();
+        },
+        { readiness, skipped },
+    );
 
     return (
         <m.div
             key="splash"
             initial={{ opacity: 1 }}
             exit={{ opacity: 0, scale: 1.02 }}
-            transition={{ duration: 0.5, ease: [0.4, 0, 1, 1] }}
+            transition={{ duration: INTRO.exit, ease: EASE.in }}
             style={{
                 position: 'fixed',
                 inset: 0,
@@ -77,10 +46,9 @@ const SplashScreen: React.FC<SplashScreenProps> = ({ onComplete, readiness, fail
             role="status"
             aria-label="Loading F1 Visualizer"
         >
-            {/* Animated background layers */}
             <SplashBackground />
 
-            {/* Center content wrapper (relative, above background) */}
+            {/* Relative, above the background. */}
             <Box
                 sx={{
                     position: 'relative',
@@ -93,64 +61,9 @@ const SplashScreen: React.FC<SplashScreenProps> = ({ onComplete, readiness, fail
                     px: 2,
                 }}
             >
-                {/* Title text reveal */}
-                <Box
-                    sx={{ fontSize: { xs: FONT_SIZE.xxl, sm: FONT_SIZE.display }, lineHeight: 1.2 }}
-                >
-                    <m.div
-                        variants={letterContainerVariants}
-                        initial="hidden"
-                        animate="visible"
-                        onAnimationComplete={() => setRevealed(true)}
-                        style={{
-                            display: 'flex',
-                            justifyContent: 'center',
-                            flexWrap: 'wrap',
-                        }}
-                    >
-                        {LETTERS.map((letter, i) => {
-                            return (
-                                <m.span
-                                    key={i}
-                                    variants={letterVariants}
-                                    style={{
-                                        display: 'inline-block',
-                                        fontFamily: FONT_FAMILY,
-                                        fontWeight: FONT_WEIGHT.strong,
-                                        fontStyle: 'italic',
-                                        letterSpacing: LETTER_SPACING.tight,
-                                        color: wordmarkLetterColour(i, LETTERS.length),
-                                        minWidth: letter === ' ' ? '0.3em' : undefined,
-                                        // No inline `willChange`. framer sets
-                                        // will-change for the properties it is
-                                        // animating and clears it when idle;
-                                        // hard-coding it here made all 13 glyphs
-                                        // permanently promoted compositing layers,
-                                        // for the life of the page.
-                                        //
-                                        // The finished variant also leaves
-                                        // `filter: blur(0px)`, which is a no-op
-                                        // visually but still keeps a filter region
-                                        // alive per layer, so it is cleared once
-                                        // the reveal has run.
-                                        ...(revealed
-                                            ? { filter: 'none', willChange: 'auto' }
-                                            : null),
-                                    }}
-                                >
-                                    {letter}
-                                </m.span>
-                            );
-                        })}
-                    </m.div>
-                </Box>
-
-                {/* Circuit animation */}
-                <SplashCircuit phase={phase} />
+                <Wordmark timing={INTRO.wordmark} />
+                <SplashCircuit timing={INTRO.circuit} />
             </Box>
-
-            {/* Pit-lane progress bar */}
-            <SplashProgress progress={progress} />
 
             {/* Prefetch failures are shown rather than swallowed. Startup does not
                 block on them — the page underneath fetches and reports for
@@ -162,7 +75,7 @@ const SplashScreen: React.FC<SplashScreenProps> = ({ onComplete, readiness, fail
                     variant="caption"
                     sx={{
                         position: 'absolute',
-                        bottom: 136,
+                        bottom: 88,
                         left: '50%',
                         transform: 'translateX(-50%)',
                         color: 'warning.main',
@@ -175,7 +88,7 @@ const SplashScreen: React.FC<SplashScreenProps> = ({ onComplete, readiness, fail
             )}
 
             <Button
-                onClick={handleSkip}
+                onClick={() => setSkipped(true)}
                 size="small"
                 sx={{
                     position: 'absolute',

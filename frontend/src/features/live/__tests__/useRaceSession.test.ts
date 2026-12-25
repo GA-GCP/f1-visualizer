@@ -18,7 +18,6 @@ describe('useRaceSession', () => {
         expect(result.current.isSessionActive).toBe(false);
         expect(result.current.isInitializing).toBe(false);
         expect(result.current.activeSession).toBeNull();
-        expect(result.current.meta).toBeNull();
     });
 
     it('enters initializing on start, carrying the session identity', () => {
@@ -29,7 +28,7 @@ describe('useRaceSession', () => {
         expect(result.current.isSessionActive).toBe(true);
         expect(result.current.isInitializing).toBe(true);
         expect(result.current.activeSession).toEqual({ key: 9165, mode: 'SIMULATION' });
-        expect(result.current.meta).toEqual({ year: 2023, meetingName: 'Singapore Grand Prix' });
+        expect(result.current.running).toBe(race);
     });
 
     it('becomes active on the first frame', () => {
@@ -125,7 +124,6 @@ describe('useRaceSession', () => {
         act(() => result.current.cancel());
 
         expect(result.current.activeSession).toBeNull();
-        expect(result.current.meta).toBeNull();
         expect(result.current.isInitializing).toBe(false);
         expect(result.current.isSessionActive).toBe(false);
     });

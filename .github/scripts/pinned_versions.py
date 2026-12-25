@@ -312,7 +312,7 @@ def check_google_provider() -> None:
     if not locked:
         return
     oldest = min(locked, key=numbers)
-    cutoff = dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=14)
+    cutoff = dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=10)
     try:
         releases = github("repos/hashicorp/terraform-provider-google/releases?per_page=30")
     except Exception as e:  # noqa: BLE001
@@ -328,7 +328,7 @@ def check_google_provider() -> None:
         best = max(settled, key=numbers)
         if numbers(best) > numbers(oldest):
             line(
-                f"Google provider: the lock files hold **{oldest}** and {best} has been out for over two weeks. "
+                f"Google provider: the lock files hold **{oldest}** and {best} has been out for over ten days. "
                 "Dependabot's opentofu ecosystem should have proposed it; check its job log."
             )
 

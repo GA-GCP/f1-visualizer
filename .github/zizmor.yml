@@ -1,0 +1,8 @@
+# zizmor asks for a Dependabot cooldown of at least seven days by default. This
+# repository waits three, and seven for a major release where Dependabot can
+# tell one apart (see the comment on `cooldown` in dependabot.yml). The audit
+# still fails an entry that has no cooldown, or one shorter than this.
+rules:
+  dependabot-cooldown:
+    config:
+      days: 3

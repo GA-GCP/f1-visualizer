@@ -16,10 +16,11 @@
 #
 # `cooldown` is the other change. Dependabot would otherwise open a PR for a
 # release published minutes ago, which is precisely the window in which a
-# compromised or broken release is still unnoticed. Waiting a week costs
-# nothing on a project this size and takes us out of the blast radius of the
-# npm-style attacks that depend on being merged fast. Seven days is also the
-# floor zizmor's dependabot-cooldown audit (Workflow Lint) holds this file to.
+# compromised or broken release is still unnoticed. Minor and patch releases
+# wait three days: a compromised release is usually found and pulled within
+# days, and a fix does not sit for longer than it has to. Majors wait seven,
+# because their first days are the ones that bring follow-up fixes.
+# .github/zizmor.yml holds this file to the three days (Workflow Lint).
 #
 # It is a per-ecosystem property, not a top-level one — the schema rejects it at
 # the root — so it is repeated on each entry below.
@@ -27,7 +28,7 @@
 # `semver-major-days` goes only on npm and maven. Dependabot rejects it for
 # docker, github-actions, opentofu and pre-commit: a Docker digest, an Actions
 # SHA and a hook revision have no major component to treat differently. Those
-# get `default-days` alone, which applies to every update they produce.
+# get `default-days` alone, so every update they produce waits three days.
 #
 # The ecosystems run on different days. With all of them at 06:00 on a
 # Monday, every PR — and every PR Checks run — arrived in the same few minutes,
@@ -60,8 +61,8 @@ updates:
       time: '06:00'
       timezone: America/New_York
     cooldown:
-      default-days: 7
-      semver-major-days: 14
+      default-days: 3
+      semver-major-days: 7
     open-pull-requests-limit: 5
     # This ecosystem skips a dependency declared as an `npm:` alias, which
     # TypeScript is: @typescript/native is TypeScript 7 for tsc, and typescript
@@ -117,7 +118,7 @@ updates:
       time: '06:00'
       timezone: America/New_York
     cooldown:
-      default-days: 7
+      default-days: 3
     open-pull-requests-limit: 3
     ignore:
       - dependency-name: node
@@ -146,7 +147,7 @@ updates:
       time: '06:00'
       timezone: America/New_York
     cooldown:
-      default-days: 7
+      default-days: 3
     open-pull-requests-limit: 3
     groups:
       codeql-action:
@@ -173,8 +174,8 @@ updates:
       time: '06:00'
       timezone: America/New_York
     cooldown:
-      default-days: 7
-      semver-major-days: 14
+      default-days: 3
+      semver-major-days: 7
     open-pull-requests-limit: 5
     groups:
       backend-minor-patch:
@@ -208,7 +209,7 @@ updates:
       time: '06:00'
       timezone: America/New_York
     cooldown:
-      default-days: 7
+      default-days: 3
     open-pull-requests-limit: 3
     ignore:
       - dependency-name: eclipse-temurin
@@ -229,7 +230,7 @@ updates:
   # opentofu ecosystem resolves against that registry and refreshes the locks
   # with `tofu providers lock`, exactly as a developer would; the terraform
   # ecosystem expects registry.terraform.io keys. pinned-versions.yml also
-  # reports a provider release that has been out for two weeks with no PR, so
+  # reports a provider release that has been out for ten days with no PR, so
   # an update job that quietly finds nothing does not go unnoticed.
   #
   # Dependabot updates the constraint in versions.tf and the lock alongside it.
@@ -247,7 +248,7 @@ updates:
       time: '06:00'
       timezone: America/New_York
     cooldown:
-      default-days: 7
+      default-days: 3
     open-pull-requests-limit: 3
     groups:
       opentofu-providers:
@@ -270,7 +271,7 @@ updates:
       time: '06:00'
       timezone: America/New_York
     cooldown:
-      default-days: 7
+      default-days: 3
     open-pull-requests-limit: 2
     groups:
       pre-commit-hooks:

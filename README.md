@@ -61,7 +61,7 @@ cited in code comments and commit messages, so a comment that says *why* a line 
 followed back to the finding that put it there. See [`docs/audits/`](docs/audits/).
 
 <p align="center">
-  <img src="docs/screenshots/live-console-showcase.png" alt="The Live Console on desktop, a circuit trace drawn on Canvas from a streaming STOMP feed beside the race initialisation panel, simulation timeline and live telemetry readouts, with the same console on a Pixel 7 in front of it" width="900" />
+  <img src="docs/screenshots/live-console-showcase.png" alt="The Live Console on desktop, a circuit trace drawn on Canvas from a streaming STOMP feed beside the driver, the live telemetry readouts and the finished laps, with the simulation timeline below and the same console on a Pixel 7 in front of it" width="900" />
 </p>
 
 ---
@@ -134,14 +134,14 @@ Captured from the built bundle by `pnpm screenshots` in `frontend/`, through the
 the end-to-end suite uses: an Auth0 tenant, a fixture API and a STOMP broker, all on 127.0.0.1.
 The circuit is the fixture's 240-point oval, replayed at 40 Hz. The image at the top is composed
 from the desktop and Pixel 7 Live Console captures by the same run
-(`e2e/screenshots.compose.ts`).
+(`e2e/screenshots.compose.ts`), which also writes the two pictures the landing page shows.
 
 | | |
 |:---:|:---:|
-| <img src="docs/screenshots/data-vault.png" alt="Data Vault: a D3 lap-time chart for two drivers over twelve laps of the 2025 Bahrain Grand Prix" width="440" /> | <img src="docs/screenshots/head-to-head.png" alt="Head-to-Head: a five-axis radar chart and animated career-statistics bars comparing two drivers" width="440" /> |
-| Data Vault — session search over BigQuery and the D3 lap-time chart | Head-to-Head — a D3 radar chart and Framer Motion career-statistics bars |
-| <img src="docs/screenshots/landing.png" alt="Landing page: animated title, circuit outline and the login call to action" width="440" /> | <img src="docs/screenshots/live-console.png" alt="The Live Console: a circuit trace drawn on Canvas from a streaming STOMP feed, with the race initialisation panel, simulation timeline and live telemetry readouts" width="440" /> |
-| Landing — letter-stagger title, circuit animation and the login call to action | Live Console — a Canvas circuit trace fed by a STOMP stream |
+| <img src="docs/screenshots/data-vault.png" alt="Data Vault: a D3 lap-time chart for two drivers over twelve laps of the 2025 Bahrain Grand Prix, with each driver's tyres in a strip below it" width="440" /> | <img src="docs/screenshots/head-to-head.png" alt="Head-to-Head: a dot plot of five driver attributes beside career statistics with share bars, comparing two drivers" width="440" /> |
+| Data Vault — session search over BigQuery, the D3 lap-time chart and each stint's tyres | Head-to-Head — a dot plot of driver attributes and Framer Motion career-statistics bars |
+| <img src="docs/screenshots/landing.png" alt="Landing page: the title, a one-line description and the sign-in button above a picture of the Live Console" width="440" /> | <img src="docs/screenshots/live-console.png" alt="The Live Console: a circuit trace drawn on Canvas from a streaming STOMP feed, with the driver, the live telemetry readouts, the finished laps and the simulation timeline" width="440" /> |
+| Landing — letter-stagger title, the sign-in button and a picture of the console | Live Console — a Canvas circuit trace fed by a STOMP stream |
 
 ---
 
@@ -311,7 +311,7 @@ The real-time pipeline is the core of the platform — a four-hop event-driven c
 | | D3.js | 7.9 | Canvas and SVG data visualizations (circuit trace, lap times, tyre stints) |
 | | HTML5 Canvas | — | High-performance 60fps circuit trace rendering |
 | | Material UI | 9.6 | Component library with dark-mode glassmorphism theme |
-| | Framer Motion | 15.0 | Page transitions, letter-stagger reveals, spring-physics nav indicators, stat bars |
+| | Framer Motion | 15.0 | Letter-stagger reveals, stat bars and comparison marks, the console's setup folding away |
 | | @stomp/stompjs | 7.5 | STOMP client over a native WebSocket, exponential reconnect with a circuit breaker |
 | | Axios | 1.22 | HTTP client with JWT interceptor and jittered, idempotent-only retry on 429/5xx |
 | | Emotion | 11.14 | CSS-in-JS styling engine powering MUI's theme layer |
@@ -383,7 +383,7 @@ f1-visualizer/
 |   |   |   +-- MediaController.tsx             #   Replay timeline: play/pause/seek, current lap
 |   |   |   +-- ErrorBoundary.tsx               #   Auto-retry error boundary (3 attempts, 2s delay)
 |   |   |   +-- charts/                         #   Axis text, key, tooltip and tyre strip charts share
-|   |   |   +-- layout/                         #   App shell, navigation, user settings modal
+|   |   |   +-- layout/                         #   App shell, top bar, phone tabs, account menu, settings
 |   |   |   +-- selectors/                      #   Driver and session pickers, session summary
 |   |   |   +-- splash/                         #   Intro after sign-in, startup prefetch, once per device
 |   |   |   +-- ui/                             #   Empty/error states, loading placeholders
@@ -560,7 +560,7 @@ layering is asserted by `CommonsLayeringTest` rather than left as a convention.
 
 | Route | Page | Key Components | Data Source |
 |-------|------|---------------|-------------|
-| `/` | Landing | Animated title (letter stagger), pulsing login button, circuit animation | Auth0 (login redirect) |
+| `/` | Landing | Animated title (letter stagger), sign-in button, a picture of the console from the app's own origin | Auth0 (login redirect) |
 | `/dashboard` | Live Console | RaceSimulator, CircuitTrace (Canvas), MediaController, SessionControlPanel | STOMP WebSocket |
 | `/historical` | Data Vault | Session search (Autocomplete), LapTimeChart and StintStrip (D3.js SVG), LapTimeChartPlaceholder | REST API + BigQuery |
 | `/versus` | Head-to-Head | DriverSelector (x2), AttributeDotPlot and StatComparisonBar (Framer Motion) | REST API + BigQuery |
@@ -635,7 +635,7 @@ Authentication flows through Auth0 with two parallel paths:
 - **Glassmorphism Theme** — A dark-mode-only broadcast aesthetic using MUI's theme system with `backdrop-filter: blur()` on Paper/AppBar surfaces, semi-transparent rgba backgrounds, and 1px rgba borders for frosted-glass depth.
 - **Typography** — Titillium Web (the official F1 broadcast typeface family) with bold italic headings in uppercase letter-spacing and 1.1rem body text.
 - **Team Colors** — Real Formula 1 team hex codes throughout visualizations, with automatic teammate color lightening for multi-driver charts.
-- **Motion Design** — Page transitions use the browser's View Transitions API through React's `<ViewTransition>`: a short fade-through between pages, with the app bar held still and the active nav indicator sliding between tabs as a shared element. Scroll position starts at the top on a new page and is restored on back/forward. Framer Motion handles in-page motion (the comparison's marks and bars, the console's setup folding away, staggered reveals on the landing page and the intro). Menus, dialogs and tooltips share one entrance, set in the theme, and another session on the data vault fades in. Every duration comes from `theme/motion.ts`, which `pnpm lint` enforces. Everything honours `prefers-reduced-motion`: what moves by default fades instead, or does nothing.
+- **Motion Design** — Page transitions use the browser's View Transitions API through React's `<ViewTransition>`: a short fade-through between pages, with the app bar and the phone's tab bar held still and the mark on the current screen sliding between links as a shared element. Scroll position starts at the top on a new page and is restored on back/forward. Framer Motion handles in-page motion (the comparison's marks and bars, the console's setup folding away, staggered reveals on the landing page and the intro). Menus, dialogs and tooltips share one entrance, set in the theme, and another session on the data vault fades in. Every duration comes from `theme/motion.ts`, which `pnpm lint` enforces. Everything honours `prefers-reduced-motion`: what moves by default fades instead, or does nothing.
 
 ---
 
@@ -1030,7 +1030,7 @@ cd backend && ./mvnw -B clean verify -pl f1v-service-data-analysis -am
 | **API Client Tests** | Vitest + `vi.stubEnv()` | Validates Axios instance configuration across deployment environments (dev, uat, prod) and STOMP client initialization with JWT authentication headers. |
 | **Auth Tests** | Vitest | Tests the Auth0 Axios interceptor (`AuthHandler`) for Bearer token injection and 401 response handling. |
 | **Error Boundary Tests** | React Testing Library | Validates the auto-retry error boundary's fallback rendering, retry attempts, and error recovery behavior. |
-| **End-to-End Tests** | Selenium WebDriver + axe, under Vitest | 14 tests over the built bundle, run on a desktop Chrome and again on a Pixel 7 in Chrome's mobile emulation: the real Auth0 redirect handshake against a stand-in tenant (`.env.e2e`), the SPA fallback for deep links, a sign-in button shown whole and clear of the landing page's footer on short pages (a phone held sideways among them), a live circuit trace fed by real STOMP frames from a stand-in broker, canvas re-scaling on viewport change, page transitions, the app bar's fit, opaque dialogs and menus as Chrome paints them, the scrollbar track, and axe accessibility scans of the landing page and the authenticated shell. |
+| **End-to-End Tests** | Selenium WebDriver + axe, under Vitest | 55 tests over the built bundle, run on a desktop Chrome and again on a Pixel 7 in Chrome's mobile emulation: the real Auth0 redirect handshake against a stand-in tenant (`.env.e2e`), the SPA fallback for deep links, a sign-in button shown whole and clear of the landing page's footer on short pages (a phone held sideways among them), a live circuit trace fed by real STOMP frames from a stand-in broker, canvas re-scaling on viewport change, page transitions, the app bar's fit, the phone's tabs and account menu, the landing page's picture, opaque dialogs and menus as Chrome paints them, the scrollbar track, and axe accessibility scans of the landing page and the authenticated shell. |
 
 **Mocking Patterns:**
 - **D3.js** — Complex fluent API chains mocked as chainable objects that track method calls (`textCalls`, `styleCalls`, `appendCallCount`) for assertion.
@@ -1077,7 +1077,7 @@ cd frontend && pnpm vitest
 | Layer | Test Files | Test Framework | Test Types |
 |-------|-----------|---------------|------------|
 | **Backend** | 45 files, 257 tests | JUnit 6, Mockito, Spring Boot Test, ArchUnit, Testcontainers | Unit, controller, contract, security, HTTP mock, serialization, parameterized, integration, architecture |
-| **Frontend** | 59 files, 424 tests + 69 e2e | Vitest, React Testing Library, fast-check, Selenium WebDriver | Component, visual regression, hook, utility, property-based, API client, auth, end-to-end |
+| **Frontend** | 59 files, 428 tests + 55 e2e | Vitest, React Testing Library, fast-check, Selenium WebDriver | Component, visual regression, hook, utility, property-based, API client, auth, end-to-end |
 | **Infrastructure** | 11 modules, 46 units | Trivy, Conftest, tflint, OpenTofu, Terragrunt | Plan-based security scanning, policy checks, linting, module and input validation |
 
 ### CI Test Integration

@@ -113,7 +113,7 @@ so there is no separate setting for it.
 | `pnpm test:e2e:desktop`    | The desktop's browser tests alone, against the e2e build already in `dist/`    |
 | `pnpm test:e2e:mobile`     | The same on the Pixel 7                                                        |
 | `pnpm e2e:chrome`          | Fetches the chromedriver matching the installed Google Chrome                  |
-| `pnpm screenshots`         | Captures `docs/screenshots/` from the built bundle through the e2e stand-ins   |
+| `pnpm screenshots`         | Captures `docs/screenshots/` and the landing page's pictures of the console    |
 | `pnpm screenshots:compose` | Recomposes the README's lead image from the captures already there             |
 | `pnpm size`                | size-limit against the gzipped bundle budgets in `.size-limit.js`              |
 
@@ -202,9 +202,11 @@ change size when its data comes, which `e2e/flow-and-loading.spec.ts` checks.
 | `/versus`     | Head-to-Head — attributes and career stats       | Authenticated |
 
 Authenticated routes are nested inside a `RequiredAuth` guard and the `LayoutMain` shell, so the
-navigation chrome renders once and survives route transitions. Each page is a lazy chunk behind a
-`Suspense` fallback; the chunks are prefetched along with the reference data after every sign-in, so
-the first transition to each page is already warm.
+navigation chrome renders once and survives route transitions. From 900 px up the three screens are
+links in the top bar, beside the preferences and log-out buttons. Below that they are labelled tabs
+at the bottom of the page, and the two buttons move into an account menu. Each page is a lazy chunk
+behind a `Suspense` fallback; the chunks are prefetched along with the reference data after every
+sign-in, so the first transition to each page is already warm.
 
 An intro plays over the page after the first sign-in on a device. It ends after 1.2 seconds if the
 prefetch has completed, and after 1.5 seconds regardless.
@@ -266,7 +268,7 @@ per frame — React owns the surrounding UI, and the render loop owns the pixels
 pnpm test:ci
 ```
 
-59 test files, 424 tests. The suite covers components with React Testing Library, custom hooks
+59 test files, 428 tests. The suite covers components with React Testing Library, custom hooks
 via `renderHook`, pure utilities, the Axios and STOMP clients, and the Auth0 interceptors.
 
 **Property-based tests.** `parsePacketBatch`, which every STOMP message body passes through, is
@@ -292,26 +294,29 @@ If a baseline needs to change because the rendering intentionally changed, delet
 PNG and re-run the suite to regenerate it. Review the regenerated image before committing; an
 accidentally accepted baseline silently disables the check.
 
-**End-to-end.** `pnpm test:e2e` builds the bundle with `--mode e2e` and runs 37 tests against
-it under Vitest (`vitest.e2e.config.ts`), driving Chrome through Selenium WebDriver: once on a
-desktop and once on a Pixel 7 in Chrome's mobile emulation. They cover the real Auth0 redirect
-handshake, the SPA fallback for a deep link, a sign-in button shown whole and clear of the footer
-on short pages (a phone held sideways among them), a live circuit trace fed by real STOMP frames,
-canvas re-scaling on a viewport change, page transitions, the app bar's fit, the opacity of dialogs
-and menus as Chrome paints them, and the scrollbar track. `e2e/screens.spec.ts` opens six screens
-(the landing page, the console idle and streaming, the preferences dialog, the data vault and
-head-to-head) and checks each one with axe, for text contrast, for at most seven font sizes, and
-for less than a third of its letters in capitals. `e2e/console-layout.spec.ts` measures where the
-console puts things: the speed and the whole circuit on the first screen at five desktop sizes,
-both started within the first screen of the phone, and the timeline docked. It also checks that the
-console and the data vault share a session, and that a link carrying one opens on it.
-`e2e/flow-and-loading.spec.ts` holds the stand-ins' answers back to check that panels keep their
-size from placeholder to data, that the intro ends in time and plays once, that nothing on a loaded
-page animates endlessly, and that with reduced motion nothing does more than fade.
-`e2e/charts.spec.ts` checks what the charts draw: straight lines between laps, tyres shown without a
-pointer, each score at its place on the axis, no bar for a rank, and no text under 12 pixels on the
-screen. This is the only layer that exercises the redirect, real STOMP frames, a real canvas resize
-and a laid-out page.
+**End-to-end.** `pnpm test:e2e` builds the bundle with `--mode e2e` and runs 55 tests against it
+under Vitest (`vitest.e2e.config.ts`), driving Chrome through Selenium WebDriver: once on a desktop
+and once on a Pixel 7 in Chrome's mobile emulation. They cover the real Auth0 redirect handshake,
+the SPA fallback for a deep link, a sign-in button shown whole and clear of the footer on short
+pages (a phone held sideways among them), a live circuit trace fed by real STOMP frames, canvas
+re-scaling on a viewport change, page transitions, the app bar's fit, the opacity of dialogs and
+menus as Chrome paints them, and the scrollbar track. `e2e/navigation.spec.ts` checks the phone's
+tabs: labelled links at the bottom, at least 44 px tall, that never cover what the keyboard moves
+to, and the account menu beside them. `e2e/landing.spec.ts` checks that the sign-in button stays on
+one line at 320 px and that the console's picture comes from the app's own origin.
+`e2e/screens.spec.ts` opens six screens (the landing page, the console idle and streaming, the
+preferences dialog, the data vault and head-to-head) and checks each one with axe, for text
+contrast, for at most seven font sizes, and for less than a third of its letters in capitals.
+`e2e/console-layout.spec.ts` measures where the console puts things: the speed and the whole circuit
+on the first screen at five desktop sizes, both started within the first screen of the phone, and
+the timeline docked. It also checks that the console and the data vault share a session, and that a
+link carrying one opens on it. `e2e/flow-and-loading.spec.ts` holds the stand-ins' answers back to
+check that panels keep their size from placeholder to data, that the intro ends in time and plays
+once, that nothing on a loaded page animates endlessly, and that with reduced motion nothing does
+more than fade. `e2e/charts.spec.ts` checks what the charts draw: straight lines between laps, tyres
+shown without a pointer, each score at its place on the axis, no bar for a rank, and no text under
+12 pixels on the screen. This is the only layer that exercises the redirect, real STOMP frames, a
+real canvas resize and a laid-out page.
 
 Nothing is intercepted inside the browser. `e2e/servers.ts` starts, once for the run, `vite
 preview` on `127.0.0.1:4173`, with the REST API and a STOMP broker answered on the same origin
@@ -324,13 +329,16 @@ is the Google Chrome installed on the machine (or the binary `F1V_CHROME_PATH` n
 the matching chromedriver that `pnpm e2e:chrome` fetches. No browser is ever downloaded; after
 Chrome updates to a new major version, run `pnpm e2e:chrome` once more.
 
-**Screenshots.** `pnpm screenshots` runs `e2e/screenshots.capture.ts` under its own config
-(`vitest.screenshots.config.ts`), so the default suite never runs it. It signs in through the
-same stand-ins, starts a simulation, selects a session and two drivers, and writes the README's
-images to `docs/screenshots/`: the desktop at 1440×1000, a 1280×640 frame on the circuit trace for
-the repository's social preview, and the Pixel 7 for the mobile layout. `e2e/screenshots.compose.ts`
-then sets the Pixel 7 capture in front of the desktop's for the README's lead image;
-`pnpm screenshots:compose` reruns that step alone.
+**Screenshots.** `pnpm screenshots` runs the `e2e/*.capture.ts` files under their own config
+(`vitest.screenshots.config.ts`), so the default suite never runs them. It signs in through the same
+stand-ins, starts a simulation, selects a session and two drivers, and writes the README's images to
+`docs/screenshots/`: the desktop at 1440×1000, a 1280×640 frame on the circuit trace for the
+repository's social preview, and the Pixel 7 for the mobile layout. The same run writes the two
+pictures of the console that the landing page shows, `src/assets/console.webp` and
+`console-phone.webp`, then builds again and photographs the landing page with them in it. Run it
+after any change to how the console looks, and commit the pictures with the change.
+`e2e/screenshots.compose.ts` sets the Pixel 7 capture in front of the desktop's for the README's
+lead image; `pnpm screenshots:compose` runs that step alone.
 
 **Bundle budget.** `pnpm size` measures the gzipped first load of the public landing route
 (270 kB) and the total across all chunks (435 kB). Each raise of a limit is recorded in

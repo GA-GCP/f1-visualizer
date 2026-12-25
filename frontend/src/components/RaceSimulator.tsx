@@ -26,6 +26,7 @@ import { createLogger } from '../lib/logger';
 import { useConnectionStatus } from '../realtime/useConnectionStatus';
 import { DUR, EASE } from '../theme/motion';
 import CircuitTrace from './CircuitTrace';
+import { TAB_BAR_INSET } from './layout/tabBar';
 import MediaController from './MediaController';
 import DriverFieldPlaceholder from './selectors/DriverFieldPlaceholder';
 import DriverSelector from './selectors/DriverSelector';
@@ -187,7 +188,9 @@ const RaceSimulator: React.FC = () => {
             connectionStatus === 'auth-rejected');
 
     const isTimelineDocked = session.activeSession?.mode === 'SIMULATION';
-    const snackbarSx = isTimelineDocked ? { bottom: { xs: DOCK_HEIGHT, sm: DOCK_HEIGHT } } : {};
+    // Clear of the timeline, or else a margin's width clear of the tabs.
+    const snackbarBottom = `calc(${TAB_BAR_INSET} + ${isTimelineDocked ? DOCK_HEIGHT : 16}px)`;
+    const snackbarSx = { bottom: { xs: snackbarBottom, sm: snackbarBottom } };
 
     const setup = (
         <SessionControlPanel
@@ -313,8 +316,8 @@ const RaceSimulator: React.FC = () => {
             {/* Last on the page, and docked to the bottom of the screen while the
                 rest scrolls under it. */}
             {isTimelineDocked && (
-                // Focus moving down the page stops above the timeline, not under it.
-                <GlobalStyles styles={{ html: { scrollPaddingBottom: DOCK_HEIGHT } }} />
+                // LayoutMain adds it to what focus stops above, moving down the page.
+                <GlobalStyles styles={{ html: { '--f1v-dock': `${DOCK_HEIGHT}px` } }} />
             )}
             <AnimatePresence>
                 {isTimelineDocked && (
@@ -324,7 +327,7 @@ const RaceSimulator: React.FC = () => {
                         {...unfold}
                         sx={{
                             position: 'sticky',
-                            bottom: 0,
+                            bottom: TAB_BAR_INSET,
                             zIndex: 'mobileStepper',
                             pt: 2,
                             pb: 1,

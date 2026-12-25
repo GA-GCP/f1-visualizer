@@ -1,5 +1,5 @@
 import { describe } from 'vitest';
-import { signIn } from './checks';
+import { openPreferences, signIn } from './checks';
 import { expect, type Locator, platform, test } from './fixtures';
 
 /**
@@ -26,7 +26,7 @@ function backgroundOpacity(locator: Locator): Promise<number> {
 describe('surfaces over the page', () => {
     test('the preferences dialog is opaque, and the whole screen on a phone', async ({ page }) => {
         await signIn(page);
-        await page.getByRole('button', { name: 'User preferences' }).click();
+        await openPreferences(page);
         const dialog = page.getByRole('dialog');
         await expect(dialog).toBeVisible();
 

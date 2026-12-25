@@ -73,10 +73,10 @@ export const INTRO = {
 /** The landing page's entrance. Its button comes first: it is what the page is for. */
 export const LANDING = {
     button: 0.15,
-    circuit: { delay: 0.4, draw: 2 },
+    image: 0.3,
     wordmark: { delay: 0.5, stagger: 0.06 },
-    tagline: 1.5,
-    footer: 3,
+    tagline: 1,
+    footer: 1.5,
 } as const;
 
 export const SPRING = {

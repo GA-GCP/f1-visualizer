@@ -1,6 +1,6 @@
 import { render } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { INTRO, LANDING } from '../../../theme/motion';
+import { INTRO } from '../../../theme/motion';
 import SplashCircuit from '../SplashCircuit';
 
 // Mock framer-motion's animate function to prevent actual animations
@@ -28,13 +28,13 @@ describe('SplashCircuit', () => {
     });
 
     it('does not start the perpetual orbit under prefers-reduced-motion', async () => {
-        // The dot orbits for the life of the landing page, which is exactly the
-        // kind of motion the preference exists to stop. It stays rendered —
-        // parked at the start of the lap — rather than disappearing.
+        // An orbit without an end is exactly the kind of motion the preference
+        // exists to stop. The dot stays rendered — parked at the start of the
+        // lap — rather than disappearing.
         const { animate } = await import('framer-motion');
         mockUseReducedMotion.mockReturnValue(true);
 
-        render(<SplashCircuit timing={LANDING.circuit} />);
+        render(<SplashCircuit timing={INTRO.circuit} />);
         await vi.advanceTimersByTimeAsync(10_000);
         expect(animate).not.toHaveBeenCalled();
     });
@@ -42,7 +42,7 @@ describe('SplashCircuit', () => {
     it('draws the dot glow with a gradient rather than a filter', () => {
         // Two chained drop-shadows on a moving element made the browser
         // recompute a filter region every frame of a perpetual animation.
-        const { container } = render(<SplashCircuit timing={LANDING.circuit} />);
+        const { container } = render(<SplashCircuit timing={INTRO.circuit} />);
 
         expect(container.querySelector('radialGradient#f1v-dot-glow')).toBeInTheDocument();
         const filtered = [...container.querySelectorAll<SVGElement>('circle')].filter((c) =>

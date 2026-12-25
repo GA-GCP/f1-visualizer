@@ -3,12 +3,21 @@ import { Box, Typography, Button } from '@mui/material';
 import { m } from 'framer-motion';
 import React from 'react';
 import { useLocation } from 'react-router-dom';
+import consolePhone from '../assets/console-phone.webp';
+import consoleDesktop from '../assets/console.webp';
 import SplashBackground from '../components/splash/SplashBackground';
-import SplashCircuit from '../components/splash/SplashCircuit';
 import Wordmark from '../components/splash/Wordmark';
 import { FOOTER_NOTE } from '../components/ui/footerNote';
 import { DUR, EASE, LANDING, LOOP } from '../theme/motion';
-import { BRAND_GLOW } from '../theme/tokens';
+import { BORDER_SUBTLE, BRAND_GLOW, OVERLAY_SHADOW, RADIUS_PANEL } from '../theme/tokens';
+
+/**
+ * The live console, as `pnpm screenshots` photographs it. The sizes are the
+ * files' own, so the page keeps their room while they load; e2e/landing.spec.ts
+ * holds them to that.
+ */
+const CONSOLE = { src: consoleDesktop, width: 1440, height: 822 };
+const CONSOLE_PHONE = { srcSet: consolePhone, width: 1082, height: 2202 };
 
 // --- Landing Page ---
 
@@ -32,26 +41,18 @@ const Landing: React.FC = () => {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ duration: DUR.slow }}
-            // Centred by the content's auto margins rather than by
-            // justify-content, and free to scroll. justify-content: center
-            // centred content taller than the page too, past both edges, where
-            // overflow: hidden cut off the title and the sign-in button with
-            // no way to scroll to them (a phone held sideways). Auto margins
-            // centre only into spare room; without any, the content starts at
-            // the top and the page scrolls.
             style={{
-                position: 'fixed',
-                inset: 0,
-                zIndex: 9999,
+                position: 'relative',
+                minHeight: '100vh',
                 display: 'flex',
                 flexDirection: 'column',
-                alignItems: 'center',
-                overflowX: 'hidden',
-                overflowY: 'auto',
             }}
         >
-            {/* Reuse the animated 4-layer background from the splash screen */}
-            <SplashBackground />
+            {/* The splash screen's animated background, held still behind the
+                page as it scrolls */}
+            <Box sx={{ position: 'fixed', inset: 0 }}>
+                <SplashBackground />
+            </Box>
 
             {/* Main content — relative, above the background */}
             <Box
@@ -61,11 +62,11 @@ const Landing: React.FC = () => {
                     display: 'flex',
                     flexDirection: 'column',
                     alignItems: 'center',
+                    flexGrow: 1,
                     gap: 2,
-                    width: '100%',
                     px: 2,
-                    py: 2,
-                    my: 'auto',
+                    // Less above the title on a short page, for the button's sake.
+                    pt: 'clamp(16px, 8vh, 80px)',
                 }}
             >
                 <Wordmark timing={LANDING.wordmark} heading />
@@ -76,23 +77,10 @@ const Landing: React.FC = () => {
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: DUR.slow, delay: LANDING.tagline, ease: EASE.out }}
                 >
-                    <Typography
-                        color="textSecondary"
-                        sx={{ px: 2, textAlign: 'center', textWrap: 'balance' }}
-                    >
-                        Real-time telemetry, historical analysis and driver comparison
+                    <Typography color="textSecondary" sx={{ textAlign: 'center' }}>
+                        Follow Formula 1 sessions, lap by lap.
                     </Typography>
                 </m.div>
-
-                {/* Circuit animation (continuous, perpetual).
-
-                    The one part of the page that can give up height. The rest
-                    of the content and the footer's strip take about 400px, so
-                    the drawing gets what is left, down to 100px; at 720px and
-                    taller it is its full 500px-wide self. On a page of about
-                    600px it used to push the button down onto the footer, and
-                    a phone held sideways could not show the button at all. */}
-                <SplashCircuit timing={LANDING.circuit} maxHeight="max(100px, 100dvh - 400px)" />
 
                 {/* Login button with pulsing glow.
 
@@ -133,29 +121,40 @@ const Landing: React.FC = () => {
                         </Button>
                     </m.div>
                 </m.div>
+
+                {/* What signing in leads to. It may run past the first screen:
+                    the title and the button are above it. */}
+                <m.div
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: DUR.slow, delay: LANDING.image, ease: EASE.out }}
+                    style={{ width: '100%', marginTop: 32 }}
+                >
+                    <picture>
+                        {/* Below `sm`, where the desktop's would be too small to read */}
+                        <source media="(max-width: 599.95px)" {...CONSOLE_PHONE} />
+                        <Box
+                            component="img"
+                            {...CONSOLE}
+                            alt="The live console: a driver’s speed, gear and pedals beside the circuit they are driving"
+                            sx={{
+                                display: 'block',
+                                width: '100%',
+                                maxWidth: { xs: 320, sm: 1040 },
+                                height: 'auto',
+                                mx: 'auto',
+                                border: `1px solid ${BORDER_SUBTLE}`,
+                                borderRadius: `${RADIUS_PANEL}px`,
+                                boxShadow: OVERLAY_SHADOW,
+                            }}
+                        />
+                    </picture>
+                </m.div>
             </Box>
 
-            {/* Footer.
-
-                Pinned 32px from the bottom, so on a page shorter than about
-                600px (a short laptop window, a phone held sideways) it lands on
-                the sign-in button. It is decoration with nothing to click: it
-                takes no clicks, and it sits beneath the main content (zIndex 0
-                against the content's 1), so the button is drawn over it too.
-                Above the button it took the clicks aimed at the button's
-                middle. */}
             <Box
                 component="footer"
-                sx={{
-                    position: 'absolute',
-                    bottom: 32,
-                    left: 0,
-                    right: 0,
-                    px: 2,
-                    textAlign: 'center',
-                    zIndex: 0,
-                    pointerEvents: 'none',
-                }}
+                sx={{ position: 'relative', px: 2, py: 4, textAlign: 'center' }}
             >
                 <m.div
                     initial={{ opacity: 0 }}

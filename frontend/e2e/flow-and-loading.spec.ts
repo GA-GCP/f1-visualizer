@@ -1,5 +1,5 @@
 import { describe } from 'vitest';
-import { signIn, startSimulation } from './checks';
+import { openPreferences, signIn, startSimulation } from './checks';
 import { expect, type Locator, type Page, platform, test } from './fixtures';
 import { type Held, holdCookie } from './stand-ins/hold';
 import type { Driver as ChromeDriver } from 'selenium-webdriver/chrome';
@@ -184,7 +184,7 @@ describe('motion', () => {
         expect(list).toMatch(/^f1v-popup-in 0\.15s$/);
         await page.getByRole('option').first().click();
 
-        await page.getByRole('button', { name: 'User preferences' }).click();
+        await openPreferences(page);
         expect(await entrance('.MuiDialog-paper')).toBe(list);
     });
 
@@ -227,12 +227,25 @@ describe('motion', () => {
             watched,
         );
 
-    /** Once what a navigation set off has ended. */
+    /**
+     * Once what a navigation set off has ended. The page change is asked after by
+     * name: in its first moments it has no animation to count yet.
+     */
     const settled = (page: Page) =>
-        expect.poll(() => page.evaluate<number>('return document.getAnimations().length')).toBe(0);
+        expect
+            .poll(() =>
+                page.evaluate<boolean>(
+                    'return !document.activeViewTransition && document.getAnimations().length === 0',
+                ),
+            )
+            .toBe(true);
 
     const OPEN_LIST = '[aria-label="Open"]';
-    const OPEN_SETTINGS = 'button[aria-label="User preferences"]';
+    // On a phone the preferences are the first thing in the account menu.
+    const OPEN_SETTINGS =
+        platform === 'mobile'
+            ? ['button[aria-label="Account"]', '[role="menuitem"]']
+            : ['button[aria-label="User preferences"]'];
     const CHANGE_SESSION = 'main header button[aria-expanded]';
     const SETUP = '[data-testid="setup-fold"]';
 
@@ -257,7 +270,8 @@ describe('motion', () => {
         expect(await movedBy(page, OPEN_LIST)).toEqual([]);
         await page.getByRole('option').nth(1).click();
         await settled(page);
-        expect(await movedBy(page, OPEN_SETTINGS)).toEqual([]);
+        for (const press of OPEN_SETTINGS) expect(await movedBy(page, press)).toEqual([]);
+        await expect(page.getByRole('dialog')).toBeVisible();
     });
 
     test('changes a session on the data vault with a fade', async ({ page }) => {

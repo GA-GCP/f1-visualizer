@@ -1,5 +1,5 @@
 import { AxeBuilder } from '@axe-core/webdriverjs';
-import { expect, type Page } from './fixtures';
+import { expect, type Page, platform } from './fixtures';
 
 /** What `readText` finds out about the text on a screen. */
 interface TextReport {
@@ -19,6 +19,16 @@ export async function signIn(page: Page): Promise<void> {
     await page.goto('/');
     await page.getByRole('button', { name: 'Sign in' }).click();
     await expect(page.getByRole('main')).toBeVisible({ timeout: 20_000 });
+}
+
+/** Opens the preferences dialog, which a phone keeps in the account menu. */
+export async function openPreferences(page: Page): Promise<void> {
+    if (platform === 'mobile') {
+        await page.getByRole('button', { name: 'Account' }).click();
+        await page.getByRole('menuitem', { name: 'User preferences' }).click();
+    } else {
+        await page.getByRole('button', { name: 'User preferences' }).click();
+    }
 }
 
 /** Starts a simulation of the first session offered, from the console. */

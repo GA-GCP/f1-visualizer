@@ -5,9 +5,8 @@ import { expect, type Locator, platform, test } from './fixtures';
 /**
  * The text a sighted user can read inside `locator`.
  *
- * The bar hides text below a breakpoint by clipping it to a 1px box rather than
- * removing it, so `innerText` and the accessibility tree both still carry it.
- * Only a text node whose element has a real box is on screen.
+ * Text clipped to a 1px box is still in `innerText` and in the accessibility
+ * tree; only a text node whose element has a real box is on screen.
  */
 function visibleText(locator: Locator): Promise<string> {
     return locator.evaluate<string>(String.raw`
@@ -23,27 +22,27 @@ function visibleText(locator: Locator): Promise<string> {
 }
 
 describe('the app bar', () => {
-    test('fits the viewport and shows the brand whole or not at all', async ({ page }) => {
+    test('fits the viewport and shows the brand whole', async ({ page }) => {
         await signIn(page);
         const banner = page.getByRole('banner');
 
         // Every control inside the viewport: on a Pixel 7 the toolbar once
         // overflowed by about 85px and pushed the logout button off the edge.
-        expect(
-            await banner.evaluate<number>(
-                'return arguments[0].scrollWidth - arguments[0].clientWidth',
-            ),
-        ).toBe(0);
+        const overflow = () =>
+            banner.evaluate<number>('return arguments[0].scrollWidth - arguments[0].clientWidth');
+        expect(await overflow()).toBe(0);
 
-        // The name is in the DOM at every width, for assistive technology...
+        // The name is in the bar once...
         const wordmark = banner.getByText('F1 VISUALIZER', { exact: true });
         await expect(wordmark).toHaveCount(1);
 
-        // ...and on screen only where the whole of it fits. Below sm the brand
-        // is the icon alone.
-        if (platform === 'mobile')
-            expect((await wordmark.boundingBox()).width).toBeLessThanOrEqual(1);
-        else await expect(wordmark).toBeVisible();
+        // ...and on screen whole, down to the narrowest page.
+        for (const width of platform === 'mobile' ? [320, 412] : [900, 1280]) {
+            await page.setViewportSize({ width, height: 800 });
+            const box = await wordmark.boundingBox();
+            expect(box.width).toBeGreaterThan(100);
+            expect(await overflow()).toBe(0);
+        }
 
         // "F1" on its own is Formula One Licensing's trade mark, not this
         // project's name (the disclaimer at the end of the README). It is never

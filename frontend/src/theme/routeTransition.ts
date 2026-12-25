@@ -69,11 +69,11 @@ export const routeTransitionStyles: Interpolation<Theme> = {
     '::view-transition-old(root)': { animation: 'none', display: 'none' },
     '::view-transition-new(root)': { animation: 'none' },
 
-    // The bar is its own group so it stays above the page snapshots while a
-    // scrolled page passes under it, and does not move at all.
-    '::view-transition-group(app-bar)': { animation: 'none' },
-    '::view-transition-old(app-bar)': { display: 'none' },
-    '::view-transition-new(app-bar)': { animation: 'none' },
+    // The app bar and the tabs are groups of their own, so they stay above the
+    // page snapshots while a scrolled page passes under them, and do not move.
+    '::view-transition-group(app-bar), ::view-transition-group(tab-bar)': { animation: 'none' },
+    '::view-transition-old(app-bar), ::view-transition-old(tab-bar)': { display: 'none' },
+    '::view-transition-new(app-bar), ::view-transition-new(tab-bar)': { animation: 'none' },
 
     // The active-page indicator slides from the old link to the new one: the
     // browser morphs the group between the two elements that carry the name.

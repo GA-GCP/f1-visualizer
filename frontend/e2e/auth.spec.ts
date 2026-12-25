@@ -22,8 +22,8 @@ describe('authentication', () => {
 
         await page.getByRole('button', { name: 'Sign in' }).click();
 
-        // The redirect lands back on '/', the SDK exchanges the code, and
-        // onRedirectCallback navigates. Asserting the URL and the shell
+        // The redirect lands back on '/', the SDK exchanges the code, and the
+        // landing gate sends the user on. Asserting the URL and the shell
         // separately so a failure says which half broke.
         await expect(page).toHaveURL(/\/dashboard$/, { timeout: 20_000 });
         await expect(page.getByRole('main')).toBeVisible({ timeout: 20_000 });

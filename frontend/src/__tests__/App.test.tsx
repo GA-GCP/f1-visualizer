@@ -8,8 +8,6 @@ vi.mock('@auth0/auth0-react', () => ({ useAuth0: vi.fn() }));
 vi.mock('../api/referenceApi', () => ({
     fetchDrivers: vi.fn().mockResolvedValue([]),
     fetchSessions: vi.fn().mockResolvedValue([]),
-    fetchYears: vi.fn(),
-    fetchSessionsByYear: vi.fn(),
     fetchSessionLaps: vi.fn(),
     fetchSessionDrivers: vi.fn(),
     fetchDriverStats: vi.fn(),
@@ -100,6 +98,16 @@ describe('AppRoutes', () => {
 
             // The shell and the page are lazy chunks, so they resolve a tick later.
             expect(await screen.findByTestId('page-home')).toBeInTheDocument();
+        });
+
+        it('sends a visitor who has just signed in to the page they asked for', async () => {
+            // What the sign-in callback leaves behind.
+            sessionStorage.setItem('f1v:post-login', '/historical?session=8701');
+            mockAuth0({ isAuthenticated: true });
+
+            renderAt('/');
+
+            expect(await screen.findByTestId('page-historical')).toBeInTheDocument();
         });
     });
 

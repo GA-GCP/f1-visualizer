@@ -2,15 +2,7 @@ import { Auth0Provider, useAuth0 } from '@auth0/auth0-react';
 import { CssBaseline, ThemeProvider } from '@mui/material';
 import { AnimatePresence, LazyMotion, m, MotionConfig } from 'framer-motion';
 import React, { lazy, Suspense, useState } from 'react';
-import {
-    Routes,
-    Route,
-    Outlet,
-    BrowserRouter,
-    useNavigate,
-    useLocation,
-    Navigate,
-} from 'react-router-dom';
+import { Routes, Route, Outlet, BrowserRouter, useLocation, Navigate } from 'react-router-dom';
 import { AxiosAuthInterceptor } from './auth/AuthHandler';
 import { safeReturnTo } from './auth/returnTo';
 import AuthErrorScreen from './components/AuthErrorScreen';
@@ -86,20 +78,20 @@ const STARTUP_PREFETCH: PrefetchTask[] = [
     { name: 'head to head', run: importVersusMode, delayMs: 1000 },
 ];
 
+/** Holds the page to open after signing in, from the callback until it opens. */
+const POST_LOGIN_KEY = 'f1v:post-login';
+
 // --- AUTH GUARD COMPONENT ---
 const RequiredAuth: React.FC = () => {
     const { isAuthenticated, isLoading, error, loginWithRedirect } = useAuth0();
     const location = useLocation();
 
-    // Post-login splash: read a sessionStorage flag set by onRedirectCallback.
-    // With the Landing page routing, RequiredAuth only mounts AFTER navigate('/dashboard'),
-    // so the flag is guaranteed to be set by the time this initializer runs.
-    // (The old DOM-event approach no longer works because RequiredAuth isn't mounted
-    // when onRedirectCallback fires — it lives on /dashboard while the callback lands on /.)
+    // Post-login splash: read what onRedirectCallback left in sessionStorage.
+    // The callback lands on /, where this is not mounted; SignedInRedirect leads
+    // here from there, so it is set by the time this initializer runs.
     const [showSplash, setShowSplash] = useState(() => {
-        const flag = sessionStorage.getItem('f1v:post-login');
-        if (!flag) return false;
-        sessionStorage.removeItem('f1v:post-login');
+        if (!sessionStorage.getItem(POST_LOGIN_KEY)) return false;
+        sessionStorage.removeItem(POST_LOGIN_KEY);
         // A user who has skipped the intro once never sees it again.
         return !isSplashSkipRemembered();
     });
@@ -176,8 +168,15 @@ const RequiredAuth: React.FC = () => {
     );
 };
 
+// Read once: RequiredAuth clears it while this may still be on screen.
+const SignedInRedirect: React.FC = () => {
+    const [to] = useState(() => safeReturnTo(sessionStorage.getItem(POST_LOGIN_KEY)));
+    return <Navigate to={to} replace />;
+};
+
 // --- LANDING GATE (public root route) ---
-// Shows the Landing page for unauthenticated visitors; redirects to /dashboard if already logged in.
+// Shows the Landing page for unauthenticated visitors; sends anyone signed in on
+// to the page they asked for, or else to the dashboard.
 const LandingGate: React.FC = () => {
     const { isAuthenticated } = useAuth0();
 
@@ -187,7 +186,7 @@ const LandingGate: React.FC = () => {
     // blank screen on the only public page.  Render immediately and let the
     // redirect happen underneath once the session resolves as authenticated.
     if (isAuthenticated) {
-        return <Navigate to="/dashboard" replace />;
+        return <SignedInRedirect />;
     }
 
     return <Landing />;
@@ -213,26 +212,18 @@ export const AppRoutes: React.FC = () => (
 );
 
 // --- AUTH0 PROVIDER WRAPPER ---
-// We wrap this inside BrowserRouter so we can use useNavigate for the Auth0 callback redirect
-const Auth0ProviderWithNavigate: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-    const navigate = useNavigate();
+// Remembers where the user was headed, and leaves going there to LandingGate,
+// which the sign-in comes back to. Navigating from here as well was a race the
+// deep link lost: the router applies a navigation as a transition, and the gate,
+// rendered first with the user signed in, had already sent them to the dashboard.
+//
+// sessionStorage rather than a DOM event, because RequiredAuth, which shows the
+// splash for it, is not mounted yet.
+const onRedirectCallback = (appState?: { returnTo?: string }) => {
+    sessionStorage.setItem(POST_LOGIN_KEY, safeReturnTo(appState?.returnTo));
+};
 
-    const onRedirectCallback = (appState?: { returnTo?: string }) => {
-        // Signal to RequiredAuth that it should show the post-login splash.
-        // We use sessionStorage instead of a DOM event because RequiredAuth
-        // is NOT mounted yet at this point — it lives on /dashboard, but the
-        // Auth0 callback lands on /.  The flag survives the navigate() call
-        // and is read (then cleared) when RequiredAuth mounts.
-        sessionStorage.setItem('f1v:post-login', '1');
-        // react-router 7's navigate returns a promise. Nothing here can act
-        // on a failed navigation, so the intent is fire-and-forget — said out
-        // loud rather than left as a floating promise.
-        // Narrowed to a same-origin path rather than passed through. Nothing
-        // sets appState to a URL today, but this commit is what starts putting
-        // one in there.
-        void navigate(safeReturnTo(appState?.returnTo));
-    };
-
+const ConfiguredAuth0Provider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     return (
         <Auth0Provider
             domain={env.auth0.domain}
@@ -277,12 +268,12 @@ function App() {
                     transition={{ duration: DUR.base, ease: EASE.out }}
                 >
                     <BrowserRouter>
-                        <Auth0ProviderWithNavigate>
+                        <ConfiguredAuth0Provider>
                             <AxiosAuthInterceptor />
                             <ErrorBoundary>
                                 <AppRoutes />
                             </ErrorBoundary>
-                        </Auth0ProviderWithNavigate>
+                        </ConfiguredAuth0Provider>
                     </BrowserRouter>
                 </MotionConfig>
             </LazyMotion>

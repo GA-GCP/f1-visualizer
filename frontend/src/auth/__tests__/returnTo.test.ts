@@ -12,6 +12,8 @@ describe('safeReturnTo', () => {
         ['/\\evil.test', 'a backslash variant some parsers read as scheme-relative'],
         ['javascript:alert(1)', 'a javascript: URL'],
         ['', 'an empty string'],
+        ['/', 'the landing page, which would only send the user on again'],
+        ['/?code=a&state=b', 'the landing page with a sign-in’s query'],
     ])('refuses %s (%s)', (input) => {
         expect(safeReturnTo(input)).toBe(DEFAULT_RETURN_TO);
     });

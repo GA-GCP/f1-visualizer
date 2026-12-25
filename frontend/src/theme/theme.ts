@@ -1,5 +1,5 @@
 import { createTheme } from '@mui/material';
-import { cssEase, DUR, EASE } from './motion';
+import { cssEase, DUR, EASE, ms } from './motion';
 import {
     APP_BAR_BG,
     APP_BG,
@@ -32,6 +32,18 @@ import {
 } from './tokens';
 
 /**
+ * How every popup comes in: a fade and a short rise, by CSS alone. `translate`
+ * and not `transform`, which MUI places some of them with.
+ */
+const popupEntrance = {
+    animation: `f1v-popup-in ${ms(DUR.fast)} ${cssEase(EASE.out)}`,
+    '@media (prefers-reduced-motion: reduce)': { animationName: 'f1v-fade-in' },
+} as const;
+
+/** MUI's own entrance, which would run on top of that one, is skipped. */
+const popupDuration = { enter: 0, exit: DUR.fast * 1000 } as const;
+
+/**
  * What every menu, popup and dialog sits on. Opaque, because a popup opens over
  * other controls and must not show them through its own; and the only surface
  * with a shadow, because it is the only one that lies over another.
@@ -40,6 +52,7 @@ const overlaySurface = {
     backgroundColor: OVERLAY_BG,
     border: `1px solid ${BORDER_SUBTLE}`,
     boxShadow: OVERLAY_SHADOW,
+    ...popupEntrance,
 } as const;
 
 /** The smallest a control may be to the touch, in pixels. */
@@ -166,6 +179,8 @@ export const broadcastTheme = createTheme({
                     scrollbarColor: `${SCROLLBAR_THUMB} ${PAPER_BG}`,
                 },
                 body: { minHeight: '100vh', backgroundColor: APP_BG },
+                '@keyframes f1v-popup-in': { from: { opacity: 0, translate: '0 8px' } },
+                '@keyframes f1v-fade-in': { from: { opacity: 0 } },
             },
         },
         MuiPaper: {
@@ -197,6 +212,7 @@ export const broadcastTheme = createTheme({
             },
         },
         MuiDialog: {
+            defaultProps: { transitionDuration: popupDuration },
             styleOverrides: {
                 paper: overlaySurface,
                 // Edge to edge on a phone, where a border would frame the screen.
@@ -204,9 +220,24 @@ export const broadcastTheme = createTheme({
             },
         },
         MuiDialogActions: { styleOverrides: { root: { padding: 16 } } },
-        MuiMenu: { styleOverrides: { paper: overlaySurface } },
-        MuiPopover: { styleOverrides: { paper: overlaySurface } },
+        // The dimming behind a dialog, which takes its duration from the dialog.
+        MuiBackdrop: {
+            styleOverrides: { root: { animation: `f1v-fade-in ${ms(DUR.fast)}` } },
+        },
+        MuiMenu: {
+            defaultProps: { transitionDuration: popupDuration },
+            styleOverrides: { paper: overlaySurface },
+        },
+        MuiPopover: {
+            defaultProps: { transitionDuration: popupDuration },
+            styleOverrides: { paper: overlaySurface },
+        },
+        MuiSnackbar: {
+            defaultProps: { transitionDuration: popupDuration },
+            styleOverrides: { root: popupEntrance },
+        },
         MuiTooltip: {
+            defaultProps: { slotProps: { transition: { timeout: popupDuration } } },
             styleOverrides: {
                 tooltip: { ...overlaySurface, color: TEXT_PRIMARY, fontSize: FONT_SIZE.xs },
             },
@@ -244,9 +275,19 @@ export const broadcastTheme = createTheme({
             styleOverrides: {
                 // The hit area, which MUI draws at 42px.
                 thumb: { '&::after': { width: TOUCH_TARGET, height: TOUCH_TARGET } },
-                valueLabel: { ...overlaySurface, color: TEXT_PRIMARY, fontSize: FONT_SIZE.xs },
+                // Always there, and shown while the thumb is held: MUI grows it
+                // out of the thumb, which is an entrance of its own.
+                valueLabel: {
+                    ...overlaySurface,
+                    color: TEXT_PRIMARY,
+                    fontSize: FONT_SIZE.xs,
+                    transition: 'none',
+                    '&:not(.MuiSlider-valueLabelOpen)': { display: 'none' },
+                },
             },
         },
+        // Still: MUI's pulse is an endless loop, one for each bar on the page.
+        MuiSkeleton: { defaultProps: { animation: false } },
         MuiFormControlLabel: { styleOverrides: { label: { fontSize: FONT_SIZE.sm } } },
         MuiAppBar: {
             styleOverrides: {

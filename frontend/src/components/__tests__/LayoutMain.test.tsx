@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import LayoutMain from '../layout/LayoutMain';
@@ -49,6 +49,27 @@ describe('LayoutMain', () => {
         // The Live console link points to /dashboard
         const liveConsoleButton = screen.getByText('Live console').closest('a');
         expect(liveConsoleButton).toHaveAttribute('href', '/dashboard');
+    });
+
+    it('carries the chosen session on the links to the two screens that share it', () => {
+        render(
+            <MemoryRouter initialEntries={['/historical?session=8701']}>
+                <LayoutMain />
+            </MemoryRouter>,
+        );
+        const link = (name: string) => screen.getByRole('link', { name });
+
+        expect(link('Live console')).toHaveAttribute('href', '/dashboard?session=8701');
+        expect(link('Data vault')).toHaveAttribute('href', '/historical?session=8701');
+        expect(link('Data vault')).toHaveAttribute('aria-current', 'page');
+        expect(link('Head-to-head')).toHaveAttribute('href', '/versus');
+
+        // A screen with no session of its own does not lose the choice.
+        fireEvent.click(link('Head-to-head'));
+
+        expect(link('Head-to-head')).toHaveAttribute('aria-current', 'page');
+        expect(link('Live console')).toHaveAttribute('href', '/dashboard?session=8701');
+        expect(link('Data vault')).toHaveAttribute('href', '/historical?session=8701');
     });
 
     it('renders footer text', () => {

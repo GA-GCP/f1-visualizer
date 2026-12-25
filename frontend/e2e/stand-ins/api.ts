@@ -68,6 +68,22 @@ export const SESSIONS = [
         year: 2025,
         countryName: 'Bahrain',
     },
+    // The app offers races only, so these are what there is to choose besides
+    // the first. Telemetry is streamed for that one alone.
+    {
+        sessionKey: 8801,
+        sessionName: 'Race',
+        meetingName: 'Australian Grand Prix',
+        year: 2025,
+        countryName: 'Australia',
+    },
+    {
+        sessionKey: 8701,
+        sessionName: 'Race',
+        meetingName: 'Italian Grand Prix',
+        year: 2024,
+        countryName: 'Italy',
+    },
 ];
 
 export const SESSION_DRIVERS = {
@@ -129,8 +145,6 @@ export const USER_PROFILE = {
 function answerFor(path: string): unknown {
     if (path.endsWith('/analysis/drivers')) return DRIVERS;
     if (path.endsWith('/analysis/sessions')) return SESSIONS;
-    if (path.endsWith('/analysis/years')) return [2025, 2024];
-    if (/\/analysis\/sessions\/year\/\d+$/.test(path)) return SESSIONS;
     if (/\/analysis\/sessions\/\d+\/drivers$/.test(path)) return SESSION_DRIVERS;
     if (/\/analysis\/session\/\d+\/laps$/.test(path)) return [...LAPS, ...LAPS_NOR];
     const stats = /\/analysis\/drivers\/(\d+)\/stats$/.exec(path);

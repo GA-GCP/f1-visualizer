@@ -2,7 +2,7 @@ import { Box, Paper, Typography } from '@mui/material';
 import { AnimatePresence, m, useReducedMotion } from 'framer-motion';
 import React, { memo, useRef, useEffect, useLayoutEffect, useState } from 'react';
 import { createLogger } from '../lib/logger';
-import { DUR, EASE } from '../theme/motion';
+import { DUR, fade } from '../theme/motion';
 import { BORDER_SUBTLE, CANVAS_BG } from '../theme/tokens';
 import {
     createProjection,
@@ -14,7 +14,6 @@ import {
     type Bounds,
 } from '../utils/circuitProjection';
 import { drawCarDot, strokeTrace, type DriverHistory } from '../utils/circuitRenderer';
-import CircuitTraceIdleOverlay from './CircuitTraceIdleOverlay';
 import CircuitTraceLoadingOverlay from './CircuitTraceLoadingOverlay';
 import type { DriverProfile } from '../api/referenceApi';
 import type { LocationPacket } from '../types/telemetry';
@@ -40,6 +39,8 @@ interface CircuitTraceProps {
     sessionMeta: { year: number; meetingName: string } | null;
     /** Driver code for the selected driver (e.g. "VER"). */
     driverCode: string | null;
+    /** What stands in the circuit's place until a session starts. */
+    idle?: React.ReactNode;
 }
 
 const ASPECT_RATIO = CIRCUIT_ASPECT_RATIO;
@@ -95,6 +96,7 @@ const CircuitTrace: React.FC<CircuitTraceProps> = ({
     isInitializing,
     sessionMeta,
     driverCode,
+    idle,
 }) => {
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const containerRef = useRef<HTMLDivElement>(null);
@@ -457,54 +459,48 @@ const CircuitTrace: React.FC<CircuitTraceProps> = ({
 
     const isLoading = isSessionActive && (isInitializing || !isCameraFramed);
 
+    // The driver in the selector is followed only once there is a session.
+    const caption = !isSessionActive
+        ? 'The cars are drawn here once a session starts'
+        : !selectedDriver
+          ? 'No driver selected'
+          : isLoading
+            ? `Waiting for positions from ${selectedDriver.code}`
+            : `Following ${selectedDriver.code}`;
+
     return (
         <Paper
             sx={{
                 p: 2,
+                height: '100%',
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
             }}
         >
-            <Box
-                sx={{
-                    display: 'flex',
-                    alignItems: 'baseline',
-                    gap: 2,
-                    mb: 1,
-                    alignSelf: 'flex-start',
-                }}
+            <Typography
+                id="circuit-trace-title"
+                variant="h6"
+                component="h2"
+                sx={{ mb: 1, alignSelf: 'flex-start' }}
             >
-                <Typography id="circuit-trace-title" variant="h6" component="h2">
-                    Circuit trace
-                </Typography>
-                <AnimatePresence>
-                    {isSessionActive && !isLoading && sessionMeta && (
-                        <m.div
-                            key="race-info"
-                            initial={{ opacity: 0, x: -10 }}
-                            animate={{ opacity: 1, x: 0 }}
-                            exit={{ opacity: 0 }}
-                            transition={{ duration: DUR.base, ease: EASE.out }}
-                        >
-                            {/* Was 0.4 opacity on 0.4-alpha text: an effective
-                                0.16 alpha, about 1.6:1 — the session name was
-                                there but could not be read. */}
-                            <Typography variant="body2" color="textSecondary">
-                                {sessionMeta.year} {sessionMeta.meetingName}
-                            </Typography>
-                        </m.div>
-                    )}
-                </AnimatePresence>
-            </Box>
+                Circuit trace
+            </Typography>
             <Box
                 ref={containerRef}
                 sx={{
                     position: 'relative',
+                    // The canvas and what stands in for it share one cell, so the
+                    // panel is as tall as the taller of the two.
+                    display: 'grid',
+                    alignItems: 'center',
                     border: `1px solid ${BORDER_SUBTLE}`,
                     borderRadius: 1,
                     bgcolor: CANVAS_BG,
                     width: '100%',
+                    // The width at which the whole circuit fits on the screen,
+                    // between the header above it and the timeline below.
+                    maxWidth: { md: `max(320px, calc((100dvh - 356px) * ${ASPECT_RATIO}))` },
                     overflow: 'hidden',
                 }}
             >
@@ -519,13 +515,21 @@ const CircuitTrace: React.FC<CircuitTraceProps> = ({
                     role="img"
                     aria-labelledby="circuit-trace-title"
                     aria-describedby="circuit-trace-caption"
-                    style={{ display: 'block', width: '100%', height: 'auto' }}
+                    style={{ display: 'block', gridArea: '1 / 1', width: '100%', height: 'auto' }}
                 >
-                    Circuit trace{driverCode ? ` for ${driverCode}` : ''}: live car positions
-                    plotted from GPS telemetry.
+                    Circuit trace{isSessionActive && driverCode ? ` for ${driverCode}` : ''}: live
+                    car positions plotted from GPS telemetry.
                 </canvas>
                 <AnimatePresence mode="wait">
-                    {!isSessionActive && <CircuitTraceIdleOverlay key="idle" />}
+                    {!isSessionActive && idle && (
+                        <m.div
+                            key="idle"
+                            {...fade}
+                            style={{ gridArea: '1 / 1', position: 'relative', minWidth: 0 }}
+                        >
+                            {idle}
+                        </m.div>
+                    )}
                     {/* Conditioned on sessionMeta itself, not on two derived
                         booleans that happen to imply it. The assertion held only
                         because the parent sets the meta before flipping
@@ -547,14 +551,12 @@ const CircuitTrace: React.FC<CircuitTraceProps> = ({
                 color="textSecondary"
                 sx={{ mt: 1 }}
             >
-                {selectedDriver ? `Following ${selectedDriver.code}` : 'No driver selected'}
+                {caption}
             </Typography>
         </Paper>
     );
 };
 
-// Memoised: RaceSimulator no longer re-renders per telemetry tick, but it does
-// re-render on session, driver and connection changes, and this subtree is
-// expensive — MUI Autocompletes re-run their renderInput/renderOption closures
-// and Emotion re-serialises every sx object.
+// Memoised: RaceSimulator re-renders on lap and connection changes too, and
+// neither is anything to the circuit.
 export default memo(CircuitTrace);

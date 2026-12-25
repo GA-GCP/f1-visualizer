@@ -34,7 +34,7 @@ async function expectReadable(page: Page): Promise<void> {
     expect(await accessibilityViolations(page)).toEqual([]);
 }
 
-const visit = (page: Page, href: string) => page.locator(`nav a[href="${href}"]`).click();
+const visit = (page: Page, href: string) => page.locator(`nav a[href^="${href}"]`).click();
 
 describe('every screen is readable and accessible', () => {
     test('landing page', async ({ page }) => {
@@ -61,6 +61,8 @@ describe('every screen is readable and accessible', () => {
         await signIn(page);
         await startSimulation(page);
         await expect(page.getByText('km/h')).toBeVisible({ timeout: 20_000 });
+        // The loader over the circuit goes later than the first speed comes.
+        await expect(page.getByText('Following VER')).toBeVisible({ timeout: 20_000 });
         await expectReadable(page);
     });
 

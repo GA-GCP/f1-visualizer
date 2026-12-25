@@ -1,56 +1,28 @@
 import StorageRoundedIcon from '@mui/icons-material/StorageRounded';
-import { Box, Typography, Autocomplete, TextField } from '@mui/material';
+import { Box } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
 import { m, AnimatePresence } from 'framer-motion';
 import React, { useCallback, useMemo } from 'react';
-import { useSearchParams } from 'react-router-dom';
 import { queries } from '../api/queries';
 import DataVaultLoader from '../components/DataVaultLoader';
 import LapTimeChart from '../components/LapTimeChart';
+import SessionPicker from '../components/selectors/SessionPicker';
 import EmptyState from '../components/ui/EmptyState';
 import ErrorState from '../components/ui/ErrorState';
 import PageHeader from '../components/ui/PageHeader';
+import { useSelectedSession } from '../hooks/useSelectedSession';
 import { DUR, EASE } from '../theme/motion';
 import { buildDriverColorMap, buildDriverLabelMap } from '../utils/chartScales';
-import type { RaceSession } from '../api/referenceApi';
 
 const FADE = { duration: DUR.fast, ease: EASE.out };
 
 const HistoricalData: React.FC = () => {
-    const [searchParams, setSearchParams] = useSearchParams();
-    const sessionKeyParam = searchParams.get('session');
-
-    const sessionsQuery = useQuery(queries.sessions());
-    const sessions = useMemo(() => sessionsQuery.data ?? [], [sessionsQuery.data]);
-
-    // The selection lives in the URL rather than in component state: navigating
-    // away unmounts the page, so a plain useState was lost on every visit to
-    // another tab, and back/forward could not restore it either.
-    const selectedSession = useMemo(() => {
-        if (sessions.length === 0) return null;
-        const fromUrl =
-            sessionKeyParam !== null
-                ? sessions.find((s) => String(s.sessionKey) === sessionKeyParam)
-                : undefined;
-        return fromUrl ?? sessions[0];
-    }, [sessions, sessionKeyParam]);
-
-    const setSelectedSession = useCallback(
-        (session: RaceSession | null) => {
-            setSearchParams(
-                (previous) => {
-                    const next = new URLSearchParams(previous);
-                    if (session) next.set('session', String(session.sessionKey));
-                    else next.delete('session');
-                    return next;
-                },
-                // Choosing a session is not a navigation: it should not add an entry
-                // the back button has to walk through.
-                { replace: true },
-            );
-        },
-        [setSearchParams],
-    );
+    const {
+        query: sessionsQuery,
+        sessions,
+        selected: selectedSession,
+        select: setSelectedSession,
+    } = useSelectedSession();
 
     const sessionKey = selectedSession?.sessionKey;
     // Two queries rather than one Promise.all, so each is cached and
@@ -96,34 +68,15 @@ const HistoricalData: React.FC = () => {
                 subtitle="Lap times from past sessions"
                 icon={<StorageRoundedIcon />}
                 actions={
-                    // A fixed 300px selector overflowed a 375px viewport once the
-                    // heading was beside it.
-                    <Box sx={{ width: { xs: '100%', sm: 380 } }}>
-                        <Autocomplete
-                            options={sessions}
-                            getOptionLabel={(option) =>
-                                `${option.year} ${option.meetingName}, ${option.sessionName}`
-                            }
+                    // A fixed width overflowed a 375px viewport once the heading
+                    // was beside it.
+                    <Box sx={{ width: { xs: '100%', sm: 460 } }}>
+                        <SessionPicker
+                            sessions={sessions}
                             value={selectedSession}
-                            onChange={(_, newValue) => setSelectedSession(newValue)}
-                            isOptionEqualToValue={(option, value) =>
-                                option.sessionKey === value.sessionKey
-                            }
-                            renderOption={(props, option) => (
-                                <Box component="li" {...props} key={option.sessionKey}>
-                                    <Box>
-                                        <Typography variant="body1">
-                                            {option.year} {option.meetingName}
-                                        </Typography>
-                                        <Typography variant="caption" color="textSecondary">
-                                            {option.sessionName}
-                                        </Typography>
-                                    </Box>
-                                </Box>
-                            )}
-                            renderInput={(params) => (
-                                <TextField {...params} label="Session" size="small" />
-                            )}
+                            onChange={setSelectedSession}
+                            loading={sessionsQuery.isPending}
+                            size="small"
                         />
                     </Box>
                 }

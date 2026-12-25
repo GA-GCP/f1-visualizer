@@ -40,11 +40,6 @@ export const fetchSessions = async (signal?: AbortSignal): Promise<RaceSession[]
     );
 };
 
-export const fetchYears = async (signal?: AbortSignal): Promise<number[]> => {
-    const res = await apiClient.get('/analysis/years', { signal });
-    return parseResponse(z.array(z.number()), res.data, 'GET /analysis/years');
-};
-
 export const fetchDriverStats = async (
     driverId: number,
     signal?: AbortSignal,
@@ -59,16 +54,6 @@ export const fetchSessionLaps = async (
 ): Promise<LapDataRecord[]> => {
     const res = await apiClient.get(`/analysis/session/${sessionKey}/laps`, { signal });
     return parseResponse(z.array(lapDataRecordSchema), res.data, 'GET /analysis/session/:key/laps');
-};
-
-// ── Season-aware API functions ──
-
-export const fetchSessionsByYear = async (
-    year: number,
-    signal?: AbortSignal,
-): Promise<RaceSession[]> => {
-    const res = await apiClient.get(`/analysis/sessions/year/${year}`, { signal });
-    return parseResponse(z.array(raceSessionSchema), res.data, 'GET /analysis/sessions/year/:year');
 };
 
 export const fetchSessionDrivers = async (

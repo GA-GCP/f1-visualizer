@@ -12,8 +12,6 @@ import {
     fetchSessionDrivers,
     fetchSessionLaps,
     fetchSessions,
-    fetchSessionsByYear,
-    fetchYears,
 } from '../referenceApi';
 
 /**
@@ -124,22 +122,6 @@ describe('referenceApi', () => {
             signal: undefined,
         });
         expect(result).toEqual(laps);
-    });
-
-    it('fetches available years', async () => {
-        vi.mocked(apiClient.get).mockResolvedValue({ data: [2024, 2023] });
-
-        expect(await fetchYears()).toEqual([2024, 2023]);
-    });
-
-    it('fetches sessions for a year', async () => {
-        vi.mocked(apiClient.get).mockResolvedValue({ data: [session({ year: 2024 })] });
-
-        await fetchSessionsByYear(2024);
-
-        expect(apiClient.get).toHaveBeenCalledWith('/analysis/sessions/year/2024', {
-            signal: undefined,
-        });
     });
 
     it('fetches a session roster', async () => {

@@ -9,8 +9,6 @@ vi.mock('../../api/referenceApi', () => ({
     fetchDrivers: vi.fn(),
     fetchDriverStats: vi.fn(),
     fetchSessions: vi.fn(),
-    fetchYears: vi.fn(),
-    fetchSessionsByYear: vi.fn(),
     fetchSessionLaps: vi.fn(),
     fetchSessionDrivers: vi.fn(),
 }));

@@ -5,8 +5,6 @@ import {
     fetchSessionDrivers,
     fetchSessionLaps,
     fetchSessions,
-    fetchSessionsByYear,
-    fetchYears,
 } from './referenceApi';
 
 /**
@@ -27,18 +25,6 @@ export const queries = {
         queryOptions({
             queryKey: ['sessions'] as const,
             queryFn: ({ signal }) => fetchSessions(signal),
-        }),
-
-    years: () =>
-        queryOptions({
-            queryKey: ['years'] as const,
-            queryFn: ({ signal }) => fetchYears(signal),
-        }),
-
-    sessionsByYear: (year: number) =>
-        queryOptions({
-            queryKey: ['sessions', 'year', year] as const,
-            queryFn: ({ signal }) => fetchSessionsByYear(year, signal),
         }),
 
     sessionLaps: (sessionKey: number) =>

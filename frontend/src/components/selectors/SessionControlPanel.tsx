@@ -1,183 +1,116 @@
 import PlayArrowIcon from '@mui/icons-material/PlayArrow';
-import StopIcon from '@mui/icons-material/Stop';
-import { Box, Button, Typography, CircularProgress, Autocomplete, TextField } from '@mui/material';
-import { useQuery } from '@tanstack/react-query';
-import { m, AnimatePresence } from 'framer-motion';
-import React, { memo, useEffect, useMemo, useState } from 'react';
+import { Box, Button, CircularProgress, Typography } from '@mui/material';
+import { m } from 'framer-motion';
+import React, { memo, useEffect, useRef, useState } from 'react';
 import { sendIngestionCommand } from '@/api/ingestionApi';
-import { queries } from '@/api/queries';
-import type { RaceSession, RaceEntryRoster } from '@/api/referenceApi';
+import type { RaceSession } from '@/api/referenceApi';
 import { createLogger } from '../../lib/logger';
-import { DUR, EASE } from '../../theme/motion';
+import SessionPicker from './SessionPicker';
 
 const log = createLogger('session-control');
 
 interface SessionControlPanelProps {
+    sessions: RaceSession[];
+    value: RaceSession | null;
+    onChange: (session: RaceSession) => void;
     onStreamStarted: (
         sessionKey: number,
         mode: 'LIVE' | 'SIMULATION',
         session: RaceSession,
     ) => void;
-    onSessionSelected?: (roster: RaceEntryRoster) => void;
     onError?: (message: string) => void;
-    isSessionActive?: boolean;
-    onCancel?: () => void;
+    loading?: boolean;
+    /** Takes the focus to the heading, for when this replaces what held it. */
+    focusOnMount?: boolean;
 }
 
+/** Picks a session and starts it. Starting one replaces any that is running. */
 const SessionControlPanel: React.FC<SessionControlPanelProps> = ({
+    sessions,
+    value,
+    onChange,
     onStreamStarted,
-    onSessionSelected,
     onError,
-    isSessionActive = false,
-    onCancel,
+    loading,
+    focusOnMount = false,
 }) => {
-    // Years, sessions and the roster are three cached queries rather than three
-    // effects writing three pieces of mirrored state. The selections below store
-    // only what the user actually chose; the defaults are derived, so changing
-    // year cannot leave a stale session selected — the old key simply is not in
-    // the new year's list and the first session applies.
-    const yearsQuery = useQuery(queries.years());
-    const years = useMemo(() => yearsQuery.data ?? [], [yearsQuery.data]);
+    const [isStarting, setIsStarting] = useState(false);
 
-    const [chosenYear, setChosenYear] = useState<number | null>(null);
-    const selectedYear = chosenYear ?? years[0] ?? null;
-
-    const sessionsQuery = useQuery({
-        ...queries.sessionsByYear(selectedYear ?? 0),
-        enabled: selectedYear !== null,
-    });
-    const sessions = useMemo(() => sessionsQuery.data ?? [], [sessionsQuery.data]);
-
-    const [chosenSessionKey, setChosenSessionKey] = useState<number | null>(null);
-    const selectedSession =
-        sessions.find((s) => s.sessionKey === chosenSessionKey) ?? sessions[0] ?? null;
-
-    const rosterQuery = useQuery({
-        ...queries.sessionDrivers(selectedSession?.sessionKey ?? 0),
-        enabled: selectedSession !== null,
-    });
-
-    const roster = rosterQuery.data;
+    const headingRef = useRef<HTMLHeadingElement>(null);
     useEffect(() => {
-        if (roster) onSessionSelected?.(roster);
-    }, [roster, onSessionSelected]);
-
-    const [isLoading, setIsLoading] = useState(false);
-    const isLoadingYears = yearsQuery.isPending;
-    const isLoadingSessions = selectedYear !== null && sessionsQuery.isPending;
+        if (focusOnMount) headingRef.current?.focus();
+    }, [focusOnMount]);
 
     const handleStart = async () => {
-        if (!selectedSession) return;
+        if (!value) return;
 
-        setIsLoading(true);
+        setIsStarting(true);
         try {
-            await sendIngestionCommand({
-                mode: 'SIMULATION',
-                sessionKey: selectedSession.sessionKey,
-            });
-            onStreamStarted(selectedSession.sessionKey, 'SIMULATION', selectedSession);
+            await sendIngestionCommand({ mode: 'SIMULATION', sessionKey: value.sessionKey });
+            onStreamStarted(value.sessionKey, 'SIMULATION', value);
         } catch (error) {
             log.error('Failed to start the simulation', error);
             onError?.('The simulation could not be started. Please try again.');
         }
         // Not in a `finally`, which React Compiler cannot compile. The catch
         // handles every failure, so this runs either way.
-        setIsLoading(false);
+        setIsStarting(false);
     };
 
     return (
-        <Box sx={{ p: 2, display: 'flex', flexDirection: 'column', gap: 3 }}>
-            <Typography variant="h6" component="h2">
+        <Box
+            sx={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 2,
+                p: 2,
+                width: '100%',
+                maxWidth: 512,
+                mx: 'auto',
+            }}
+        >
+            <Typography
+                ref={headingRef}
+                variant="h6"
+                component="h2"
+                // Focusable by script, but not a tab stop of its own.
+                tabIndex={-1}
+                sx={{ outline: 'none' }}
+            >
                 Choose a session
             </Typography>
 
-            {/* Year Selector */}
-            <Autocomplete
-                options={years}
-                loading={isLoadingYears}
-                getOptionLabel={(option) => String(option)}
-                value={selectedYear}
-                onChange={(_, newValue) => setChosenYear(newValue)}
-                disableClearable={years.length > 0}
-                renderInput={(params) => <TextField {...params} label="Season" />}
+            <SessionPicker
+                sessions={sessions}
+                value={value}
+                onChange={onChange}
+                loading={loading}
             />
 
-            {/* Session selector, filled once a season is chosen. */}
-            <Autocomplete
-                options={sessions}
-                loading={isLoadingSessions}
-                getOptionLabel={(option) => `${option.meetingName}, ${option.sessionName}`}
-                isOptionEqualToValue={(option, value) => option.sessionKey === value.sessionKey}
-                value={selectedSession}
-                onChange={(_, newValue) => setChosenSessionKey(newValue?.sessionKey ?? null)}
-                disabled={sessions.length === 0}
-                // Clearing it chose the season's first session again, and the
-                // button took the width the session's name needs.
-                disableClearable={sessions.length > 0}
-                renderOption={(props, option) => (
-                    <Box component="li" {...props} key={option.sessionKey}>
-                        <Box>
-                            <Typography variant="body1">{option.meetingName}</Typography>
-                            <Typography variant="caption" color="textSecondary">
-                                {option.sessionName}
-                            </Typography>
-                        </Box>
-                    </Box>
-                )}
-                renderInput={(params) => <TextField {...params} label="Session" />}
-            />
-
-            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-                <m.div
-                    whileTap={!isSessionActive ? { scale: 0.97 } : {}}
-                    whileHover={!isSessionActive ? { scale: 1.02 } : {}}
+            <m.div whileTap={{ scale: 0.97 }} whileHover={{ scale: 1.02 }}>
+                <Button
+                    variant="contained"
+                    color="primary"
+                    size="large"
+                    fullWidth
+                    startIcon={
+                        isStarting ? (
+                            <CircularProgress size={20} color="inherit" />
+                        ) : (
+                            <PlayArrowIcon />
+                        )
+                    }
+                    onClick={() => void handleStart()}
+                    disabled={isStarting || !value}
                 >
-                    <Button
-                        variant="contained"
-                        color="primary"
-                        size="large"
-                        fullWidth
-                        startIcon={
-                            isLoading ? (
-                                <CircularProgress size={20} color="inherit" />
-                            ) : (
-                                <PlayArrowIcon />
-                            )
-                        }
-                        onClick={() => void handleStart()}
-                        disabled={isLoading || !selectedSession || isSessionActive}
-                    >
-                        {isLoading ? 'Starting' : 'Start simulation'}
-                    </Button>
-                </m.div>
-                <AnimatePresence>
-                    {isSessionActive && (
-                        <m.div
-                            initial={{ opacity: 0, height: 0 }}
-                            animate={{ opacity: 1, height: 'auto' }}
-                            exit={{ opacity: 0, height: 0 }}
-                            transition={{ duration: DUR.base, ease: EASE.out }}
-                        >
-                            <Button
-                                variant="outlined"
-                                color="error"
-                                size="large"
-                                fullWidth
-                                startIcon={<StopIcon />}
-                                onClick={onCancel}
-                            >
-                                Cancel simulation
-                            </Button>
-                        </m.div>
-                    )}
-                </AnimatePresence>
-            </Box>
+                    {isStarting ? 'Starting' : 'Start simulation'}
+                </Button>
+            </m.div>
         </Box>
     );
 };
 
-// Memoised: RaceSimulator no longer re-renders per telemetry tick, but it does
-// re-render on session, driver and connection changes, and this subtree is
-// expensive — MUI Autocompletes re-run their renderInput/renderOption closures
-// and Emotion re-serialises every sx object.
+// Memoised: RaceSimulator re-renders on driver, lap and connection changes, and
+// this subtree is expensive — MUI Autocompletes re-run their
+// renderInput/renderOption closures and Emotion re-serialises every sx object.
 export default memo(SessionControlPanel);

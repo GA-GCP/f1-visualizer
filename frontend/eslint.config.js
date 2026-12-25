@@ -187,7 +187,7 @@ export default defineConfig([
       'src/**/__tests__/**',
       // The full-panel loaders, with a look of their own.
       'src/components/{HeadToHeadLoader,DataVaultLoader}.tsx',
-      'src/components/CircuitTrace{Loading,Idle}Overlay.tsx',
+      'src/components/CircuitTraceLoadingOverlay.tsx',
       'src/components/splash/SplashProgress.tsx',
       'src/components/ui/{CyclingStatusLabel,ShimmerBar}.tsx',
     ],

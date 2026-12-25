@@ -99,7 +99,8 @@ export default defineConfig({
           // Autocomplete and Slider — reachable only from lazy routes — ship
           // before login anyway. With it, modules shared by all entries stay in
           // the common chunk and the rest follow the routes that use them.
-          // The merge threshold stops that producing a spray of tiny chunks.
+          // The merge threshold stops that producing a spray of tiny chunks; the
+          // mui group goes without it, for the reason given there.
           groups: [
             {
               name: 'react',
@@ -110,10 +111,16 @@ export default defineConfig({
             {
               // Emotion and Popper are MUI's own runtime; they version together
               // with it, so they belong in the same chunk.
+              //
+              // No merge threshold here. Merging goes by size alone, so a 2 kB
+              // piece the landing page needs can be folded in with lazy-only
+              // code, and the entry then preloads everything that code imports.
+              // Measured: with 20_000 the public route also loaded the 47 kB
+              // Autocomplete chunk (316 kB first load, against 267 kB without).
               name: 'mui',
               test: /node_modules[\\/](@mui|@emotion|@popperjs)[\\/]/,
               entriesAware: true,
-              entriesAwareMergeThreshold: 20_000,
+              entriesAwareMergeThreshold: 0,
             },
             {
               name: 'auth0',

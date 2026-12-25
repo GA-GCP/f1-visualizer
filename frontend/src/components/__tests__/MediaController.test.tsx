@@ -27,6 +27,39 @@ describe('MediaController', () => {
         expect(screen.getByRole('button', { name: /pause simulation/i })).toBeInTheDocument();
     });
 
+    it('shows the selected driver’s lap, and reads it with the position', () => {
+        const lap = {
+            lapNumber: 12,
+            totalLaps: 57,
+            isPitOutLap: false,
+            compound: 'SOFT',
+            prevCompound: 'SOFT',
+            isFormationLap: false,
+        };
+        const { rerender } = render(<MediaController driverCode="VER" currentLap={lap} />);
+
+        expect(screen.getByRole('region', { name: 'Simulation timeline' })).toHaveTextContent(
+            'VER, lap 12 of 57',
+        );
+        expect(screen.getByRole('slider')).toHaveAttribute(
+            'aria-valuetext',
+            '0%, VER, lap 12 of 57',
+        );
+
+        rerender(
+            <MediaController
+                driverCode="VER"
+                currentLap={{ ...lap, lapNumber: 0, isFormationLap: true }}
+            />,
+        );
+        expect(screen.getByText('VER, formation lap')).toBeInTheDocument();
+
+        // Between a seek and the next packet the lap is not known.
+        rerender(<MediaController driverCode="VER" currentLap={null} />);
+        expect(screen.getByText('VER, no lap yet')).toBeInTheDocument();
+        expect(screen.getByRole('slider')).toHaveAttribute('aria-valuetext', '0%');
+    });
+
     it('toggles play/pause and calls the respective API endpoints', async () => {
         render(<MediaController />);
         const toggleBtn = screen.getByRole('button', { name: /pause simulation/i });

@@ -139,7 +139,7 @@ src/
 |   +-- schemas.ts          Zod schemas for every data-bearing response
 |   +-- parseResponse.ts    parseResponse / parseBatch: validate, or fail loudly at the boundary
 |   +-- mappers.ts          Wire shape -> UI types
-|   +-- referenceApi.ts     Drivers, sessions, seasons, rosters, driver stats, laps
+|   +-- referenceApi.ts     Drivers, sessions, rosters, driver stats, laps
 |   +-- ingestionApi.ts     Start live/simulation, playback control
 |   +-- userApi.ts          Profile and preferences
 |   +-- stompClient.ts      STOMP over a native WebSocket, JWT in the CONNECT frame
@@ -148,25 +148,26 @@ src/
 |   +-- AuthHandler.tsx       Injects the bearer token into Axios requests
 |   +-- StompAuthHandler.tsx  Supplies the token to the STOMP CONNECT frame
 +-- components/
-|   +-- RaceSimulator.tsx           Live console shell: telemetry panels + trace
+|   +-- RaceSimulator.tsx           Live console: arranges the setup, trace, readouts and timeline
 |   +-- CircuitTrace.tsx            Canvas track render, 60fps
-|   +-- CircuitTraceLoadingOverlay.tsx / CircuitTraceIdleOverlay.tsx
+|   +-- CircuitTraceLoadingOverlay.tsx
 |   +-- LapTimeChart.tsx            D3 SVG multi-driver lap times
-|   +-- MediaController.tsx         Play / pause / seek for replay
+|   +-- MediaController.tsx         Replay timeline: play / pause / seek, the selected driver's lap
 |   +-- DataVaultLoader.tsx, HeadToHeadLoader.tsx
 |   +-- ErrorBoundary.tsx           Auto-retry boundary
 |   +-- AuthErrorScreen.tsx, ConfigErrorScreen.tsx
 |   +-- layout/                     App shell, user settings modal
-|   +-- selectors/                  Driver and session/season pickers
+|   +-- selectors/                  Driver picker, season and session picker, session summary
 |   +-- splash/                     Post-login cinematic sequence, prefetch sequencing, skip preference
 |   +-- ui/                         Empty and error states, route fallback, shimmer, cycling label
 |   +-- versus/                     Radar chart, animated stat bars
 +-- config/env.ts         API base URL and the WebSocket URL derived from it
 +-- context/UserContext.tsx   Profile and preferences, app-wide
-+-- features/live/        Live telemetry panel, lap correlation, the race-session hook
++-- features/live/        Live telemetry panel, finished laps, lap correlation, the race-session hook
 +-- hooks/
 |   +-- useTelemetry.ts       STOMP subscription, latest frame per driver, flushed on rAF
 |   +-- useLocation.ts        STOMP subscription, every GPS point forwarded directly
+|   +-- useSelectedSession.ts The session in the address, shared by the console and the data vault
 +-- lib/                  Logger, error reporting, perf marks, web-vitals, build info
 +-- pages/                Route-level screens
 +-- realtime/             Connection-status store and hook (connecting / reconnecting / open)
@@ -199,6 +200,25 @@ Authenticated routes are nested inside a `RequiredAuth` guard and the `LayoutMai
 navigation chrome renders once and survives route transitions. Each page is a lazy chunk behind a
 `Suspense` fallback; the splash prefetches the chunks along with the reference data, so the first
 transition to each page is already warm.
+
+`/dashboard` and `/historical` keep the chosen session in the address, as `?session=<sessionKey>`.
+The links between the two carry it, so a session chosen on one is already chosen on the other, and
+a copied link opens on its session. The guard passes the whole address through sign-in, so that
+holds for a visitor who has to sign in first.
+
+### The live console
+
+Before a session starts, the season and session pickers stand where the circuit will be. Once it
+runs they fold to one line in the header, with buttons to change the session or cancel it.
+
+| Page width       | What is on screen while a session runs                               |
+| ---------------- | -------------------------------------------------------------------- |
+| Under 900 px     | The readouts, the circuit and the driver picker, in one column       |
+| 900 px and wider | The circuit on the left, the driver picker and readouts on the right |
+| 1200 px and up   | The same, with the selected driver's finished laps in a third column |
+
+At every width the timeline is docked to the bottom of the window. From 900 px up the
+circuit is no taller than the window leaves room for, so it is whole on the first screen.
 
 ---
 
@@ -238,7 +258,7 @@ per frame — React owns the surrounding UI, and the render loop owns the pixels
 pnpm test:ci
 ```
 
-60 test files, 418 tests. The suite covers components with React Testing Library, custom hooks
+64 test files, 448 tests. The suite covers components with React Testing Library, custom hooks
 via `renderHook`, pure utilities, the Axios and STOMP clients, and the Auth0 interceptors.
 
 **Property-based tests.** `parsePacketBatch`, which every STOMP message body passes through, is
@@ -264,7 +284,7 @@ If a baseline needs to change because the rendering intentionally changed, delet
 PNG and re-run the suite to regenerate it. Review the regenerated image before committing; an
 accidentally accepted baseline silently disables the check.
 
-**End-to-end.** `pnpm test:e2e` builds the bundle with `--mode e2e` and runs 18 tests against
+**End-to-end.** `pnpm test:e2e` builds the bundle with `--mode e2e` and runs 27 tests against
 it under Vitest (`vitest.e2e.config.ts`), driving Chrome through Selenium WebDriver: once on a
 desktop and once on a Pixel 7 in Chrome's mobile emulation. They cover the real Auth0 redirect
 handshake, the SPA fallback for a deep link, a sign-in button shown whole and clear of the footer
@@ -273,8 +293,11 @@ canvas re-scaling on a viewport change, page transitions, the app bar's fit, the
 and menus as Chrome paints them, and the scrollbar track. `e2e/screens.spec.ts` opens six screens
 (the landing page, the console idle and streaming, the preferences dialog, the data vault and
 head-to-head) and checks each one with axe, for text contrast, for at most seven font sizes, and
-for less than a third of its letters in capitals. It is the only layer that exercises the redirect,
-real STOMP frames and a real canvas resize.
+for less than a third of its letters in capitals. `e2e/console-layout.spec.ts` measures where the
+console puts things: the speed and the whole circuit on the first screen at five desktop sizes,
+both started within the first screen of the phone, and the timeline docked. It also checks that the
+console and the data vault share a session, and that a link carrying one opens on it. This is the
+only layer that exercises the redirect, real STOMP frames, a real canvas resize and a laid-out page.
 
 Nothing is intercepted inside the browser. `e2e/servers.ts` starts, once for the run, `vite
 preview` on `127.0.0.1:4173`, with the REST API and a STOMP broker answered on the same origin
@@ -296,7 +319,7 @@ then sets the Pixel 7 capture in front of the desktop's for the README's lead im
 `pnpm screenshots:compose` reruns that step alone.
 
 **Bundle budget.** `pnpm size` measures the gzipped first load of the public landing route
-(250 kB) and the total across all chunks (415 kB). Each raise of a limit is recorded in
+(270 kB) and the total across all chunks (435 kB). Each raise of a limit is recorded in
 `.size-limit.js` with the measurement behind it.
 
 ---

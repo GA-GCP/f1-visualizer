@@ -118,9 +118,9 @@ The project enforces enterprise-grade practices throughout: Zero-Trust security 
 
 ## Highlights
 
-- **Live Race Console** — Connects to active F1 session data over a STOMP WebSocket, rendering a dynamic, low-latency circuit trace on the HTML5 Canvas API at 60fps. Telemetry packets (speed, RPM, gear, throttle, brake, DRS) stream through a Redis Pub/Sub broker and display in real-time data panels with team-color-coded driver indicators. The same console replays any past session: a media controller (play/pause/seek) drives an always-on replay worker that re-broadcasts historical telemetry at its original timing.
+- **Live Race Console** — Connects to active F1 session data over a STOMP WebSocket, rendering a dynamic, low-latency circuit trace on the HTML5 Canvas API at 60fps. Telemetry packets (speed, RPM, gear, throttle, brake, DRS) stream through a Redis Pub/Sub broker and display in real-time data panels with team-color-coded driver indicators. The same console replays any past session: a media controller (play/pause/seek) drives an always-on replay worker that re-broadcasts historical telemetry at its original timing. While a session runs, the speed and the whole circuit stay on a desktop's first screen, with the timeline docked beneath them.
 
-- **Historical Data Vault** — Query any past Grand Prix session through a searchable session catalog backed by BigQuery, with D3.js line charts of lap time progression across all drivers.
+- **Historical Data Vault** — Query any past Grand Prix session through a session catalog, shared with the live console and backed by BigQuery, with D3.js line charts of lap time progression across all drivers.
 
 - **Head-to-Head Comparison** — A split-screen analytical dashboard using D3.js radar charts (speed, consistency, aggression, tire management, experience) and animated Framer Motion stat bars (wins, podiums) to compare driver performance profiles side-by-side.
 
@@ -366,7 +366,7 @@ f1-visualizer/
 |   |   |   +-- apiClient.ts                    #   Axios instance: JWT interceptor, jittered retry
 |   |   |   +-- queries.ts / queryClient.ts     #   TanStack Query definitions and the shared cache
 |   |   |   +-- schemas.ts / parseResponse.ts   #   Zod schemas; data responses validated
-|   |   |   +-- referenceApi.ts                 #   Drivers, sessions, seasons, stats fetchers
+|   |   |   +-- referenceApi.ts                 #   Drivers, sessions, stats, laps fetchers
 |   |   |   +-- ingestionApi.ts                 #   Live/simulation commands and playback control
 |   |   |   +-- userApi.ts                      #   User profile and preferences
 |   |   |   +-- prefetch.ts                     #   Splash-time cache warming
@@ -376,22 +376,23 @@ f1-visualizer/
 |   |   |   +-- AuthHandler.tsx                 #   Axios request interceptor (Bearer token injection)
 |   |   |   +-- StompAuthHandler.tsx            #   WebSocket STOMP CONNECT authentication
 |   |   +-- components/                         # React components
-|   |   |   +-- RaceSimulator.tsx               #   Main live console: telemetry panels + circuit trace
+|   |   |   +-- RaceSimulator.tsx               #   Live console: setup, trace, readouts, timeline
 |   |   |   +-- CircuitTrace.tsx                #   HTML5 Canvas real-time track visualization
 |   |   |   +-- LapTimeChart.tsx                #   D3.js SVG multi-driver lap time line chart
-|   |   |   +-- MediaController.tsx             #   Play/pause/seek for replay
+|   |   |   +-- MediaController.tsx             #   Replay timeline: play/pause/seek, current lap
 |   |   |   +-- ErrorBoundary.tsx               #   Auto-retry error boundary (3 attempts, 2s delay)
 |   |   |   +-- layout/                         #   App shell, navigation, user settings modal
-|   |   |   +-- selectors/                      #   Driver and session pickers
+|   |   |   +-- selectors/                      #   Driver and session pickers, session summary
 |   |   |   +-- splash/                         #   Post-login splash, prefetch sequencing, skip preference
 |   |   |   +-- ui/                             #   Empty/error states, route fallback, shimmer
 |   |   |   +-- versus/                         #   Radar chart and animated stat comparison bars
 |   |   +-- config/env.ts                       # API and WebSocket origins per build mode
 |   |   +-- context/UserContext.tsx             # Global user profile + preferences state
-|   |   +-- features/live/                      # Live telemetry panel and race-session hook
+|   |   +-- features/live/                      # Live telemetry panel, finished laps, race-session hook
 |   |   +-- hooks/
 |   |   |   +-- useTelemetry.ts                 #   STOMP subscription, latest-per-driver, rAF flush
 |   |   |   +-- useLocation.ts                  #   STOMP subscription, every GPS point forwarded
+|   |   |   +-- useSelectedSession.ts           #   The session in the address, shared by two screens
 |   |   +-- lib/                                # Logger, error reporting, perf marks, web-vitals
 |   |   +-- pages/                              # Landing, Home (Live Console), HistoricalData, VersusMode
 |   |   +-- realtime/                           # Connection-status store and hook
@@ -1070,7 +1071,7 @@ cd frontend && pnpm vitest
 | Layer | Test Files | Test Framework | Test Types |
 |-------|-----------|---------------|------------|
 | **Backend** | 45 files, 257 tests | JUnit 6, Mockito, Spring Boot Test, ArchUnit, Testcontainers | Unit, controller, contract, security, HTTP mock, serialization, parameterized, integration, architecture |
-| **Frontend** | 60 files, 418 tests + 36 e2e | Vitest, React Testing Library, fast-check, Selenium WebDriver | Component, visual regression, hook, utility, property-based, API client, auth, end-to-end |
+| **Frontend** | 64 files, 448 tests + 50 e2e | Vitest, React Testing Library, fast-check, Selenium WebDriver | Component, visual regression, hook, utility, property-based, API client, auth, end-to-end |
 | **Infrastructure** | 11 modules, 46 units | Trivy, Conftest, tflint, OpenTofu, Terragrunt | Plan-based security scanning, policy checks, linting, module and input validation |
 
 ### CI Test Integration

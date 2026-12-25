@@ -3,7 +3,6 @@ import {
     Alert,
     Box,
     Button,
-    CircularProgress,
     GlobalStyles,
     Paper,
     Snackbar,
@@ -28,6 +27,7 @@ import { useConnectionStatus } from '../realtime/useConnectionStatus';
 import { DUR, EASE } from '../theme/motion';
 import CircuitTrace from './CircuitTrace';
 import MediaController from './MediaController';
+import DriverFieldPlaceholder from './selectors/DriverFieldPlaceholder';
 import DriverSelector from './selectors/DriverSelector';
 import SessionControlPanel from './selectors/SessionControlPanel';
 import SessionSummary from './selectors/SessionSummary';
@@ -247,7 +247,12 @@ const RaceSimulator: React.FC = () => {
 
             <AnimatePresence>
                 {isSessionActive && isChanging && (
-                    <m.div key="setup" {...unfold} style={{ overflow: 'hidden' }}>
+                    <m.div
+                        key="setup"
+                        data-testid="setup-fold"
+                        {...unfold}
+                        style={{ overflow: 'hidden' }}
+                    >
                         <Paper sx={{ mb: { xs: 2, md: 3 } }}>{setup}</Paper>
                     </m.div>
                 )}
@@ -262,7 +267,6 @@ const RaceSimulator: React.FC = () => {
                         resetKey={resetKey}
                         isSessionActive={isSessionActive}
                         isInitializing={session.isInitializing}
-                        sessionMeta={session.meta}
                         driverCode={selectedDriver?.code ?? null}
                         idle={setup}
                     />
@@ -270,9 +274,7 @@ const RaceSimulator: React.FC = () => {
 
                 <Paper sx={{ gridArea: 'driver', p: 2 }}>
                     {driversQuery.isPending ? (
-                        <Box sx={{ display: 'flex', justifyContent: 'center', py: 2 }}>
-                            <CircularProgress size={28} />
-                        </Box>
+                        <DriverFieldPlaceholder />
                     ) : (
                         <DriverSelector
                             label="Driver"

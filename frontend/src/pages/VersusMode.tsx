@@ -4,11 +4,13 @@ import { useQuery } from '@tanstack/react-query';
 import React, { useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { queries } from '../api/queries';
-import HeadToHeadLoader from '../components/HeadToHeadLoader';
 import DriverSelector from '../components/selectors/DriverSelector';
 import ColourMark from '../components/ui/ColourMark';
+import EmptyState from '../components/ui/EmptyState';
 import ErrorState from '../components/ui/ErrorState';
 import PageHeader from '../components/ui/PageHeader';
+import { RADAR_KEY, SOURCE_NOTE, TEAMS_MIN_HEIGHT } from '../components/versus/comparisonLayout';
+import ComparisonPlaceholder from '../components/versus/ComparisonPlaceholder';
 import RadarChart from '../components/versus/RadarChart';
 import StatComparisonBar from '../components/versus/StatComparisonBar';
 import { BORDER_SUBTLE } from '../theme/tokens';
@@ -99,9 +101,6 @@ const VersusMode: React.FC = () => {
         />
     );
 
-    // The header stays put across loading, error and loaded: it used to live
-    // in both the ghost loader and the page, centred, so it re-rendered (and
-    // the eye re-read it) when the data landed.
     if (driversQuery.isError) {
         return (
             <>
@@ -115,14 +114,16 @@ const VersusMode: React.FC = () => {
         );
     }
 
-    if (!driverA || !driverB || !colours) {
+    if (driversQuery.isPending) {
         return (
             <>
                 {header}
-                <HeadToHeadLoader />
+                <ComparisonPlaceholder />
             </>
         );
     }
+
+    const edge = (colour?: string) => `4px solid ${colour ?? BORDER_SUBTLE}`;
 
     return (
         <Box sx={{ pb: 4 }}>
@@ -132,7 +133,7 @@ const VersusMode: React.FC = () => {
                     <Paper
                         sx={{
                             p: 3,
-                            borderLeft: `4px solid ${colours.a}`,
+                            borderLeft: edge(colours?.a),
                         }}
                     >
                         <DriverSelector
@@ -147,7 +148,7 @@ const VersusMode: React.FC = () => {
                     <Paper
                         sx={{
                             p: 3,
-                            borderRight: `4px solid ${colours.b}`,
+                            borderRight: edge(colours?.b),
                         }}
                     >
                         <DriverSelector
@@ -160,184 +161,189 @@ const VersusMode: React.FC = () => {
                 </Grid>
             </Grid>
 
-            <Grid container spacing={4}>
-                <Grid size={{ xs: 12, md: 5 }}>
-                    <Paper
-                        sx={{
-                            p: 3,
-                            height: '100%',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            alignItems: 'center',
-                        }}
-                    >
-                        <Typography variant="h6" component="h2" gutterBottom>
-                            Driver attributes
-                        </Typography>
-                        <RadarChart
-                            driverA={driverA}
-                            driverB={driverB}
-                            colorA={colours.a}
-                            colorB={colours.b}
-                            dashedB={colours.bAdjusted}
-                        />
-                        <Box
-                            component="ul"
-                            aria-label="Legend"
+            {driverA && driverB && colours ? (
+                <Grid container spacing={4}>
+                    <Grid size={{ xs: 12, md: 5 }}>
+                        <Paper
                             sx={{
-                                listStyle: 'none',
-                                m: 0,
-                                mt: 1,
-                                p: 0,
+                                p: 3,
+                                height: '100%',
                                 display: 'flex',
-                                flexWrap: 'wrap',
-                                justifyContent: 'center',
-                                gap: 3,
+                                flexDirection: 'column',
+                                alignItems: 'center',
                             }}
                         >
-                            {[
-                                { driver: driverA, colour: colours.a, dashed: false },
-                                { driver: driverB, colour: colours.b, dashed: colours.bAdjusted },
-                            ].map(({ driver, colour, dashed }) => (
-                                <Box
-                                    component="li"
-                                    key={driver.id}
-                                    sx={{ display: 'flex', alignItems: 'center', gap: 1 }}
-                                >
-                                    <Box
-                                        aria-hidden="true"
-                                        sx={{
-                                            width: 22,
-                                            height: 0,
-                                            borderTop: `3px ${dashed ? 'dashed' : 'solid'} ${colour}`,
-                                        }}
-                                    />
-                                    <Typography variant="subtitle1" component="span">
-                                        {driver.code}
-                                    </Typography>
-                                    <Typography variant="body2" color="textSecondary">
-                                        {driver.name}
-                                    </Typography>
-                                </Box>
-                            ))}
-                        </Box>
-                    </Paper>
-                </Grid>
-
-                <Grid size={{ xs: 12, md: 7 }}>
-                    <Paper sx={{ p: 4, height: '100%' }}>
-                        <Typography variant="h6" component="h2" sx={{ mb: 4 }}>
-                            Career statistics
-                        </Typography>
-
-                        <StatComparisonBar
-                            label="Race wins"
-                            driverA={driverA}
-                            driverB={driverB}
-                            colorA={colours.a}
-                            colorB={colours.b}
-                            metric="wins"
-                        />
-                        <StatComparisonBar
-                            label="Podium finishes"
-                            driverA={driverA}
-                            driverB={driverB}
-                            colorA={colours.a}
-                            colorB={colours.b}
-                            metric="podiums"
-                        />
-                        <StatComparisonBar
-                            label="Career points"
-                            driverA={driverA}
-                            driverB={driverB}
-                            colorA={colours.a}
-                            colorB={colours.b}
-                            metric="totalPoints"
-                        />
-                        <StatComparisonBar
-                            label="Races"
-                            driverA={driverA}
-                            driverB={driverB}
-                            colorA={colours.a}
-                            colorB={colours.b}
-                            metric="totalRaces"
-                        />
-                        <StatComparisonBar
-                            label="Best championship finish"
-                            driverA={driverA}
-                            driverB={driverB}
-                            colorA={colours.a}
-                            colorB={colours.b}
-                            metric="bestChampionshipFinish"
-                            invert
-                        />
-
-                        {/* Teams */}
-                        <Box sx={{ mt: 4 }}>
-                            <Typography
-                                variant="body2"
-                                color="textSecondary"
-                                sx={{ textAlign: 'center', mb: 2 }}
-                            >
-                                Teams
+                            <Typography variant="h6" component="h2" gutterBottom>
+                                Driver attributes
                             </Typography>
-                            <Grid container spacing={2}>
-                                <Grid size={{ xs: 6 }}>
+                            <RadarChart
+                                driverA={driverA}
+                                driverB={driverB}
+                                colorA={colours.a}
+                                colorB={colours.b}
+                                dashedB={colours.bAdjusted}
+                            />
+                            <Box
+                                component="ul"
+                                aria-label="Legend"
+                                sx={{ ...RADAR_KEY, listStyle: 'none' }}
+                            >
+                                {[
+                                    { driver: driverA, colour: colours.a, dashed: false },
+                                    {
+                                        driver: driverB,
+                                        colour: colours.b,
+                                        dashed: colours.bAdjusted,
+                                    },
+                                ].map(({ driver, colour, dashed }) => (
                                     <Box
-                                        sx={{
-                                            display: 'flex',
-                                            flexWrap: 'wrap',
-                                            gap: 0.75,
-                                            justifyContent: 'center',
-                                        }}
+                                        component="li"
+                                        key={driver.id}
+                                        sx={{ display: 'flex', alignItems: 'center', gap: 1 }}
                                     >
-                                        {(driverA.stats.teamsDrivenFor ?? []).map((team) => (
-                                            <Chip
-                                                key={team}
-                                                label={team}
-                                                size="small"
-                                                icon={<ColourMark colour={colours.a} />}
-                                            />
-                                        ))}
+                                        <Box
+                                            aria-hidden="true"
+                                            sx={{
+                                                width: 22,
+                                                height: 0,
+                                                borderTop: `3px ${dashed ? 'dashed' : 'solid'} ${colour}`,
+                                            }}
+                                        />
+                                        <Typography variant="subtitle1" component="span">
+                                            {driver.code}
+                                        </Typography>
+                                        <Typography variant="body2" color="textSecondary">
+                                            {driver.name}
+                                        </Typography>
                                     </Box>
-                                </Grid>
-                                <Grid size={{ xs: 6 }}>
-                                    <Box
-                                        sx={{
-                                            display: 'flex',
-                                            flexWrap: 'wrap',
-                                            gap: 0.75,
-                                            justifyContent: 'center',
-                                        }}
-                                    >
-                                        {(driverB.stats.teamsDrivenFor ?? []).map((team) => (
-                                            <Chip
-                                                key={team}
-                                                label={team}
-                                                size="small"
-                                                icon={<ColourMark colour={colours.b} />}
-                                            />
-                                        ))}
-                                    </Box>
-                                </Grid>
-                            </Grid>
-                        </Box>
+                                ))}
+                            </Box>
+                        </Paper>
+                    </Grid>
 
-                        {/* A source note, not an alert: the dashed box made it the
+                    <Grid size={{ xs: 12, md: 7 }}>
+                        <Paper sx={{ p: 4, height: '100%' }}>
+                            <Typography variant="h6" component="h2" sx={{ mb: 4 }}>
+                                Career statistics
+                            </Typography>
+
+                            <StatComparisonBar
+                                label="Race wins"
+                                driverA={driverA}
+                                driverB={driverB}
+                                colorA={colours.a}
+                                colorB={colours.b}
+                                metric="wins"
+                            />
+                            <StatComparisonBar
+                                label="Podium finishes"
+                                driverA={driverA}
+                                driverB={driverB}
+                                colorA={colours.a}
+                                colorB={colours.b}
+                                metric="podiums"
+                            />
+                            <StatComparisonBar
+                                label="Career points"
+                                driverA={driverA}
+                                driverB={driverB}
+                                colorA={colours.a}
+                                colorB={colours.b}
+                                metric="totalPoints"
+                            />
+                            <StatComparisonBar
+                                label="Races"
+                                driverA={driverA}
+                                driverB={driverB}
+                                colorA={colours.a}
+                                colorB={colours.b}
+                                metric="totalRaces"
+                            />
+                            <StatComparisonBar
+                                label="Best championship finish"
+                                driverA={driverA}
+                                driverB={driverB}
+                                colorA={colours.a}
+                                colorB={colours.b}
+                                metric="bestChampionshipFinish"
+                                invert
+                            />
+
+                            {/* Teams */}
+                            <Box sx={{ mt: 4 }}>
+                                <Typography
+                                    variant="body2"
+                                    color="textSecondary"
+                                    sx={{ textAlign: 'center', mb: 2 }}
+                                >
+                                    Teams
+                                </Typography>
+                                <Grid container spacing={2} sx={{ minHeight: TEAMS_MIN_HEIGHT }}>
+                                    <Grid size={{ xs: 6 }}>
+                                        <Box
+                                            sx={{
+                                                display: 'flex',
+                                                flexWrap: 'wrap',
+                                                gap: 0.75,
+                                                justifyContent: 'center',
+                                            }}
+                                        >
+                                            {(driverA.stats.teamsDrivenFor ?? []).map((team) => (
+                                                <Chip
+                                                    key={team}
+                                                    label={team}
+                                                    size="small"
+                                                    icon={<ColourMark colour={colours.a} />}
+                                                />
+                                            ))}
+                                        </Box>
+                                    </Grid>
+                                    <Grid size={{ xs: 6 }}>
+                                        <Box
+                                            sx={{
+                                                display: 'flex',
+                                                flexWrap: 'wrap',
+                                                gap: 0.75,
+                                                justifyContent: 'center',
+                                            }}
+                                        >
+                                            {(driverB.stats.teamsDrivenFor ?? []).map((team) => (
+                                                <Chip
+                                                    key={team}
+                                                    label={team}
+                                                    size="small"
+                                                    icon={<ColourMark colour={colours.b} />}
+                                                />
+                                            ))}
+                                        </Box>
+                                    </Grid>
+                                </Grid>
+                            </Box>
+
+                            {/* A source note, not an alert: the dashed box made it the
                             loudest element under the bars, and the copy named the
                             vendor rather than telling the reader anything. */}
-                        <Typography
-                            variant="caption"
-                            component="p"
-                            color="textSecondary"
-                            sx={{ mt: 4, pt: 2, borderTop: `1px solid ${BORDER_SUBTLE}` }}
-                        >
-                            Career figures come from the race-results warehouse. Attribute scores on
-                            the radar are on a 0–100 scale.
-                        </Typography>
-                    </Paper>
+                            <Typography
+                                variant="caption"
+                                component="p"
+                                color="textSecondary"
+                                sx={{ mt: 4, pt: 2, borderTop: `1px solid ${BORDER_SUBTLE}` }}
+                            >
+                                {SOURCE_NOTE}
+                            </Typography>
+                        </Paper>
+                    </Grid>
                 </Grid>
-            </Grid>
+            ) : (
+                <EmptyState
+                    title={drivers.length < 2 ? 'No drivers to compare' : 'Choose two drivers'}
+                    message={
+                        drivers.length < 2
+                            ? 'Drivers appear here once their results have been loaded.'
+                            : 'Their attributes and career figures appear here side by side.'
+                    }
+                />
+            )}
         </Box>
     );
 };

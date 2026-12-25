@@ -18,8 +18,6 @@ export const BRAND_RED = '#e10600';
 export const BRAND_RED_LIGHT = '#ff3b36';
 /** The primary action, pressed or hovered. Darker, so white text stays readable. */
 export const BRAND_RED_DARK = '#b80500';
-/** The second stop of SHIMMER_GRADIENT. */
-export const BRAND_RED_BRIGHT = '#ff3030';
 /** Fill and edge of a mark drawn in brand red on a dark surface. */
 export const BRAND_TINT = 'rgba(225,6,0,0.12)';
 export const BRAND_TINT_STRONG = 'rgba(225,6,0,0.35)';
@@ -168,11 +166,6 @@ export const LETTER_SPACING = {
 
 // ── Composite values ──
 // Written here rather than inline so the brand colours appear once each.
-
-/** Repeats once across a 200%-wide child, so translating -50% loops seamlessly. */
-export const SHIMMER_GRADIENT =
-    `linear-gradient(90deg, ${BRAND_RED} 0%, ${BRAND_RED_BRIGHT} 25%, ${BRAND_RED} 50%, ` +
-    `${BRAND_RED_BRIGHT} 75%, ${BRAND_RED} 100%)`;
 
 /** The wordmark's fill in the app bar. */
 export const WORDMARK_GRADIENT = 'linear-gradient(45deg, #ffffff 30%, #999999 90%)';

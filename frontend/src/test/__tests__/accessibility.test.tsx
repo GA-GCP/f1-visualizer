@@ -72,8 +72,12 @@ describe('accessibility', () => {
         // loading-state test whose data arrives is not testing a loading state.
         vi.mocked(fetchSessions).mockReturnValue(new Promise(() => {}));
 
-        const { container } = renderWithTheme(<HistoricalData />, { route: '/historical' });
+        const { container, getByRole } = renderWithTheme(<HistoricalData />, {
+            route: '/historical',
+        });
 
+        // The placeholder is a drawing: its one line of text is what is read out.
+        expect(getByRole('status')).toHaveTextContent(/^Loading lap times$/);
         expect(await axe(container)).toHaveNoViolations();
     });
 

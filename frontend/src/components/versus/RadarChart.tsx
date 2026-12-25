@@ -21,6 +21,7 @@ import {
     createRadialScale,
     uniformStats,
 } from '../../utils/radarGeometry';
+import { RADAR_BOX, RADAR_HEIGHT, RADAR_WIDTH } from './comparisonLayout';
 
 /** The axes the radar plots, as the label a reader would expect. */
 const RADAR_ATTRIBUTES = [
@@ -31,10 +32,7 @@ const RADAR_ATTRIBUTES = [
     { key: 'experience', label: 'Experience', short: 'Experience' },
 ] as const;
 
-// Wider than tall: the side labels need the room, the top and bottom do not.
-const WIDTH = 560;
-const HEIGHT = 430;
-const CX = WIDTH / 2;
+const CX = RADAR_WIDTH / 2;
 const CY = 220;
 const RADIUS = 165;
 const RINGS = [20, 40, 60, 80, 100];
@@ -100,7 +98,9 @@ const RadarChart: React.FC<RadarChartProps> = ({
         [driverA, driverB, colorA, colorB, dashedB],
     );
 
-    const transition = reduceMotion ? { duration: 0 } : { duration: DUR.reveal, ease: EASE.out };
+    const transition = reduceMotion
+        ? { duration: DUR.none }
+        : { duration: DUR.reveal, ease: EASE.out };
 
     return (
         <>
@@ -110,8 +110,8 @@ const RadarChart: React.FC<RadarChartProps> = ({
             <svg
                 role="img"
                 aria-labelledby={titleId}
-                viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-                style={{ width: '100%', height: 'auto', maxHeight: 460, overflow: 'visible' }}
+                viewBox={`0 0 ${RADAR_WIDTH} ${RADAR_HEIGHT}`}
+                style={{ ...RADAR_BOX, overflow: 'visible' }}
             >
                 <g transform={`translate(${CX},${CY})`} fontFamily={FONT_FAMILY}>
                     {/* Web: one pentagon per ring, on the same angles as the axes. */}

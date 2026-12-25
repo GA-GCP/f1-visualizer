@@ -7,22 +7,8 @@ import CircuitTrace from '../CircuitTrace';
 
 // No d3 mock needed: projection is affine constants from utils/circuitProjection.
 
-// Mock the overlay to isolate CircuitTrace logic
-vi.mock('../CircuitTraceLoadingOverlay', () => ({
-    default: ({
-        year,
-        meetingName,
-        driverCode,
-    }: {
-        year: number;
-        meetingName: string;
-        driverCode: string;
-    }) => (
-        <div data-testid="loading-overlay">
-            {year} {meetingName} {driverCode}
-        </div>
-    ),
-}));
+/** What stands in the circuit's place until it has a shape. */
+const placeholder = () => screen.queryByText('Loading the circuit');
 
 /** Helper: creates a mutable ref pre-loaded with packets */
 function makeQueueRef(packets: LocationPacket[] = []): React.RefObject<LocationPacket[]> {
@@ -246,7 +232,6 @@ describe('CircuitTrace', () => {
                 resetKey={0}
                 isSessionActive={false}
                 isInitializing={false}
-                sessionMeta={null}
                 driverCode="VER"
                 idle={<button>Start</button>}
                 {...over}
@@ -265,7 +250,6 @@ describe('CircuitTrace', () => {
                 isSessionActive: true,
                 isInitializing: true,
                 sessionKey: SESSION_KEY,
-                sessionMeta: { year: 2024, meetingName: 'Bahrain Grand Prix' },
             }),
         );
         expect(caption).toHaveTextContent('Waiting for positions from VER');
@@ -273,7 +257,7 @@ describe('CircuitTrace', () => {
         expect(document.getElementById('circuit-trace-caption')).toBe(caption);
     });
 
-    it('renders loading overlay when session is initializing', () => {
+    it('shows a placeholder while session is initializing', () => {
         const queueRef = makeQueueRef();
         render(
             <CircuitTrace
@@ -283,16 +267,14 @@ describe('CircuitTrace', () => {
                 resetKey={0}
                 isSessionActive={true}
                 isInitializing={true}
-                sessionMeta={{ year: 2024, meetingName: 'Bahrain Grand Prix' }}
                 driverCode="VER"
             />,
         );
 
-        expect(screen.getByTestId('loading-overlay')).toBeInTheDocument();
-        expect(screen.getByText(/2024 Bahrain Grand Prix VER/)).toBeInTheDocument();
+        expect(placeholder()).toBeInTheDocument();
     });
 
-    it('renders no overlay when session is active and loaded', async () => {
+    it('shows no placeholder when session is active and loaded', async () => {
         const queueRef = makeQueueRef(lap());
         render(
             <CircuitTrace
@@ -302,13 +284,12 @@ describe('CircuitTrace', () => {
                 resetKey={0}
                 isSessionActive={true}
                 isInitializing={false}
-                sessionMeta={{ year: 2024, meetingName: 'Bahrain Grand Prix' }}
                 driverCode="VER"
             />,
         );
 
         await waitFor(() => {
-            expect(screen.queryByTestId('loading-overlay')).not.toBeInTheDocument();
+            expect(placeholder()).not.toBeInTheDocument();
         });
     });
 
@@ -322,7 +303,6 @@ describe('CircuitTrace', () => {
                 resetKey={0}
                 isSessionActive={true}
                 isInitializing={false}
-                sessionMeta={{ year: 2024, meetingName: 'Bahrain Grand Prix' }}
                 driverCode="VER"
             />,
         );
@@ -331,7 +311,6 @@ describe('CircuitTrace', () => {
     });
 
     describe('camera', () => {
-        const meta = { year: 2024, meetingName: 'Bahrain Grand Prix' };
         const trace = (queueRef: React.RefObject<LocationPacket[]>, resetKey = 0) => (
             <CircuitTrace
                 locationQueueRef={queueRef}
@@ -340,13 +319,12 @@ describe('CircuitTrace', () => {
                 resetKey={resetKey}
                 isSessionActive={true}
                 isInitializing={false}
-                sessionMeta={meta}
                 driverCode="VER"
             />
         );
         const paints = () => (mockCtx.clearRect as ReturnType<typeof vi.fn>).mock.calls.length;
 
-        it('keeps the loading overlay, and draws nothing, until the circuit has a shape', async () => {
+        it('keeps the placeholder, and draws nothing, until the circuit has a shape', async () => {
             // The first points are a straight line, whatever the circuit: drawn,
             // they were a corner-to-corner diagonal that rescaled as more came.
             const straight = Array.from({ length: 60 }, (_, i) => ({
@@ -359,26 +337,26 @@ describe('CircuitTrace', () => {
 
             await letFramesRun(60);
             expect(queueRef.current).toHaveLength(0);
-            expect(screen.getByTestId('loading-overlay')).toBeInTheDocument();
+            expect(placeholder()).toBeInTheDocument();
             expect(mockCtx.stroke).not.toHaveBeenCalled();
             expect(mockCtx.arc).not.toHaveBeenCalled();
 
             // The track turns.
             queueRef.current.push({ ...mockLocation, x: 600, y: 300 });
             await waitFor(() => {
-                expect(screen.queryByTestId('loading-overlay')).not.toBeInTheDocument();
+                expect(placeholder()).not.toBeInTheDocument();
             });
             expect(mockCtx.stroke).toHaveBeenCalled();
         });
 
         it('frames on another car when the selected one is parked', async () => {
             // A retired driver never moves, so waiting for theirs alone would
-            // hold the overlay over a race in progress.
+            // hold the placeholder over a race in progress.
             const parked = Array.from({ length: 40 }, () => mockLocation);
             render(trace(makeQueueRef([...parked, ...lap(44)])));
 
             await waitFor(() => {
-                expect(screen.queryByTestId('loading-overlay')).not.toBeInTheDocument();
+                expect(placeholder()).not.toBeInTheDocument();
             });
             expect(mockCtx.stroke).toHaveBeenCalled();
         });
@@ -394,7 +372,7 @@ describe('CircuitTrace', () => {
             queueRef.current.push(...lap().slice(0, 2));
 
             await waitFor(() => expect(mockCtx.stroke).toHaveBeenCalled());
-            expect(screen.queryByTestId('loading-overlay')).not.toBeInTheDocument();
+            expect(placeholder()).not.toBeInTheDocument();
         });
 
         it('eases to a wider circuit over several frames, then stops painting', async () => {

@@ -131,6 +131,7 @@ const ROLES: Record<string, string> = {
     link: 'a[href]:not([role]), area[href]:not([role]), [role="link"]',
     listbox: 'select[multiple]:not([role]), select[size]:not([role]), [role="listbox"]',
     main: 'main:not([role]), [role="main"]',
+    menuitem: '[role="menuitem"]',
     navigation: 'nav:not([role]), [role="navigation"]',
     option: 'option:not([role]), [role="option"]',
     region: 'section:not([role]), [role="region"]',
@@ -522,7 +523,37 @@ export class Page {
 
     /** What the page shows, at its device pixels, written as a PNG. */
     async screenshot(path: string): Promise<void> {
-        await mkdir(dirname(path), { recursive: true });
-        await writeFile(path, await this.driver.takeScreenshot(), 'base64');
+        await write(path, await this.driver.takeScreenshot());
     }
+
+    /**
+     * The top of the page as a WebP, the lighter file for a page to serve, down to
+     * `height` or else the bottom of the screen. WebDriver takes PNGs alone;
+     * DevTools takes both.
+     */
+    async screenshotWebp(path: string, height?: number): Promise<void> {
+        const screen = await this.viewportSize();
+        // selenium-webdriver's types say a string; chromedriver answers the
+        // command's result as DevTools gives it.
+        const capture = (await (this.driver as ChromeDriver).sendAndGetDevToolsCommand(
+            'Page.captureScreenshot',
+            {
+                format: 'webp',
+                quality: 80,
+                clip: {
+                    x: 0,
+                    y: 0,
+                    width: screen.width,
+                    height: height ?? screen.height,
+                    scale: 1,
+                },
+            },
+        )) as unknown as { data: string };
+        await write(path, capture.data);
+    }
+}
+
+async function write(path: string, base64: string): Promise<void> {
+    await mkdir(dirname(path), { recursive: true });
+    await writeFile(path, base64, 'base64');
 }

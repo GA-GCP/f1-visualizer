@@ -1,5 +1,11 @@
 import { describe } from 'vitest';
-import { accessibilityViolations, readText, signIn, startSimulation } from './checks';
+import {
+    accessibilityViolations,
+    openPreferences,
+    readText,
+    signIn,
+    startSimulation,
+} from './checks';
 import { expect, type Page, test } from './fixtures';
 
 /**
@@ -39,7 +45,7 @@ const visit = (page: Page, href: string) => page.locator(`nav a[href^="${href}"]
 describe('every screen is readable and accessible', () => {
     test('landing page', async ({ page }) => {
         await page.goto('/');
-        // The footer is the last to fade in, three seconds after the rest.
+        // The footer is the last to fade in.
         await expect
             .poll(
                 () =>
@@ -84,7 +90,7 @@ describe('every screen is readable and accessible', () => {
 
     test('preferences dialog', async ({ page }) => {
         await signIn(page);
-        await page.getByRole('button', { name: 'User preferences' }).click();
+        await openPreferences(page);
         await expect(page.getByRole('dialog')).toBeVisible();
         await expectReadable(page);
     });

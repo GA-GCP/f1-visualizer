@@ -50,3 +50,17 @@ export const legendItemSx = {
 } as const;
 
 export const plotHeight = { xs: 280, sm: 'clamp(320px, 36vw, 460px)' } as const;
+
+/** The tyres' heading and key, on the plot's left edge. */
+export const stintHeaderSx = {
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    columnGap: 2,
+    mt: 1,
+    mb: 0.75,
+} as const;
+
+/** One driver's row of tyres, and the bar in it, in pixels. */
+export const STINT_ROW = 18;
+export const STINT_BAR = 14;

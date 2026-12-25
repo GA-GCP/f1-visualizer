@@ -2,15 +2,37 @@ import { Box, Grid, Paper, Skeleton, Typography } from '@mui/material';
 import React from 'react';
 import { BORDER_SUBTLE } from '../../theme/tokens';
 import Placeholder, { PlaceholderText } from '../ui/Placeholder';
-import { RADAR_BOX, RADAR_KEY, SOURCE_NOTE, TEAMS_MIN_HEIGHT } from './comparisonLayout';
+import {
+    BAR_HEIGHT,
+    keySx,
+    panelSx,
+    PLOT_HEIGHT,
+    rowsSx,
+    SOURCE_NOTE,
+    sourceNoteSx,
+    teamsSx,
+} from './comparisonLayout';
+import ComparisonRow from './ComparisonRow';
 
-const STATISTICS = [
-    'Race wins',
-    'Podiums',
-    'Career points',
-    'Races',
-    'Best championship finish',
-] as const;
+const ATTRIBUTES = ['Speed', 'Consistency', 'Aggression', 'Tyre management', 'Experience'];
+const TOTALS = ['Race wins', 'Podium finishes', 'Career points', 'Races'];
+
+const value = <PlaceholderText>100</PlaceholderText>;
+
+const Heading: React.FC<{ children: string }> = ({ children }) => (
+    <>
+        <Typography variant="h6" component="p">
+            <PlaceholderText>{children}</PlaceholderText>
+        </Typography>
+        <Box sx={{ ...keySx, display: 'flex' }}>
+            {['VER Max Verstappen', 'LEC Charles Leclerc'].map((driver) => (
+                <Typography key={driver} variant="body2">
+                    <PlaceholderText>{driver}</PlaceholderText>
+                </Typography>
+            ))}
+        </Box>
+    </>
+);
 
 /** Stands in for the whole comparison, at the size it will have. */
 const ComparisonPlaceholder: React.FC = () => (
@@ -26,73 +48,56 @@ const ComparisonPlaceholder: React.FC = () => (
         </Grid>
         <Grid container spacing={4} sx={{ pb: 4 }}>
             <Grid size={{ xs: 12, md: 5 }}>
-                <Paper
-                    sx={{
-                        p: 3,
-                        height: '100%',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        alignItems: 'center',
-                    }}
-                >
-                    <Typography variant="h6" component="p" gutterBottom>
-                        <PlaceholderText>Driver attributes</PlaceholderText>
-                    </Typography>
-                    <Box sx={{ ...RADAR_BOX, display: 'grid', placeItems: 'center' }}>
-                        <Skeleton
-                            variant="circular"
-                            sx={{ width: 'auto', height: '80%', aspectRatio: '1' }}
-                        />
-                    </Box>
-                    <Box sx={RADAR_KEY}>
-                        {['VER  Max Verstappen', 'LEC  Charles Leclerc'].map((driver) => (
-                            <Typography key={driver} variant="subtitle1" component="span">
-                                <PlaceholderText>{driver}</PlaceholderText>
-                            </Typography>
+                <Paper sx={panelSx}>
+                    <Heading>Driver attributes</Heading>
+                    <Box sx={rowsSx}>
+                        {ATTRIBUTES.map((label) => (
+                            <ComparisonRow
+                                key={label}
+                                label={<PlaceholderText>{label}</PlaceholderText>}
+                                a={value}
+                                b={value}
+                            >
+                                <Skeleton variant="rounded" height={PLOT_HEIGHT} />
+                            </ComparisonRow>
                         ))}
                     </Box>
+                    <Typography variant="caption" component="p">
+                        <PlaceholderText sx={{ width: '100%', maxWidth: 'none' }}>
+                            0
+                        </PlaceholderText>
+                    </Typography>
                 </Paper>
             </Grid>
             <Grid size={{ xs: 12, md: 7 }}>
-                <Paper sx={{ p: 4, height: '100%' }}>
-                    <Typography variant="h6" component="p" sx={{ mb: 4 }}>
-                        <PlaceholderText>Career statistics</PlaceholderText>
-                    </Typography>
-                    {STATISTICS.map((label) => (
-                        <Box key={label} sx={{ mb: 3 }}>
-                            <Box
-                                sx={{
-                                    display: 'flex',
-                                    justifyContent: 'space-between',
-                                    alignItems: 'center',
-                                    gap: 1,
-                                    mb: 1,
-                                }}
+                <Paper sx={panelSx}>
+                    <Heading>Career statistics</Heading>
+                    <Box sx={rowsSx}>
+                        {TOTALS.map((label) => (
+                            <ComparisonRow
+                                key={label}
+                                large
+                                label={<PlaceholderText>{label}</PlaceholderText>}
+                                a={value}
+                                b={value}
                             >
-                                <Typography variant="h6" component="span">
-                                    <PlaceholderText>100</PlaceholderText>
-                                </Typography>
-                                <Typography variant="body2">
-                                    <PlaceholderText>{label}</PlaceholderText>
-                                </Typography>
-                                <Typography variant="h6" component="span">
-                                    <PlaceholderText>100</PlaceholderText>
-                                </Typography>
-                            </Box>
-                            <Skeleton variant="rounded" height={10} />
-                        </Box>
-                    ))}
-                    <Box sx={{ mt: 4 }}>
-                        <Typography variant="body2" sx={{ mb: 2 }}>
+                                <Skeleton variant="rounded" height={BAR_HEIGHT} />
+                            </ComparisonRow>
+                        ))}
+                        <ComparisonRow
+                            large
+                            label={<PlaceholderText>Best championship finish</PlaceholderText>}
+                            a={value}
+                            b={value}
+                        />
+                    </Box>
+                    <Box sx={{ mt: 3 }}>
+                        <Typography variant="body2" sx={{ mb: 1 }}>
                             <PlaceholderText sx={{ mx: 'auto' }}>Teams</PlaceholderText>
                         </Typography>
-                        <Box sx={{ minHeight: TEAMS_MIN_HEIGHT }} />
+                        <Box sx={teamsSx} />
                     </Box>
-                    <Typography
-                        variant="caption"
-                        component="p"
-                        sx={{ mt: 4, pt: 2, borderTop: `1px solid ${BORDER_SUBTLE}` }}
-                    >
+                    <Typography variant="caption" component="p" sx={sourceNoteSx}>
                         <PlaceholderText>{SOURCE_NOTE}</PlaceholderText>
                     </Typography>
                 </Paper>

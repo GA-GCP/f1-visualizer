@@ -1,7 +1,15 @@
 import { Box, Paper, Skeleton, Typography } from '@mui/material';
 import React from 'react';
 import { FONT_SIZE } from '../theme/tokens';
-import { chartHeaderSx, legendItemSx, legendRowSx, legendSx, plotHeight } from './lapChartLayout';
+import {
+    chartHeaderSx,
+    legendItemSx,
+    legendRowSx,
+    legendSx,
+    plotHeight,
+    STINT_ROW,
+    stintHeaderSx,
+} from './lapChartLayout';
 import Placeholder, { PlaceholderText } from './ui/Placeholder';
 
 interface LapTimeChartPlaceholderProps {
@@ -44,6 +52,10 @@ const LapTimeChartPlaceholder: React.FC<LapTimeChartPlaceholderProps> = ({ title
                 </Typography>
             </Box>
             <Skeleton variant="rounded" sx={{ height: plotHeight }} />
+            <Typography variant="body2" component="div" sx={stintHeaderSx}>
+                <PlaceholderText>Tyres, soft, medium, hard</PlaceholderText>
+            </Typography>
+            <Skeleton variant="rounded" height={drivers * STINT_ROW} />
             <Typography variant="caption" component="p" sx={{ mt: 1 }}>
                 <PlaceholderText>
                     40 laps more than 7% off the session median (pit stops, safety car) are off the

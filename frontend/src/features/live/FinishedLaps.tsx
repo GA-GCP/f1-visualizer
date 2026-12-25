@@ -10,8 +10,8 @@ import {
 } from '@mui/material';
 import React, { memo, useMemo } from 'react';
 import ColourMark from '../../components/ui/ColourMark';
-import { COMPOUND_COLOURS, COMPOUND_FALLBACK, type TyreCompound } from '../../theme/tokens';
 import { formatLapTime } from '../../utils/lapTime';
+import { compoundColour } from '../../utils/tyres';
 import type { LapDataRecord } from '../../types/telemetry';
 
 /** As many as fit beside the circuit; the data vault has them all. */
@@ -78,13 +78,7 @@ const FinishedLaps: React.FC<FinishedLapsProps> = ({ laps, driverId, currentLap 
                                 <TableCell sx={{ pr: 0 }}>
                                     {lap.compound ? (
                                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                                            <ColourMark
-                                                colour={
-                                                    COMPOUND_COLOURS[
-                                                        lap.compound as TyreCompound
-                                                    ] ?? COMPOUND_FALLBACK
-                                                }
-                                            />
+                                            <ColourMark colour={compoundColour(lap.compound)} />
                                             {lap.compound}
                                         </Box>
                                     ) : (

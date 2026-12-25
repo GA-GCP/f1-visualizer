@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fetchDrivers, fetchDriverStats } from '@/api/referenceApi';
 import { renderWithProviders } from '@/test/renderWithProviders';
@@ -11,11 +11,6 @@ vi.mock('../../api/referenceApi', () => ({
     fetchSessions: vi.fn(),
     fetchSessionLaps: vi.fn(),
     fetchSessionDrivers: vi.fn(),
-}));
-
-// Mock the heavy D3 Radar Chart
-vi.mock('../../components/versus/RadarChart', () => ({
-    default: () => <div data-testid="mock-radar-chart">Radar Chart</div>,
 }));
 
 /** The page stores its selection in the URL, so it needs router context. */
@@ -100,15 +95,43 @@ describe('VersusMode Page', () => {
         renderAt('/');
 
         expect(screen.getByRole('status')).toHaveTextContent('Loading the comparison');
-        expect(screen.queryByTestId('mock-radar-chart')).not.toBeInTheDocument();
+        expect(screen.queryByRole('heading', { name: 'Driver attributes' })).toBeNull();
 
-        expect(await screen.findByTestId('mock-radar-chart')).toBeInTheDocument();
+        expect(
+            await screen.findByRole('heading', { name: 'Driver attributes' }),
+        ).toBeInTheDocument();
         expect(screen.queryByRole('status')).not.toBeInTheDocument();
 
         // Verify stat bars rendered (by checking for driver wins)
         // Since the mock is now dynamic, there will only be exactly one "54" and one "5"
         expect(screen.getByText('54')).toBeInTheDocument(); // VER wins
         expect(screen.getByText('5')).toBeInTheDocument(); // LEC wins
+    });
+
+    it('draws a bar for a total, and none for a rank', async () => {
+        // P1 against P2 is not a third of anything.
+        renderAt('/');
+        await screen.findByRole('heading', { name: 'Career statistics' });
+
+        const rowOf = (label: string) =>
+            screen
+                .getAllByTestId('comparison-row')
+                .find((row) => row.textContent.startsWith(label))!;
+        expect(within(rowOf('Race wins')).getByTestId('share-bar')).toBeInTheDocument();
+
+        const finish = rowOf('Best championship finish');
+        expect(finish).toHaveTextContent('Best championship finishVER P1LEC P2');
+        expect(within(finish).queryByTestId('share-bar')).toBeNull();
+    });
+
+    it('shows a dash for a driver who never finished a championship', async () => {
+        vi.mocked(fetchDriverStats).mockImplementation(async (id: number) => ({
+            ...mockDrivers[0].stats,
+            bestChampionshipFinish: id === 1 ? 0 : 3,
+        }));
+        renderAt('/');
+        expect(await screen.findByText('P3')).toBeInTheDocument();
+        expect(screen.getByText('—')).toBeInTheDocument();
     });
 
     it('honours a pairing chosen in the URL', async () => {

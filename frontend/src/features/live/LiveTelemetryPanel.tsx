@@ -7,14 +7,12 @@ import { DUR, ms, staggerContainer, staggerItem } from '../../theme/motion';
 import {
     BORDER_SUBTLE,
     BRAKE_RED,
-    COMPOUND_COLOURS,
-    COMPOUND_FALLBACK,
     FONT_SIZE,
     FONT_WEIGHT,
     LIVE_GREEN,
     TEXT_DISABLED,
-    type TyreCompound,
 } from '../../theme/tokens';
+import { compoundColour } from '../../utils/tyres';
 import { buildLapIndex, findCurrentLap, type CurrentLap } from './lapCorrelation';
 import type { DriverProfile } from '../../api/referenceApi';
 import type { LapDataRecord, TelemetryPacket } from '../../types/telemetry';
@@ -293,13 +291,7 @@ const LiveTelemetryPanel: React.FC<LiveTelemetryPanelProps> = ({
                                             }
                                             size="small"
                                             icon={
-                                                <ColourMark
-                                                    colour={
-                                                        COMPOUND_COLOURS[
-                                                            lap.compound as TyreCompound
-                                                        ] ?? COMPOUND_FALLBACK
-                                                    }
-                                                />
+                                                <ColourMark colour={compoundColour(lap.compound)} />
                                             }
                                         />
                                     )}

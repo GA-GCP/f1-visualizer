@@ -6,7 +6,7 @@ import * as z from 'zod/mini';
  * `res.data` is `any` from axios, so every `as DriverProfile[]` asserted a shape
  * the compiler never checked: a backend rename would pass `tsc -b`, pass every
  * test (they mock the API), and fail only in production — as NaN coordinates on
- * the canvas or an empty radar, with no signal to the user.
+ * the canvas or an empty chart, with no signal to the user.
  *
  * The schema is the single source of truth; the TypeScript types are inferred
  * from it, so the two cannot drift.

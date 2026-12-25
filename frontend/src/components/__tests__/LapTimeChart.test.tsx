@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
 import type { LapDataRecord } from '@/types/telemetry';
+import { COMPOUND_COLOURS } from '../../theme/tokens';
 import LapTimeChart from '../LapTimeChart';
 
 const laps: LapDataRecord[] = [
@@ -41,6 +42,61 @@ describe('LapTimeChart', () => {
         expect(series[0].querySelector('path')).toHaveAttribute('stroke', '#3671C6');
         const axisText = [...container.querySelectorAll('svg text')].map((t) => t.textContent);
         expect(axisText.some((t) => /^1:3\d\.\d$/.test(t ?? ''))).toBe(true);
+    });
+
+    it('joins laps with straight lines, and shows each lap as a point', () => {
+        // A curve between two laps draws times nobody drove.
+        const { getAllByTestId } = renderChart();
+        const [ver, lec] = getAllByTestId('lap-series');
+
+        expect(ver.querySelector('path')?.getAttribute('d')).toMatch(/^M[\d.,]+(L[\d.,]+){2}$/);
+        const points = (series: HTMLElement) =>
+            within(series).getByTestId('lap-points').getAttribute('d')?.match(/M/g);
+        // The slow lap is marked at the top edge, not among them.
+        expect(points(ver)).toHaveLength(3);
+        expect(points(lec)).toHaveLength(4);
+    });
+
+    it('shows the tyres of every driver without a pointer', () => {
+        const { getAllByTestId } = renderChart();
+
+        expect(screen.queryByTestId('lap-tooltip')).toBeNull();
+        const stints = getAllByTestId('stint');
+        expect(stints.map((stint) => stint.querySelector('rect')?.getAttribute('fill'))).toEqual([
+            COMPOUND_COLOURS.SOFT,
+            COMPOUND_COLOURS.MEDIUM,
+            COMPOUND_COLOURS.MEDIUM,
+        ]);
+        // The letter as well, so it is not told by colour alone.
+        expect(stints.map((stint) => stint.textContent)).toEqual(['S', 'M', 'M']);
+        const key = screen.getByRole('list', { name: 'Tyres' });
+        expect(
+            within(key)
+                .getAllByRole('listitem')
+                .map((item) => item.textContent),
+        ).toEqual(['Soft', 'Medium']);
+    });
+
+    it('reads each driver’s stints out', () => {
+        renderChart();
+        const stints = screen.getByRole('list', { name: 'Tyre stints' });
+        expect(
+            within(stints)
+                .getAllByRole('listitem')
+                .map((item) => item.textContent),
+        ).toEqual(['VER: soft, laps 1 to 3; medium, lap 4', 'LEC: medium, laps 1 to 4']);
+    });
+
+    it('takes a hidden driver’s tyres away with the line', () => {
+        const { getAllByTestId } = renderChart();
+        fireEvent.click(screen.getByRole('button', { name: 'VER' }));
+        expect(getAllByTestId('stint')).toHaveLength(1);
+    });
+
+    it('leaves the tyres out when none were recorded', () => {
+        renderChart({ data: laps.map((lap) => ({ ...lap, compound: undefined })) });
+        expect(screen.queryByTestId('stint')).toBeNull();
+        expect(screen.queryByRole('list', { name: 'Tyres' })).toBeNull();
     });
 
     it('keeps a slow lap off the scale until asked, and marks where it was', () => {

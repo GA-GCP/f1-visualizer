@@ -50,7 +50,7 @@ export async function accessibilityViolations(page: Page): Promise<string[]> {
  * Contrast is worked out here as well as by axe, which passes over text it
  * cannot be sure of (text near an overlapping element, or in an SVG) without
  * failing. Each text colour is laid over the backgrounds its ancestors paint,
- * down to the page. Text in a disabled control is exempt, as it is in WCAG.
+ * down to the page, and in an SVG over the bar it is written on. Text in a disabled control is exempt, as it is in WCAG.
  */
 export async function readText(page: Page): Promise<TextReport> {
     return page.evaluate<TextReport>(String.raw`
@@ -110,6 +110,9 @@ export async function readText(page: Page): Promise<TextReport> {
             // What the text lies on, and how much every ancestor fades it.
             const layers = [];
             let opacity = 1;
+            // In an SVG, text written on a bar comes right after it.
+            const bar = element instanceof SVGElement ? element.previousElementSibling : null;
+            if (bar instanceof SVGRectElement) layers.push(parse(getComputedStyle(bar).fill));
             for (let at = element; at; at = at.parentElement) {
                 const painted = getComputedStyle(at);
                 opacity *= Number(painted.opacity);

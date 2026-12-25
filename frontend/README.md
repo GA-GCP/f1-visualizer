@@ -275,7 +275,8 @@ preview` on `127.0.0.1:4173`, with the REST API and a STOMP broker answered on t
 (`e2e/stand-ins/`), and an Auth0 tenant on `127.0.0.1:4174` over HTTPS. Chrome is told to resolve
 `auth.e2e.test` to that tenant and to accept its certificate, made for the run, by its public key
 alone. Each test file opens one Chrome, cleared for each test, and a failed test leaves a picture
-of its page in `e2e-results/`. On the PR check the runner image's own Chrome is used; elsewhere it
+of its page in `e2e-results/`, with a log of the page loads, API calls and console errors that led
+there. On the PR check the runner image's own Chrome is used; elsewhere it
 is the Google Chrome installed on the machine (or the binary `F1V_CHROME_PATH` names), driven by
 the matching chromedriver that `pnpm e2e:chrome` fetches. No browser is ever downloaded; after
 Chrome updates to a new major version, run `pnpm e2e:chrome` once more.

@@ -305,7 +305,7 @@ The real-time pipeline is the core of the platform — a four-hop event-driven c
 | **Frontend** | React | 19.3 | Component-based UI framework, compiled by the React Compiler |
 | | TypeScript | 7.1 | Static type safety across the codebase; `tsc` is TypeScript 7, and `typescript-eslint` loads the 6.0 API installed beside it until it accepts 7 |
 | | Vite | 8.4 | Rolldown-based build tooling with HMR, environment modes and manual vendor chunking |
-| | React Router | 7.18 | Client routing with lazy route chunks behind the auth guard |
+| | React Router | 8.5 | Client routing with lazy route chunks behind the auth guard |
 | | TanStack Query | 5.108 | Server-state cache: request de-duplication, staleness, splash-time prefetch |
 | | Zod | 4.6 | Runtime validation of every data-bearing API response at the boundary |
 | | D3.js | 7.9 | Canvas and SVG data visualizations (circuit trace, lap times, tyre stints) |

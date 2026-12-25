@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { useLocation as useRouterLocation } from 'react-router-dom';
+import { useLocation as useRouterLocation } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { pauseSimulation, sendIngestionCommand } from '@/api/ingestionApi';
 import {

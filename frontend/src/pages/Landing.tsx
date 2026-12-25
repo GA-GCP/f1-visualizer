@@ -2,7 +2,7 @@ import { useAuth0 } from '@auth0/auth0-react';
 import { Box, Typography, Button } from '@mui/material';
 import { m } from 'framer-motion';
 import React from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation } from 'react-router';
 import consolePhone from '../assets/console-phone.webp';
 import consoleDesktop from '../assets/console.webp';
 import SplashBackground from '../components/splash/SplashBackground';

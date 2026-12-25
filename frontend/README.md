@@ -16,7 +16,7 @@ the infrastructure, see the [root README](../README.md).
 | UI framework        | React, compiled by the React Compiler    | 19.3        |
 | Language            | TypeScript                               | 7.1         |
 | Build tooling       | Vite (Rolldown)                          | 8.4         |
-| Routing             | React Router                             | 7.18        |
+| Routing             | React Router                             | 8.5         |
 | Server state        | TanStack Query                           | 5.108       |
 | Validation          | Zod, on every data-bearing response      | 4.6         |
 | Component library   | Material UI + Emotion                    | 9.6 / 11.14 |

@@ -91,7 +91,7 @@ export default defineConfig({
         //
         // `[\\/]` rather than `/` so the patterns also match on Windows, and each
         // alternation is anchored with a trailing separator so `react` does not
-        // also swallow `react-router-dom`.
+        // also swallow `react-transition-group`.
         codeSplitting: {
           // `entriesAware` keeps the vendor grouping from undoing the route
           // splitting: without it, every @mui module in the build lands in one
@@ -104,7 +104,7 @@ export default defineConfig({
           groups: [
             {
               name: 'react',
-              test: /node_modules[\\/](react|react-dom|scheduler|react-router|react-router-dom)[\\/]/,
+              test: /node_modules[\\/](react|react-dom|scheduler|react-router)[\\/]/,
               entriesAware: true,
               entriesAwareMergeThreshold: 20_000,
             },

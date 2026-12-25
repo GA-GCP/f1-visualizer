@@ -1,7 +1,7 @@
 import { useAuth0 } from '@auth0/auth0-react';
 import { ThemeProvider } from '@mui/material';
 import { render, screen, waitFor, act } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 vi.mock('@auth0/auth0-react', () => ({ useAuth0: vi.fn() }));
@@ -19,7 +19,7 @@ vi.mock('../context/UserContext', () => ({
     useUser: () => ({ userProfile: null, isLoading: false }),
 }));
 vi.mock('../components/layout/LayoutMain', async () => {
-    const { Outlet } = await vi.importActual<typeof import('react-router-dom')>('react-router-dom');
+    const { Outlet } = await vi.importActual<typeof import('react-router')>('react-router');
     return { default: () => <Outlet /> };
 });
 vi.mock('../components/splash/SplashScreen', () => ({

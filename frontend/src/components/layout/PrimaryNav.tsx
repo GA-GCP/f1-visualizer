@@ -1,6 +1,6 @@
 import { BottomNavigation, BottomNavigationAction, Box, Button } from '@mui/material';
 import React from 'react';
-import { Link as RouterLink, useLocation } from 'react-router-dom';
+import { Link as RouterLink, useLocation } from 'react-router';
 import { BORDER_SUBTLE, BRAND_RED, FONT_SIZE, FONT_WEIGHT, WASH_HOVER } from '../../theme/tokens';
 import { SCREENS } from './screens';
 import { TAB_BAR_HEIGHT } from './tabBar';

@@ -2,7 +2,7 @@ import { Auth0Provider, useAuth0 } from '@auth0/auth0-react';
 import { CssBaseline, ThemeProvider } from '@mui/material';
 import { AnimatePresence, LazyMotion, m, MotionConfig } from 'framer-motion';
 import React, { lazy, Suspense, useState } from 'react';
-import { Routes, Route, Outlet, BrowserRouter, useLocation, Navigate } from 'react-router-dom';
+import { Routes, Route, Outlet, BrowserRouter, useLocation, Navigate } from 'react-router';
 import { AxiosAuthInterceptor } from './auth/AuthHandler';
 import { safeReturnTo } from './auth/returnTo';
 import AuthErrorScreen from './components/AuthErrorScreen';

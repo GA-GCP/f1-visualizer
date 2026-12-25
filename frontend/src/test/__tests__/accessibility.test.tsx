@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { axe } from 'vitest-axe';
-import { fetchSessionLaps, fetchSessions, fetchYears } from '../../api/referenceApi';
+import { fetchSessionLaps, fetchSessions } from '../../api/referenceApi';
 
 vi.mock('@auth0/auth0-react', () => ({
     useAuth0: () => ({
@@ -17,8 +17,6 @@ vi.mock('../../api/referenceApi', () => ({
     fetchSessionLaps: vi.fn().mockResolvedValue([]),
     fetchSessionDrivers: vi.fn().mockResolvedValue({ sessionKey: 1, year: 2024, drivers: [] }),
     fetchDriverStats: vi.fn().mockResolvedValue({}),
-    fetchYears: vi.fn().mockResolvedValue([]),
-    fetchSessionsByYear: vi.fn().mockResolvedValue([]),
 }));
 
 vi.mock('../../context/UserContext', () => ({
@@ -46,7 +44,6 @@ describe('accessibility', () => {
         // mockReturnValue set inside one test leaks into the next. Re-declared
         // here so every test starts from the same place no matter what ran
         // before it.
-        vi.mocked(fetchYears).mockResolvedValue([]);
         vi.mocked(fetchSessions).mockResolvedValue([]);
         vi.mocked(fetchSessionLaps).mockResolvedValue([]);
     });
@@ -73,7 +70,6 @@ describe('accessibility', () => {
         // updated a component that had not unmounted yet, which React reports
         // as an update outside act — now fatal, which is how it was found. A
         // loading-state test whose data arrives is not testing a loading state.
-        vi.mocked(fetchYears).mockReturnValue(new Promise(() => {}));
         vi.mocked(fetchSessions).mockReturnValue(new Promise(() => {}));
 
         const { container } = renderWithTheme(<HistoricalData />, { route: '/historical' });

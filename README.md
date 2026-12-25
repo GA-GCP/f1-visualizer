@@ -1017,7 +1017,7 @@ cd backend && ./mvnw -B clean verify -pl f1v-service-data-analysis -am
 
 ### Frontend Test Suite
 
-**Framework:** Vitest 5.1 with React Testing Library, jsdom 31, jest-image-snapshot, fast-check 4.11 for property-based tests; Selenium WebDriver 4.54 for end-to-end
+**Framework:** Vitest 5.1 with React Testing Library, jsdom 31, jest-image-snapshot, fast-check 5.0 for property-based tests; Selenium WebDriver 4.54 for end-to-end
 
 **Configuration:** the `test` block in `vite.config.ts` — jsdom environment, global test APIs enabled, `@` path alias resolved from `tsconfig.app.json`, coverage thresholds (89% statements, 76% branches, 77% functions, 89% lines) that gate the PR, and a setup file (`src/test/setup.ts`) that polyfills `ResizeObserver`, `matchMedia`, `requestAnimationFrame`/`cancelAnimationFrame`, and configures automatic React Testing Library cleanup between tests.
 

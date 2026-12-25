@@ -26,7 +26,7 @@ the infrastructure, see the [root README](../README.md).
 | HTTP                | Axios                                    | 1.22        |
 | Auth                | Auth0 React SDK (OAuth2 + PKCE)          | 2.31        |
 | Unit tests          | Vitest + React Testing Library + jsdom   | 5.1 / 31    |
-| Property tests      | fast-check, under Vitest                 | 4.11        |
+| Property tests      | fast-check, under Vitest                 | 5.0         |
 | End-to-end tests    | Selenium WebDriver + axe, under Vitest   | 4.54        |
 
 `tsc` is TypeScript 7.1, installed as `@typescript/native`. `typescript-eslint` accepts `<6.1`, so

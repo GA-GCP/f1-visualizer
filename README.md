@@ -124,7 +124,7 @@ The project enforces enterprise-grade practices throughout: Zero-Trust security 
 
 - **Head-to-Head Comparison** — A split-screen analytical dashboard using D3.js radar charts (speed, consistency, aggression, tire management, experience) and animated Framer Motion stat bars (wins, podiums) to compare driver performance profiles side-by-side.
 
-- **Race Engineer Aesthetic** — A dark-mode glassmorphism UI built with Material UI and the Titillium Web typeface (the official F1 broadcast font family), using real team hex colors, driver numbers, and a radial gradient canvas that evokes an authentic pit wall data console. A cinematic post-login splash sequence with Framer Motion letter-stagger reveals, layered gradient animations, and a circuit trace plays while reference data prefetches in the background.
+- **Race Engineer Aesthetic** — A dark-mode glassmorphism UI built with Material UI and the Titillium Web typeface (the official F1 broadcast font family), using real team hex colors, driver numbers, and a radial gradient canvas that evokes an authentic pit wall data console. A short intro after the first sign-in on a device, with Framer Motion letter-stagger reveals, layered gradients and a circuit trace, plays while reference data prefetches in the background.
 
 ---
 
@@ -379,13 +379,14 @@ f1-visualizer/
 |   |   |   +-- RaceSimulator.tsx               #   Live console: setup, trace, readouts, timeline
 |   |   |   +-- CircuitTrace.tsx                #   HTML5 Canvas real-time track visualization
 |   |   |   +-- LapTimeChart.tsx                #   D3.js SVG multi-driver lap time line chart
+|   |   |   +-- LapTimeChartPlaceholder.tsx     #   The same panel while its laps load
 |   |   |   +-- MediaController.tsx             #   Replay timeline: play/pause/seek, current lap
 |   |   |   +-- ErrorBoundary.tsx               #   Auto-retry error boundary (3 attempts, 2s delay)
 |   |   |   +-- layout/                         #   App shell, navigation, user settings modal
 |   |   |   +-- selectors/                      #   Driver and session pickers, session summary
-|   |   |   +-- splash/                         #   Post-login splash, prefetch sequencing, skip preference
-|   |   |   +-- ui/                             #   Empty/error states, route fallback, shimmer
-|   |   |   +-- versus/                         #   Radar chart and animated stat comparison bars
+|   |   |   +-- splash/                         #   Intro after sign-in, startup prefetch, once per device
+|   |   |   +-- ui/                             #   Empty/error states, loading placeholders
+|   |   |   +-- versus/                         #   Radar chart, stat comparison bars, their placeholder
 |   |   +-- config/env.ts                       # API and WebSocket origins per build mode
 |   |   +-- context/UserContext.tsx             # Global user profile + preferences state
 |   |   +-- features/live/                      # Live telemetry panel, finished laps, race-session hook
@@ -560,10 +561,12 @@ layering is asserted by `CommonsLayeringTest` rather than left as a convention.
 |-------|------|---------------|-------------|
 | `/` | Landing | Animated title (letter stagger), pulsing login button, circuit animation | Auth0 (login redirect) |
 | `/dashboard` | Live Console | RaceSimulator, CircuitTrace (Canvas), MediaController, SessionControlPanel | STOMP WebSocket |
-| `/historical` | Data Vault | Session search (Autocomplete), LapTimeChart (D3.js SVG), DataVaultLoader | REST API + BigQuery |
+| `/historical` | Data Vault | Session search (Autocomplete), LapTimeChart (D3.js SVG), LapTimeChartPlaceholder | REST API + BigQuery |
 | `/versus` | Head-to-Head | DriverSelector (x2), RadarChart (D3.js SVG), StatComparisonBar (Framer Motion) | REST API + BigQuery |
 
-All authenticated routes are wrapped by a `RequiredAuth` guard and rendered inside the `LayoutMain` shell; each page is a lazy chunk behind a `Suspense` fallback. On login, a cinematic splash screen (layered gradient background, circuit animation, progress bar, title reveal) runs while reference data (drivers, sessions) and the route chunks are prefetched in the background. It lasts between a 2-second brand minimum and a 7-second cap, ending as soon as the prefetch completes, and a user who skips it once is not shown it again on that browser (`f1v:skip-splash` in `localStorage`). The warm cache eliminates skeleton loaders on subsequent page transitions.
+All authenticated routes are wrapped by a `RequiredAuth` guard and rendered inside the `LayoutMain` shell; each page is a lazy chunk behind a `Suspense` fallback. On the first sign-in on a device, a short intro (layered gradient background, circuit animation, title reveal) plays while reference data (drivers, sessions) and the route chunks are prefetched in the background. It ends after 1.2 seconds if the prefetch has completed, as soon as it has from then on, and after 1.5 seconds regardless; it is not shown again on that browser (`f1v:skip-splash` in `localStorage`). Later sign-ins go straight to the page, and the prefetch runs just the same.
+
+While its data loads, a page shows still placeholders in the shape and size of the panels to come, so nothing moves when the data arrives. Each has one status line for screen readers, saying what is loading.
 
 ### Real-Time Rendering Pipeline
 
@@ -618,7 +621,7 @@ Authentication flows through Auth0 with two parallel paths:
 
 - **WebSocket Circuit Breaker** — The STOMP client delegates backoff to the library's `ReconnectionTimeMode.EXPONENTIAL`: 5 s → 10 s → 20 s → 40 s → 60 s → 60 s, capped at 6 consecutive failures (about three minutes) before it deactivates and reports the outage. Heartbeats run on a Worker ticker, because `setInterval` is throttled to about once a minute in a hidden tab, which used to tear down a healthy socket.
 
-- **Splash Prefetch Strategy** — The post-login splash runs concurrently with the startup prefetch list: drivers, then sessions 400 ms later — because on login they compete with `GET /users/me` for the same rate-limit budget — then the app shell, the dashboard, and the remaining route chunks a second later. The analysis API client and its schemas are imported dynamically so none of it lands in the chunk the public landing page downloads.
+- **Splash Prefetch Strategy** — The startup prefetch runs on every sign-in, underneath the intro when there is one: drivers, then sessions 400 ms later — because on login they compete with `GET /users/me` for the same rate-limit budget — then the app shell, the dashboard, and the remaining route chunks a second later. The analysis API client and its schemas are imported dynamically so none of it lands in the chunk the public landing page downloads.
 
 - **Auto-retry Error Boundary** — A rendering error is retried in place up to 3 times, 2 seconds apart; a tree that then renders cleanly for 30 seconds earns its retry budget back.
 
@@ -629,7 +632,7 @@ Authentication flows through Auth0 with two parallel paths:
 - **Glassmorphism Theme** — A dark-mode-only broadcast aesthetic using MUI's theme system with `backdrop-filter: blur()` on Paper/AppBar surfaces, semi-transparent rgba backgrounds, and 1px rgba borders for frosted-glass depth.
 - **Typography** — Titillium Web (the official F1 broadcast typeface family) with bold italic headings in uppercase letter-spacing and 1.1rem body text.
 - **Team Colors** — Real Formula 1 team hex codes throughout visualizations, with automatic teammate color lightening for multi-driver charts.
-- **Motion Design** — Page transitions use the browser's View Transitions API through React's `<ViewTransition>`: a short fade-through between pages, with the app bar held still and the active nav indicator sliding between tabs as a shared element. Scroll position starts at the top on a new page and is restored on back/forward. Framer Motion handles in-page motion (the radar morph, stat-bar reveals, staggered reveals on the landing and splash screens). Everything honours `prefers-reduced-motion`.
+- **Motion Design** — Page transitions use the browser's View Transitions API through React's `<ViewTransition>`: a short fade-through between pages, with the app bar held still and the active nav indicator sliding between tabs as a shared element. Scroll position starts at the top on a new page and is restored on back/forward. Framer Motion handles in-page motion (the radar morph, the console's setup folding away, staggered reveals on the landing page and the intro). Menus, dialogs and tooltips share one entrance, set in the theme, and another session on the data vault fades in. Every duration comes from `theme/motion.ts`, which `pnpm lint` enforces. Everything honours `prefers-reduced-motion`: what moves by default fades instead, or does nothing.
 
 ---
 
@@ -1071,7 +1074,7 @@ cd frontend && pnpm vitest
 | Layer | Test Files | Test Framework | Test Types |
 |-------|-----------|---------------|------------|
 | **Backend** | 45 files, 257 tests | JUnit 6, Mockito, Spring Boot Test, ArchUnit, Testcontainers | Unit, controller, contract, security, HTTP mock, serialization, parameterized, integration, architecture |
-| **Frontend** | 64 files, 448 tests + 50 e2e | Vitest, React Testing Library, fast-check, Selenium WebDriver | Component, visual regression, hook, utility, property-based, API client, auth, end-to-end |
+| **Frontend** | 59 files, 424 tests + 69 e2e | Vitest, React Testing Library, fast-check, Selenium WebDriver | Component, visual regression, hook, utility, property-based, API client, auth, end-to-end |
 | **Infrastructure** | 11 modules, 46 units | Trivy, Conftest, tflint, OpenTofu, Terragrunt | Plan-based security scanning, policy checks, linting, module and input validation |
 
 ### CI Test Integration

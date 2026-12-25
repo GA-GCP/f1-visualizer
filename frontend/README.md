@@ -150,17 +150,17 @@ src/
 +-- components/
 |   +-- RaceSimulator.tsx           Live console: arranges the setup, trace, readouts and timeline
 |   +-- CircuitTrace.tsx            Canvas track render, 60fps
-|   +-- CircuitTraceLoadingOverlay.tsx
 |   +-- LapTimeChart.tsx            D3 SVG multi-driver lap times
+|   +-- LapTimeChartPlaceholder.tsx The same panel while its laps load
+|   +-- lapChartLayout.ts           The measures those two share
 |   +-- MediaController.tsx         Replay timeline: play / pause / seek, the selected driver's lap
-|   +-- DataVaultLoader.tsx, HeadToHeadLoader.tsx
 |   +-- ErrorBoundary.tsx           Auto-retry boundary
 |   +-- AuthErrorScreen.tsx, ConfigErrorScreen.tsx
 |   +-- layout/                     App shell, user settings modal
 |   +-- selectors/                  Driver picker, season and session picker, session summary
-|   +-- splash/                     Post-login cinematic sequence, prefetch sequencing, skip preference
-|   +-- ui/                         Empty and error states, route fallback, shimmer, cycling label
-|   +-- versus/                     Radar chart, animated stat bars
+|   +-- splash/                     Intro after sign-in, startup prefetch, once-per-device record
+|   +-- ui/                         Empty and error states, route fallback, the loading placeholder
+|   +-- versus/                     Radar chart, stat bars, their placeholder and shared measures
 +-- config/env.ts         API base URL and the WebSocket URL derived from it
 +-- context/UserContext.tsx   Profile and preferences, app-wide
 +-- features/live/        Live telemetry panel, finished laps, lap correlation, the race-session hook
@@ -179,8 +179,12 @@ e2e/                      Browser tests, their Selenium harness, and the Auth0 /
 ```
 
 Colours, font sizes, font weights and the font family come from `src/theme/tokens.ts`, through the
-MUI theme where it has an entry for them. `pnpm lint` rejects literal ones anywhere else in `src/`,
-apart from the unit tests and the full-panel loaders listed in `eslint.config.js`.
+MUI theme where it has an entry for them. Durations and delays come from `src/theme/motion.ts`.
+`pnpm lint` rejects literal ones anywhere else in `src/`, apart from the unit tests.
+
+While its data loads, a panel is a `Placeholder`: still shapes that take the panel's own measures,
+hidden from screen readers, beside one status line that says what is loading. The panel must not
+change size when its data comes, which `e2e/flow-and-loading.spec.ts` checks.
 
 `@` is aliased to `src/`, in both `vite.config.ts` and `tsconfig.app.json`, so
 `import { fetchDrivers } from '@/api/referenceApi'` resolves from anywhere.
@@ -198,8 +202,11 @@ apart from the unit tests and the full-panel loaders listed in `eslint.config.js
 
 Authenticated routes are nested inside a `RequiredAuth` guard and the `LayoutMain` shell, so the
 navigation chrome renders once and survives route transitions. Each page is a lazy chunk behind a
-`Suspense` fallback; the splash prefetches the chunks along with the reference data, so the first
-transition to each page is already warm.
+`Suspense` fallback; the chunks are prefetched along with the reference data after every sign-in, so
+the first transition to each page is already warm.
+
+An intro plays over the page after the first sign-in on a device. It ends after 1.2 seconds if the
+prefetch has completed, and after 1.5 seconds regardless.
 
 `/dashboard` and `/historical` keep the chosen session in the address, as `?session=<sessionKey>`.
 The links between the two carry it, so a session chosen on one is already chosen on the other, and
@@ -258,7 +265,7 @@ per frame — React owns the surrounding UI, and the render loop owns the pixels
 pnpm test:ci
 ```
 
-64 test files, 448 tests. The suite covers components with React Testing Library, custom hooks
+59 test files, 424 tests. The suite covers components with React Testing Library, custom hooks
 via `renderHook`, pure utilities, the Axios and STOMP clients, and the Auth0 interceptors.
 
 **Property-based tests.** `parsePacketBatch`, which every STOMP message body passes through, is
@@ -284,7 +291,7 @@ If a baseline needs to change because the rendering intentionally changed, delet
 PNG and re-run the suite to regenerate it. Review the regenerated image before committing; an
 accidentally accepted baseline silently disables the check.
 
-**End-to-end.** `pnpm test:e2e` builds the bundle with `--mode e2e` and runs 27 tests against
+**End-to-end.** `pnpm test:e2e` builds the bundle with `--mode e2e` and runs 37 tests against
 it under Vitest (`vitest.e2e.config.ts`), driving Chrome through Selenium WebDriver: once on a
 desktop and once on a Pixel 7 in Chrome's mobile emulation. They cover the real Auth0 redirect
 handshake, the SPA fallback for a deep link, a sign-in button shown whole and clear of the footer
@@ -296,8 +303,11 @@ head-to-head) and checks each one with axe, for text contrast, for at most seven
 for less than a third of its letters in capitals. `e2e/console-layout.spec.ts` measures where the
 console puts things: the speed and the whole circuit on the first screen at five desktop sizes,
 both started within the first screen of the phone, and the timeline docked. It also checks that the
-console and the data vault share a session, and that a link carrying one opens on it. This is the
-only layer that exercises the redirect, real STOMP frames, a real canvas resize and a laid-out page.
+console and the data vault share a session, and that a link carrying one opens on it.
+`e2e/flow-and-loading.spec.ts` holds the stand-ins' answers back to check that panels keep their
+size from placeholder to data, that the intro ends in time and plays once, that nothing on a loaded
+page animates endlessly, and that with reduced motion nothing does more than fade. This is the only
+layer that exercises the redirect, real STOMP frames, a real canvas resize and a laid-out page.
 
 Nothing is intercepted inside the browser. `e2e/servers.ts` starts, once for the run, `vite
 preview` on `127.0.0.1:4173`, with the REST API and a STOMP broker answered on the same origin

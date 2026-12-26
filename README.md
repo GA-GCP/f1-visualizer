@@ -132,8 +132,9 @@ The project enforces enterprise-grade practices throughout: Zero-Trust security 
 
 Captured from the built bundle by `pnpm screenshots` in `frontend/`, through the same stand-ins
 the end-to-end suite uses: an Auth0 tenant, a fixture API and a STOMP broker, all on 127.0.0.1.
-The circuit is the fixture's 240-point oval, replayed at 40 Hz. The image at the top is composed
-from the desktop and Pixel 7 Live Console captures by the same run
+The circuit is the Bahrain International Circuit, replayed at 40 Hz from a 240-point lap of the
+centreline in [f1-circuits](https://github.com/bacinger/f1-circuits) (MIT). The image at the top is
+composed from the desktop and Pixel 7 Live Console captures by the same run
 (`e2e/screenshots.compose.ts`), which also writes the two pictures the landing page shows.
 
 | | |

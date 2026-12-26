@@ -48,9 +48,9 @@ describe('the live trace', () => {
 
         await startSimulation(page);
 
-        // The STOMP stand-in replays a closed oval at ~40 Hz once the client
-        // subscribes to /topic/race-location, so the trace accumulates. This
-        // exercises the real client: CONNECT/CONNECTED negotiation, the
+        // The STOMP stand-in replays laps of a circuit at ~40 Hz once the
+        // client subscribes to /topic/race-location, so the trace accumulates.
+        // This exercises the real client: CONNECT/CONNECTED negotiation, the
         // subscription, the rAF flush loop and the canvas draw path.
         await expect
             .poll(() => paintedPixels(page), {

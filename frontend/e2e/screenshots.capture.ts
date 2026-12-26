@@ -45,8 +45,8 @@ async function shot(page: Page, name: string, focusOn = ''): Promise<void> {
 async function streaming(page: Page): Promise<void> {
     await signIn(page);
     await startSimulation(page);
-    // The stand-in replays a 240-point circuit at ~40 Hz; one full lap is six
-    // seconds, so wait for the oval to close before framing it.
+    // The stand-in replays a 240-point lap of Bahrain at ~40 Hz, six seconds a
+    // lap, so wait for the circuit to close before framing it.
     await sleep(7_000);
 }
 

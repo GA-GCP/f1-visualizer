@@ -1,4 +1,5 @@
 import { WebSocketServer } from 'ws';
+import { circuitPath } from './circuit';
 import { heldFor } from './hold';
 import type { IncomingMessage, Server } from 'node:http';
 
@@ -7,14 +8,6 @@ const NUL = '\0';
 
 /** The path the app derives its socket from, under the same origin as the REST fallback. */
 const SOCKET_PATH = '/ws/websocket';
-
-/** A closed oval, so the trace draws a recognisable circuit rather than noise. */
-export function circuitPath(points = 240): { x: number; y: number }[] {
-    return Array.from({ length: points }, (_, i) => {
-        const t = (i / points) * Math.PI * 2;
-        return { x: Math.cos(t) * 900 + Math.sin(t * 3) * 120, y: Math.sin(t) * 520 };
-    });
-}
 
 function frame(command: string, headers: Record<string, string>, body = ''): string {
     const head = Object.entries(headers)

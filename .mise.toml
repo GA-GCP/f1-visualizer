@@ -5,5 +5,5 @@
 #
 #   mise install
 [tools]
-opentofu = "1.13.12"
+opentofu = "1.13.14"
 terragrunt = "1.2.4"

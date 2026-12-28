@@ -477,7 +477,7 @@ f1-visualizer/
 |   |   +-- semgrep-scheduled.yml               # Weekly: full-repository Semgrep scan, to code scanning
 |   |   +-- pinned-versions.yml                 # Weekly: the pins no ecosystem watches
 |   |   +-- trivy-cache.yml                     # Daily: Trivy's databases, cached for every scan
-|   |   +-- dependabot-automation.yml           # Cloud Build pin sync and auto-merge for Dependabot PRs
+|   |   +-- dependabot-automation.yml           # Cloud Build pin sync for Dependabot PRs
 |   |   +-- dependency-submission.yml           # The resolved Maven tree, for the dependency graph
 |   |   +-- scorecard.yml                       # Weekly: OpenSSF Scorecard, to code scanning
 |   |   +-- codeql.yml                          # PRs, main and weekly: CodeQL, with the backend compiled, to code scanning

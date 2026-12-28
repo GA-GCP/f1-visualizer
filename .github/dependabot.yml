@@ -39,8 +39,7 @@
 # Security updates are grouped per ecosystem as well, so three advisories in
 # one week are one PR rather than three. Cooldown never delays them.
 #
-# Which of these PRs merge themselves, and which wait for a person, is decided
-# in .github/workflows/dependabot-automation.yml.
+# None of these PRs merges itself: a person reviews and merges each one.
 version: 2
 
 updates:

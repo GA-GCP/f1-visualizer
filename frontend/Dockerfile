@@ -39,13 +39,13 @@ ARG ENV_MODE=dev
 # together, and the PR check fails when they disagree. TARGETARCH is set by
 # BuildKit; `uname -m` covers a builder without it.
 ARG TARGETARCH
-ARG PNPM_VERSION=12.30.1
+ARG PNPM_VERSION=12.31.0
 RUN set -eu; \
     case "${TARGETARCH:-$(uname -m)}" in \
       amd64|x86_64) pkg=linux-x64-musl; \
-        sum=2ec72e3072b66d72c1743645466b8dcfaa0dc455ed6dd0b1459e00e6bd201248408516b6f3d1f469d75059c592e7942b440fec719e2c6bf88515fc6a2e68f08f ;; \
+        sum=e745a229dd072c4daac76d4eccafa5d560463b124997213b77f0a0fbe507e962f1231a6d2bb44d6c76c5ee9833d2a5ed3ad64fe6950a2dffd6d42a4ade246532 ;; \
       arm64|aarch64) pkg=linux-arm64-musl; \
-        sum=7a45e82d82bd400f12363b6319b3bcf2a3f9a3c7e864e54833f12f81a659d94c04280f375b0f475a527808fedf42026787becaa170fa4fecfbc444a5ce6bdb69 ;; \
+        sum=2cd8e928ce71dcdbb62ea2077e7d50043e82b2c00f72951e3a59f03d6f3e853125f525e6f97d06226ef8f58888e1ef1910a0af5209e4242b4d8c0dc244230096 ;; \
       *) echo "No pinned pnpm binary for ${TARGETARCH:-$(uname -m)}" >&2; exit 1 ;; \
     esac; \
     wget -qO /tmp/pnpm.tgz "https://registry.npmjs.org/@pnpm/exe.${pkg}/-/exe.${pkg}-${PNPM_VERSION}.tgz"; \

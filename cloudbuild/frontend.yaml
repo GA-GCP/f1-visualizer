@@ -27,18 +27,18 @@ substitutions:
   #
   # The tag is kept next to the digest for readability; the digest resolves.
   _NODE_IMAGE: 'node:26.15.1-alpine3.25@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33'
-  _CLOUD_SDK_IMAGE: 'gcr.io/google.com/cloudsdktool/cloud-sdk:596.0.1@sha256:bb464c2ed1251b7299dda2c0c6d02fe1c40c1203ce3a139fa266688e345ddf4b'
+  _CLOUD_SDK_IMAGE: 'gcr.io/google.com/cloudsdktool/cloud-sdk:596.0.2@sha256:294ba69f9b084ee67c41cc6ebaa26a3db58fb511077cd5a5f8c4db9834492248'
   # Scans the built image before any traffic reaches it. Pinned like the rest.
   _TRIVY_IMAGE: 'aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36'
   # Digest only: this image is published without a meaningful version tag, so
   # pinned-versions.yml compares it with what `latest` resolves to today.
-  _DOCKER_IMAGE: 'gcr.io/cloud-builders/docker@sha256:437b6f5371dbf48293e0c5188fb2fe2a3ac2413359b643dcff6d24c099dc7dc6'
+  _DOCKER_IMAGE: 'gcr.io/cloud-builders/docker@sha256:0141d23845dcca94e67dad1edc3dab4feed7f880e55d10e5acf93545c5889fb0'
   # pnpm for the node steps: the release package.json names in packageManager.
   # The sha512 is the one pnpm-lock.yaml records (in hex here; the lockfile has
   # it in base64) for @pnpm/exe.linux-x64-musl, pnpm's native program. Install
   # step below.
-  _PNPM_VERSION: '12.30.1'
-  _PNPM_EXE_SHA512: '2ec72e3072b66d72c1743645466b8dcfaa0dc455ed6dd0b1459e00e6bd201248408516b6f3d1f469d75059c592e7942b440fec719e2c6bf88515fc6a2e68f08f'
+  _PNPM_VERSION: '12.31.0'
+  _PNPM_EXE_SHA512: 'e745a229dd072c4daac76d4eccafa5d560463b124997213b77f0a0fbe507e962f1231a6d2bb44d6c76c5ee9833d2a5ed3ad64fe6950a2dffd6d42a4ade246532'
 
 options:
   logging: CLOUD_LOGGING_ONLY

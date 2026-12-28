@@ -1,11 +1,11 @@
 # ==========================================
 # Dependabot automation
 # ==========================================
-# Two jobs, both only on a PR that Dependabot opened (the PR's author, which
-# unlike the event's actor cannot be borrowed), and neither runs any of the
-# PR's code.
+# One job, only on a PR that Dependabot opened (the PR's author, which unlike
+# the event's actor cannot be borrowed), and it runs none of the PR's code. It
+# never merges anything: a person reviews and merges every Dependabot PR.
 #
-# Sync: Dependabot moves the base image pinned in a Dockerfile, but not the
+# Dependabot moves the base image pinned in a Dockerfile, but not the
 # copy of that pin in cloudbuild/*.yaml (_NODE_IMAGE beside frontend/Dockerfile,
 # _JDK_IMAGE beside backend/Dockerfile), because it does not parse Cloud Build
 # files. check_pins.py fails the PR until the two agree. This job runs the
@@ -22,19 +22,6 @@
 # Once someone other than Dependabot has pushed to a PR, Dependabot stops
 # rebasing it; if main moves on, use "Update branch" or comment
 # `@dependabot recreate`.
-#
-# Auto-merge: turns on GitHub's auto-merge for the updates where a green PR
-# Checks run is the whole review: npm and Maven minor and patch releases, and
-# patch or digest updates of the two runtime base images. GitHub merges the PR
-# only once every required check has passed; a major release, a new base image
-# tag, a GitHub Actions update and anything else waits for a person. Only
-# Dependabot's own pushes are considered: fetch-metadata describes a PR by its
-# first commit, and merging another update's branch into a PR can put that
-# update's commit first, so a major release would be read as a minor one. A PR
-# that already has auto-merge on keeps it when someone pushes a fix. A merge
-# made this way does not start PR Checks' push run on main (GitHub starts no
-# workflow from an event its own token caused); the next merge or the weekly
-# run covers it.
 name: Dependabot automation
 
 on:
@@ -122,38 +109,3 @@ jobs:
               --jq '"Committed \(.commit.sha[0:7]) \(.content.path)"'
           done <<< "$FILES"
           echo "::notice::Approve this PR's workflow runs in its merge box to start its checks."
-
-  auto-merge:
-    name: Enable auto-merge
-    runs-on: ubuntu-26.04
-    if: >-
-      github.event.pull_request.user.login == 'dependabot[bot]' &&
-      github.event.sender.login == 'dependabot[bot]' &&
-      github.event.pull_request.head.repo.full_name == github.repository
-    timeout-minutes: 5
-    permissions:
-      contents: write # gh pr merge --auto needs both of these.
-      pull-requests: write # Also lets fetch-metadata list the PR's commits.
-    steps:
-      - id: meta
-        name: Read the update's metadata
-        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
-
-      # npm_and_yarn is fetch-metadata's name for npm: it reads the ecosystem from
-      # the branch name, not from dependabot.yml. An empty update-type is a
-      # digest-only update: the same tag, rebuilt.
-      - name: Enable auto-merge
-        if: >-
-          ${{ ((steps.meta.outputs.package-ecosystem == 'npm_and_yarn' ||
-                steps.meta.outputs.package-ecosystem == 'maven') &&
-               (steps.meta.outputs.update-type == 'version-update:semver-minor' ||
-                steps.meta.outputs.update-type == 'version-update:semver-patch')) ||
-              (steps.meta.outputs.package-ecosystem == 'docker' &&
-               (contains(steps.meta.outputs.dependency-names, 'nginx-unprivileged') ||
-                contains(steps.meta.outputs.dependency-names, 'distroless')) &&
-               (steps.meta.outputs.update-type == 'version-update:semver-patch' ||
-                steps.meta.outputs.update-type == '')) }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_URL: ${{ github.event.pull_request.html_url }}
-        run: gh pr merge --auto --merge "$PR_URL"

@@ -63,14 +63,13 @@
 
         <!-- Not managed by the Boot parent. -->
         <spring-cloud-gcp.version>9.0.0</spring-cloud-gcp.version>
-        <testcontainers.version>2.0.5</testcontainers.version>
         <springdoc.version>3.3.1</springdoc.version>
         <!-- BigQuery and Firestore request different versions of this; without a
              pin the resolved one is below what Firestore asked for. Annotations
              only, so the choice is safe — it just has to be stated. -->
         <error-prone-annotations.version>2.54.0</error-prone-annotations.version>
         <!--
-          Guava's newest release, ahead of spring-cloud-gcp. 8.4.0 (libraries-bom
+          Guava's newest release, ahead of spring-cloud-gcp. 9.0.0 (libraries-bom
           26.95.0) manages 33.7.2-jre, which is outside CVE-2026-102554 (HIGH,
           denial of service through unthrottled allocation during
           deserialization); releases before 8.4.0 managed 33.6.0-jre, inside it.
@@ -85,11 +84,11 @@
           catches up — unlike the pins this parent replaced, which had no reason
           left and had silently drifted.
 
-          jackson-bom (Jackson 3): springdoc 3.2.1 moved to swagger-core 3.0.0,
-          which asks for 3.2.3; Boot 4.2.1 manages 3.1.9. Held at Jackson's
-          newest release. Drop it once Boot manages this version or later.
+          jackson-bom (Jackson 3): springdoc 3.3.1 uses swagger-core 3.0.0,
+          which asks for 3.2.3; Boot 4.2.1 manages 3.1.9. Drop it once Boot
+          manages 3.2.3 or later.
         -->
-        <jackson-bom.version>3.3.0</jackson-bom.version>
+        <jackson-bom.version>3.3.1</jackson-bom.version>
         <jackson2-bom.version>2.23.1</jackson2-bom.version>
 
         <eclipse-paho-mqtt3-client.version>1.2.5</eclipse-paho-mqtt3-client.version>
@@ -119,15 +118,13 @@
         -->
         <jacoco.line.coverage>0.75</jacoco.line.coverage>
         <jacoco.branch.coverage>0.64</jacoco.branch.coverage>
-        <!-- Above Boot's 1.18.46, which does not support JDK 25. -->
-        <lombok.version>1.18.48</lombok.version>
     </properties>
 
     <dependencyManagement>
         <dependencies>
             <!--
               Ahead of the Spring Cloud GCP BOM on purpose: the first import to
-              manage an artifact wins. spring-cloud-gcp 8.4.0 pins
+              manage an artifact wins. spring-cloud-gcp 9.0.0 pins
               opentelemetry-api to 1.62.0 on its own, while Boot imports the
               rest of OpenTelemetry at ${opentelemetry.version} (1.68.0 in Boot
               4.2.1), and requireUpperBoundDeps rejects the mix. Importing the
@@ -184,13 +181,6 @@
                 <groupId>org.springdoc</groupId>
                 <artifactId>springdoc-openapi-starter-webmvc-api</artifactId>
                 <version>${springdoc.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>org.testcontainers</groupId>
-                <artifactId>testcontainers-bom</artifactId>
-                <version>${testcontainers.version}</version>
-                <type>pom</type>
-                <scope>import</scope>
             </dependency>
             <dependency>
                 <groupId>com.github.spotbugs</groupId>
@@ -278,6 +268,7 @@
                     </compilerArgs>
                     <failOnWarning>true</failOnWarning>
                     <annotationProcessorPaths>
+                        <!-- lombok.version is the Boot parent's property. -->
                         <path>
                             <groupId>org.projectlombok</groupId>
                             <artifactId>lombok</artifactId>

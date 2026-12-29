@@ -23,11 +23,11 @@ the infrastructure, see the [root README](../README.md).
 | Animation           | Framer Motion                            | 15.0        |
 | Charting            | D3.js                                    | 7.9         |
 | Real-time transport | `@stomp/stompjs` over a native WebSocket | 7.5         |
-| HTTP                | Axios                                    | 1.22        |
+| HTTP                | Axios                                    | 1.23        |
 | Auth                | Auth0 React SDK (OAuth2 + PKCE)          | 2.32        |
 | Unit tests          | Vitest + React Testing Library + jsdom   | 5.1 / 31    |
 | Property tests      | fast-check, under Vitest                 | 5.0         |
-| End-to-end tests    | Selenium WebDriver + axe, under Vitest   | 4.54        |
+| End-to-end tests    | Selenium WebDriver + axe, under Vitest   | 4.55        |
 
 `tsc` is TypeScript 7.1, installed as `@typescript/native`. `typescript-eslint` accepts `<6.1`, so
 `typescript`, the name `typescript-eslint` loads, is TypeScript 6.0's API through

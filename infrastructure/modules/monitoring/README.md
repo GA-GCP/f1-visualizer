@@ -20,7 +20,7 @@ fire.
 
 | Name | Version |
 | ---- | ------- |
-| <a name="provider_google"></a> [google](#provider\_google) | 8.2.0 |
+| <a name="provider_google"></a> [google](#provider\_google) | 8.12.0 |
 
 ## Modules
 

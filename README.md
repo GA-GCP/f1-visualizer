@@ -33,7 +33,7 @@
   <br />
   <!-- IaC -->
   <img src="https://img.shields.io/badge/OpenTofu-1.13-FFDA18?style=for-the-badge&logo=opentofu&logoColor=black" alt="OpenTofu 1.13" />
-  <img src="https://img.shields.io/badge/Terragrunt-1.1-E5F2FC?style=for-the-badge&logo=terraform&logoColor=5C4EE5" alt="Terragrunt 1.1" />
+  <img src="https://img.shields.io/badge/Terragrunt-1.2-E5F2FC?style=for-the-badge&logo=terraform&logoColor=5C4EE5" alt="Terragrunt 1.2" />
   <br />
   <!-- CI/CD & Containers -->
   <img src="https://img.shields.io/badge/Cloud_Build-4285F4?style=for-the-badge&logo=googlecloud&logoColor=white" alt="Cloud Build" />
@@ -314,7 +314,7 @@ The real-time pipeline is the core of the platform — a four-hop event-driven c
 | | Material UI | 9.6 | Component library with dark-mode glassmorphism theme |
 | | Framer Motion | 15.0 | Letter-stagger reveals, stat bars and comparison marks, the console's setup folding away |
 | | @stomp/stompjs | 7.5 | STOMP client over a native WebSocket, exponential reconnect with a circuit breaker |
-| | Axios | 1.22 | HTTP client with JWT interceptor and jittered, idempotent-only retry on 429/5xx |
+| | Axios | 1.23 | HTTP client with JWT interceptor and jittered, idempotent-only retry on 429/5xx |
 | | Emotion | 11.14 | CSS-in-JS styling engine powering MUI's theme layer |
 | | Auth0 React SDK | 2.32 | OAuth2/OIDC authentication flow with PKCE |
 | **Backend** | Java | 25 | Language runtime (Temurin distribution, newest LTS); virtual threads on every blocking path |
@@ -322,9 +322,9 @@ The real-time pipeline is the core of the platform — a four-hop event-driven c
 | | Spring Security | 7.2 | OAuth2 Resource Server with JWT validation |
 | | Spring Web MVC + RestClient | — | REST controllers; blocking `RestClient` for OpenF1, served by virtual threads |
 | | Spring WebSocket | — | STOMP simple broker over a native WebSocket (a SockJS endpoint stays registered, unused) |
-| | Google Cloud client libraries | BOM 8.4.0 | BigQuery and Firestore clients, versions aligned by the Spring Cloud GCP BOM |
+| | Google Cloud client libraries | BOM 9.0.0 | BigQuery and Firestore clients, versions aligned by the Spring Cloud GCP BOM |
 | | Eclipse Paho | 1.2.5 | MQTT 3.1.1 client for the OpenF1 live data stream (QoS 1) |
-| | Jackson 3 | 3.3 | JSON serialization with SNAKE_CASE convention (held at Jackson's newest release, ahead of the 3.1 Boot manages) |
+| | Jackson 3 | 3.3 | JSON serialization with SNAKE_CASE convention (held ahead of the 3.1 Boot manages, which is older than springdoc asks for) |
 | | Caffeine | 3.3 | In-memory reference-data cache in front of Firestore |
 | | Micrometer + OpenTelemetry | — | Prometheus metrics, W3C trace propagation, ECS-structured JSON logs |
 | | Lombok | 1.18.48 | Boilerplate reduction (@Builder, @Data) |
@@ -1018,7 +1018,7 @@ cd backend && ./mvnw -B clean verify -pl f1v-service-data-analysis -am
 
 ### Frontend Test Suite
 
-**Framework:** Vitest 5.1 with React Testing Library, jsdom 31, jest-image-snapshot, fast-check 5.0 for property-based tests; Selenium WebDriver 4.54 for end-to-end
+**Framework:** Vitest 5.1 with React Testing Library, jsdom 31, jest-image-snapshot, fast-check 5.0 for property-based tests; Selenium WebDriver 4.55 for end-to-end
 
 **Configuration:** the `test` block in `vite.config.ts` — jsdom environment, global test APIs enabled, `@` path alias resolved from `tsconfig.app.json`, coverage thresholds (89% statements, 76% branches, 77% functions, 89% lines) that gate the PR, and a setup file (`src/test/setup.ts`) that polyfills `ResizeObserver`, `matchMedia`, `requestAnimationFrame`/`cancelAnimationFrame`, and configures automatic React Testing Library cleanup between tests.
 
